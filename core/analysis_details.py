@@ -552,6 +552,19 @@ def _table_details(result: Any, table: Any) -> dict[str, Any]:
     except (ImportError, re.error):
         pass
 
+    m_expression = ""
+    for query in getattr(result, "m_queries", []) or []:
+        if not isinstance(query, Mapping):
+            continue
+        if str(query.get("kind") or "").casefold() != "table":
+            continue
+        if str(query.get("name") or "").casefold() != name.casefold():
+            continue
+        expression = str(query.get("expression") or "")
+        if expression:
+            m_expression = expression
+            break
+
     return {
         "kind": "table",
         "name": name,
@@ -574,6 +587,7 @@ def _table_details(result: Any, table: Any) -> dict[str, Any]:
         "reason": reason,
         "description": str(getattr(table, "description", "") or ""),
         "expression": str(getattr(table, "expression", "") or ""),
+        "m_expression": m_expression,
         "lineage_tag": str(getattr(table, "lineage_tag", "") or ""),
         "annotation": str(getattr(table, "annotations", "") or ""),
         "table_uses": int(group.get("uses") or 0),

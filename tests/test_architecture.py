@@ -429,6 +429,7 @@ class WebLayerTests(unittest.TestCase):
             "function analysisDetailsMarkup(",
             "function analysisOpenDetails(",
             "function analysisDetailRow(",
+            "function analysisExpressionMarkup(",
             "PROPERTY_HELP",
             "detail-info",
             'icon("info"',
@@ -462,6 +463,7 @@ class WebLayerTests(unittest.TestCase):
             "Dictionary size",
             "Lineage tag",
             "Annotation",
+            "M query",
         ):
             self.assertIn(label, js)
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):

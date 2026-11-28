@@ -979,6 +979,7 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(details["rows"], 1000)
         self.assertEqual(details["storage_mode"], "Import")
         self.assertIn("usage_groups", details)
+        self.assertIn("m_expression", details)
 
     def test_details_payload_for_function(self) -> None:
         presenter._session(DATASET)

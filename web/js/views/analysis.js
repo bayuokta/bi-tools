@@ -2363,6 +2363,16 @@ import { state } from "../core/state.js";
       html += '<h3 class="detail-heading">' + escapeHtml("Expression") +
         "</h3>" + analysisExpressionMarkup(details.expression, "dax");
     }
+    if (kind === "table") {
+      var mExpression = String(
+        details.m_expression ||
+        (analysisMQueryForTable(details.name || details.table_name).expression || "")
+      );
+      if (mExpression) {
+        html += '<h3 class="detail-heading">' + escapeHtml("M query") +
+          "</h3>" + analysisExpressionMarkup(mExpression, "m");
+      }
+    }
     return html;
   }
 

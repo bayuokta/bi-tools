@@ -342,7 +342,13 @@ class TableDetailsTests(unittest.TestCase):
             ],
             relationships=[],
             roles=[],
-            m_queries=[],
+            m_queries=[
+                {
+                    "kind": "Table",
+                    "name": "Sales",
+                    "expression": "let Source = Sql.Database(\"srv\", \"db\") in Source",
+                }
+            ],
         )
 
         details = item_details(result, table, kind="table")
@@ -358,3 +364,4 @@ class TableDetailsTests(unittest.TestCase):
         self.assertEqual(
             details["model_dependencies"][0]["object"], "'KPI'[Total]"
         )
+        self.assertIn("let Source", details["m_expression"])
