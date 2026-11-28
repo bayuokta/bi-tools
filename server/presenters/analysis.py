@@ -1542,6 +1542,13 @@ def _find_analysis(result: Any, kind: str, table: str, name: str) -> Any:
     wanted_kind = str(kind or "").strip().lower()
     wanted_table = str(table or "").casefold()
     wanted_name = str(name or "").casefold()
+    if wanted_kind == "table":
+        for item in getattr(getattr(result, "stats", None), "tables", []) or []:
+            if str(getattr(item, "table", "")).casefold() == wanted_table:
+                return item
+        raise ExtractionError(
+            "Table was not found in the analysis results. Run the analysis again."
+        )
     if wanted_kind == "function":
         for item in getattr(result, "functions", []) or []:
             function = getattr(item, "function", None)

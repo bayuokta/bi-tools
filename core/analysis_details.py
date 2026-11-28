@@ -403,6 +403,194 @@ def _hierarchy_details(result: Any, analysis: Any) -> dict[str, Any]:
     return details
 
 
+def _table_details(result: Any, table: Any) -> dict[str, Any]:
+    """Detail tabel: properti, usage, dependency, dan raw metadata."""
+    from .table_export import build_table_groups
+
+    name = str(getattr(table, "table", "") or "")
+    groups = {
+        str(group.get("table") or "").casefold(): group
+        for group in build_table_groups(result)
+    }
+    group = groups.get(name.casefold())
+    if group is None:
+        raise ValueError("Table was not found in the analysis results.")
+    rows = list(group.get("rows") or [])
+    counts: dict[str, int] = {}
+    for row in rows:
+        label = str(row.get("usage_type") or "")
+        if not label:
+            continue
+        counts[label] = counts.get(label, 0) + 1
+    usage_groups = [
+        {"label": label, "count": count} for label, count in counts.items()
+    ]
+    used = int(group.get("used") or 0)
+    status = str(group.get("status") or ("Used" if used else "Unused"))
+    reason = (
+        "No columns or measures in this table are used."
+        if used == 0
+        else "Used by report or model objects."
+    )
+    model_dependencies: list[dict[str, Any]] = []
+    calc_table_dependencies: list[dict[str, Any]] = []
+    calc_item_dependencies: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for dependency in getattr(result, "table_dependencies", []) or []:
+        if not isinstance(dependency, Mapping):
+            continue
+        referenced = str(dependency.get("REFERENCED_TABLE") or "")
+        if referenced.casefold() != name.casefold():
+            continue
+        owner_type = str(dependency.get("OBJECT_TYPE") or "")
+        owner_table = str(dependency.get("TABLE") or "")
+        owner_name = str(dependency.get("OBJECT") or "")
+        if not owner_name:
+            continue
+        reference_type = str(dependency.get("REFERENCED_OBJECT_TYPE") or "")
+        entry = {
+            "kind": owner_type.lower(),
+            "object": (
+                f"'{owner_table}'[{owner_name}]" if owner_table else owner_name
+            ),
+            "detail": reference_type.lower(),
+        }
+        key = (owner_type, owner_table, owner_name)
+        if key in seen:
+            continue
+        seen.add(key)
+        if owner_type == "CALC_TABLE":
+            calc_table_dependencies.append(entry)
+        elif owner_type == "CALCULATION_ITEM":
+            calc_item_dependencies.append(entry)
+        else:
+            model_dependencies.append(entry)
+
+    relationship_dependencies: list[dict[str, Any]] = []
+    for relationship in getattr(result, "relationships", []) or []:
+        if not isinstance(relationship, Mapping):
+            continue
+        from_table = str(relationship.get("from_table") or "")
+        to_table = str(relationship.get("to_table") or "")
+        if name.casefold() not in {from_table.casefold(), to_table.casefold()}:
+            continue
+        relationship_dependencies.append(
+            {
+                "kind": "relationship",
+                "table1": from_table,
+                "column1": str(relationship.get("from_column") or ""),
+                "table2": to_table,
+                "column2": str(relationship.get("to_column") or ""),
+                "relationship_type": " to ".join(
+                    part
+                    for part in (
+                        str(relationship.get("from_cardinality") or ""),
+                        str(relationship.get("to_cardinality") or ""),
+                    )
+                    if part
+                ),
+                "detail": str(relationship.get("name") or ""),
+            }
+        )
+
+    security_dependencies: list[dict[str, Any]] = []
+    for role in getattr(result, "roles", []) or []:
+        if not isinstance(role, Mapping):
+            continue
+        role_name = str(role.get("name") or "")
+        permissions = [
+            item
+            for item in (role.get("permissions") or [])
+            if isinstance(item, Mapping)
+        ]
+        matched = [
+            item
+            for item in permissions
+            if str(item.get("table") or "").casefold() == name.casefold()
+        ]
+        if not matched:
+            continue
+        has_ols = any(bool(item.get("has_ols")) for item in matched)
+        security_dependencies.append(
+            {
+                "kind": "role",
+                "object": role_name,
+                "detail": (
+                    "Object level security"
+                    if has_ols
+                    and not any(str(item.get("expression") or "").strip() for item in matched)
+                    else "Row level security"
+                ),
+            }
+        )
+
+    power_query_dependencies: list[dict[str, Any]] = []
+    try:
+        from .m_lineage import strip_comments
+
+        pattern = re.compile(r'#"([^"]+)"')
+        for row in getattr(result, "m_queries", []) or []:
+            if not isinstance(row, Mapping):
+                continue
+            if str(row.get("kind") or "").casefold() != "table":
+                continue
+            query_name = str(row.get("name") or "")
+            if not query_name or query_name.casefold() == name.casefold():
+                continue
+            expression = strip_comments(str(row.get("expression") or ""))
+            references = {
+                match.casefold() for match in pattern.findall(expression)
+            }
+            if name.casefold() in references:
+                power_query_dependencies.append(
+                    {
+                        "kind": "Power Query",
+                        "object": query_name,
+                        "detail": "references this table",
+                    }
+                )
+    except (ImportError, re.error):
+        pass
+
+    return {
+        "kind": "table",
+        "name": name,
+        "model_name": str(getattr(result, "dataset_name", "") or ""),
+        "table_name": name,
+        "type": str(group.get("type_label") or "Table"),
+        "size": str(group.get("size") or ""),
+        "size_bytes": int(group.get("size_bytes") or 0),
+        "size_data": int(getattr(table, "size_data_bytes", 0) or 0),
+        "size_hierarchy": int(getattr(table, "size_hierarchy_bytes", 0) or 0),
+        "size_dictionary": int(getattr(table, "size_dictionary_bytes", 0) or 0),
+        "rows": int(getattr(table, "rows", 0) or 0),
+        "column_count": int(getattr(table, "column_count", 0) or 0),
+        "measure_count": int(getattr(table, "measure_count", 0) or 0),
+        "hierarchy_count": int(counts.get("Hierarchies", 0)),
+        "storage_mode": str(getattr(table, "storage_mode", "") or ""),
+        "partition_count": int(getattr(table, "partition_count", 0) or 0),
+        "is_hidden": bool(getattr(table, "is_hidden", False)),
+        "status": status,
+        "reason": reason,
+        "description": str(getattr(table, "description", "") or ""),
+        "expression": str(getattr(table, "expression", "") or ""),
+        "lineage_tag": str(getattr(table, "lineage_tag", "") or ""),
+        "annotation": str(getattr(table, "annotations", "") or ""),
+        "table_uses": int(group.get("uses") or 0),
+        "used": used,
+        "total": int(group.get("total") or 0),
+        "has_error": bool(group.get("has_error")),
+        "usage_groups": usage_groups,
+        "model_dependencies": model_dependencies,
+        "calc_table_dependencies": calc_table_dependencies,
+        "calculation_item_dependencies": calc_item_dependencies,
+        "relationship_dependencies": relationship_dependencies,
+        "row_level_security_dependencies": security_dependencies,
+        "power_query_dependencies": power_query_dependencies,
+        "unsupported": [],
+    }
+
+
 def item_details(
     result: Any,
     analysis: Any,
@@ -411,6 +599,8 @@ def item_details(
 ) -> dict[str, Any]:
     """Susun objek detail (properti + flag + dependency) untuk satu item."""
     kind_key = str(kind or "").strip().lower()
+    if kind_key == "table":
+        return _table_details(result, analysis)
     if kind_key == "function":
         return _function_details(result, analysis)
     if kind_key == "hierarchy":

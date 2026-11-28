@@ -1598,31 +1598,7 @@ import { state } from "../core/state.js";
   }
 
   function analysisOpenTableDetails(target) {
-    var info = (state.analysis.tables || []).filter(function (table) {
-      return table.name === target.table;
-    })[0] || {};
-    var query = analysisMQueryForTable(target.table);
-    var rows = [
-      ["Table", target.table],
-      ["Mode", info.storage_mode || "\u2014"],
-      ["Partitions", info.partition_count || 0],
-      ["Rows", info.rows || 0],
-      ["Size", info.size || analysisFmtBytes(info.size_bytes || 0)],
-      ["Columns", info.column_count || 0],
-      ["Measures", info.measure_count || 0],
-      ["Source", query.source || "\u2014"],
-      ["Query", query.detail || "\u2014"]
-    ];
-    var html = '<div class="detail-grid">' + rows.map(function (row) {
-      return analysisDetailRow(row[0], row[1]);
-    }).join("") + "</div>";
-    if (query.expression) {
-      html += '<h3 class="detail-heading">' + escapeHtml("Expression") +
-        "</h3>" + analysisExpressionMarkup(query.expression, "m");
-    }
-    analysisOpenInfoDialog("Table details", "'" + target.table + "'", html, {
-      copyText: query.expression || ""
-    });
+    analysisOpenItemDetails(target, "properties");
   }
 
   function analysisOpenModelDetails() {
@@ -2239,7 +2215,8 @@ import { state } from "../core/state.js";
     state.analysisItemCategory = category || "all";
     var title = target.kind === "measure" ? "Measure details"
       : (target.kind === "function" ? "User-defined function details"
-        : (target.kind === "hierarchy" ? "Hierarchy details" : "Column details"));
+        : (target.kind === "hierarchy" ? "Hierarchy details"
+          : (target.kind === "table" ? "Table details" : "Column details")));
     $("#analysisItemTitle").textContent = title;
     $("#analysisItemSub").textContent = analysisTargetLabel(target);
     $("#analysisItemPane").innerHTML =
@@ -2299,7 +2276,30 @@ import { state } from "../core/state.js";
   function analysisItemPropertiesMarkup(details) {
     var kind = details.kind || (details.type === "Measure" ? "measure" : "column");
     var rows;
-    if (kind === "function") {
+    if (kind === "table") {
+      rows = [
+        ["Name", details.name],
+        ["Model", details.model_name],
+        ["Table", details.table_name],
+        ["Type", details.type],
+        ["Size", details.size],
+        ["Data size", analysisFmtBytes(details.size_data)],
+        ["Hierarchy size", analysisFmtBytes(details.size_hierarchy)],
+        ["Dictionary size", analysisFmtBytes(details.size_dictionary)],
+        ["Rows", details.rows],
+        ["Columns", details.column_count],
+        ["Measures", details.measure_count],
+        ["Hierarchies", details.hierarchy_count],
+        ["Storage mode", details.storage_mode],
+        ["Partitions", details.partition_count],
+        ["Hidden", details.is_hidden ? "Yes" : "No"],
+        ["Status", details.status],
+        ["Reason", details.reason],
+        ["Description", details.description],
+        ["Lineage tag", details.lineage_tag],
+        ["Annotation", details.annotation]
+      ];
+    } else if (kind === "function") {
       rows = [
         ["Name", details.name],
         ["Model", details.model_name],
@@ -2367,6 +2367,39 @@ import { state } from "../core/state.js";
   }
 
   function analysisItemUsageMarkup(details) {
+    if (details.kind === "table") {
+      var tableRows = [
+        ["Status", details.status],
+        ["Reason", details.reason],
+        ["Table uses", details.table_uses],
+        ["Used objects", (details.used || 0) + " / " + (details.total || 0)],
+        ["Columns", details.column_count],
+        ["Measures", details.measure_count],
+        ["Hierarchies", details.hierarchy_count],
+        ["Rows", details.rows],
+        ["Size", details.size],
+        ["Storage mode", details.storage_mode],
+        ["Partitions", details.partition_count]
+      ];
+      var tableHtml = '<div class="detail-grid">' + tableRows.map(function (row) {
+        return analysisDetailRow(row[0], row[1]);
+      }).join("") + "</div>";
+      var groups = (details.usage_groups || []).filter(function (group) {
+        return group.count > 0 &&
+          ["Columns", "Measures", "Hierarchies"].indexOf(group.label) === -1;
+      });
+      tableHtml += '<h3 class="detail-heading">' +
+        escapeHtml("Usage groups") + "</h3>";
+      tableHtml += '<div class="item-flags">' + (groups.length
+        ? groups.map(function (group) {
+          return '<span class="chip chip-idle">' +
+            escapeHtml(group.label) + " (" + fmtInt(group.count) + ")" +
+            "</span>";
+        }).join("")
+        : '<span class="helper">' + escapeHtml("No usage detected") + "</span>") +
+        "</div>";
+      return tableHtml;
+    }
     var rows = [
       ["Status", tStatus(details.status)],
       ["Reason", (details.reason)],
@@ -2583,11 +2616,56 @@ import { state } from "../core/state.js";
       highlightCode(expression, language || "dax") + "</pre></div>";
   }
 
+  var PROPERTY_HELP = {
+    "Name": "Object name as stored in the tabular model (TOM Name).",
+    "Model": "Semantic model (Tabular database) that owns this object.",
+    "Table": "Table that owns this column, measure, or hierarchy.",
+    "Type": "Object type defined by the Tabular Object Model (for example Column, Calculated column, Measure, or Table).",
+    "Data type": "Data type defined for the column in the model (TOM DataType).",
+    "Size": "Total in-memory size calculated from VertiPaq DMV metadata: data, hierarchy, and dictionary. This is not the .pbix file size.",
+    "Cardinality": "Number of distinct values in the column, calculated from the model column statistics.",
+    "Data size": "Size of the column data segments reported by the VertiPaq storage engine.",
+    "Hierarchy size": "Size of the column attribute hierarchy reported by the VertiPaq storage engine.",
+    "Dictionary size": "Size of the column dictionary reported by the VertiPaq storage engine.",
+    "Rows": "Number of rows in the table or column reported by the model.",
+    "Format string": "Format string used by client tools to display values (TOM FormatString).",
+    "Display folder": "Folder used to organize fields in client tools (TOM DisplayFolder).",
+    "Hidden": "Whether the object is hidden from client visualization tools (TOM IsHidden).",
+    "Status": "Usage verdict from this analysis.",
+    "Reason": "Explanation for the usage verdict.",
+    "Lineage tag": "Stable lineage identifier used by Power BI to bind objects across semantic models (TOM LineageTag, compatibility level 1540 or higher).",
+    "Annotation": "Annotations attached to the object: name/value pairs used to extend the model schema (TOM Annotations).",
+    "Description": "Description visible to developers and administrators (TOM Description).",
+    "Columns": "Number of columns in the table, excluding internal row-number columns.",
+    "Measures": "Number of measures in the table.",
+    "Hierarchies": "Number of explicit hierarchies in the table.",
+    "Storage mode": "Table storage mode reported by its partitions, such as Import, DirectQuery, Dual, or DirectLake.",
+    "Partitions": "Number of partitions that define the table data source.",
+    "Table uses": "Number of usage points counted by this analysis.",
+    "Used objects": "Number of columns and measures with a used or must-keep verdict.",
+    "Levels": "Ordered levels of the hierarchy.",
+    "Level count": "Number of levels in the hierarchy.",
+    "ID": "Internal object ID reported by the model metadata.",
+    "Sort by column": "Column used to sort the values of this column (TOM SortByColumn).",
+    "Summarize by": "Default summarization behavior for the column.",
+    "Data category": "Data category that tells client tools how to interpret the column (TOM DataCategory).",
+    "Has error": "Whether the model reports an error for this object."
+  };
+
   function analysisDetailRow(label, value) {
     var text = (value === undefined || value === null || value === "") ?
       "\u2014" : String(value);
-    return '<div class="detail-row"><span class="detail-key">' +
-      escapeHtml(label) + '</span><span class="detail-value">' +
+    var help = PROPERTY_HELP[label] || "";
+    var key = '<span class="detail-key"><span class="detail-key-text">' +
+      escapeHtml(label) + "</span>";
+    if (help) {
+      key += '<button type="button" class="detail-info" data-tooltip="' +
+        escapeHtml(help) + '" title="' + escapeHtml(help) +
+        '" aria-label="' + escapeHtml(label + ": " + help) +
+        '">' + icon("info", "detail-info-icon", 1.8) + "</button>";
+    }
+    key += "</span>";
+    return '<div class="detail-row">' + key + '<span class="detail-value">' +
       escapeHtml(text) + "</span></div>";
   }
 

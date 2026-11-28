@@ -305,6 +305,7 @@ class TableStat:
     is_calculation_group: bool = False
     expression: str = ""
     lineage_tag: str = ""
+    annotations: str = ""
     table_id: int = 0
 
     @property
@@ -492,6 +493,7 @@ def build_model_stats(
                 is_calculation_group=bool(row.get("is_calculation_group")),
                 expression=str(row.get("expression") or ""),
                 lineage_tag=str(row.get("lineage_tag") or ""),
+                annotations=str(row.get("annotations") or ""),
             )
         )
 

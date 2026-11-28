@@ -300,3 +300,61 @@ class MeasureDetailsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TableDetailsTests(unittest.TestCase):
+    def test_table_properties_and_dependencies(self) -> None:
+        table = SimpleNamespace(
+            table="Sales",
+            table_id=1,
+            column_count=2,
+            rows=100,
+            size_data_bytes=1024,
+            size_hierarchy_bytes=512,
+            size_dictionary_bytes=256,
+            storage_mode="Import",
+            measure_count=1,
+            partition_count=2,
+            is_hidden=False,
+            data_category="",
+            description="Sales fact table",
+            is_calculated_table=False,
+            is_calculation_group=False,
+            expression="",
+            lineage_tag="lineage-1",
+            annotations="PBI_ResultType = Table",
+        )
+        result = SimpleNamespace(
+            dataset_name="Model Uji",
+            columns=[],
+            measures=[],
+            hierarchies=[],
+            stats=SimpleNamespace(tables=[table]),
+            table_dependencies=[
+                {
+                    "TABLE": "KPI",
+                    "OBJECT": "Total",
+                    "OBJECT_TYPE": "MEASURE",
+                    "REFERENCED_TABLE": "Sales",
+                    "REFERENCED_OBJECT": "Sales",
+                    "REFERENCED_OBJECT_TYPE": "TABLE",
+                }
+            ],
+            relationships=[],
+            roles=[],
+            m_queries=[],
+        )
+
+        details = item_details(result, table, kind="table")
+
+        self.assertEqual(details["kind"], "table")
+        self.assertEqual(details["name"], "Sales")
+        self.assertEqual(details["model_name"], "Model Uji")
+        self.assertEqual(details["type"], "Table")
+        self.assertEqual(details["rows"], 100)
+        self.assertEqual(details["size_data"], 1024)
+        self.assertEqual(details["description"], "Sales fact table")
+        self.assertEqual(details["annotation"], "PBI_ResultType = Table")
+        self.assertEqual(
+            details["model_dependencies"][0]["object"], "'KPI'[Total]"
+        )

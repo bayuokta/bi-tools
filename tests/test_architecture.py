@@ -428,6 +428,10 @@ class WebLayerTests(unittest.TestCase):
             "function analysisCopyMdxColumns(",
             "function analysisDetailsMarkup(",
             "function analysisOpenDetails(",
+            "function analysisDetailRow(",
+            "PROPERTY_HELP",
+            "detail-info",
+            'icon("info"',
             "function copyTextValue(",
             'addEventListener("contextmenu"',
             "data-analysis-menu",
@@ -453,6 +457,11 @@ class WebLayerTests(unittest.TestCase):
             "isAvailableInMdx enabled table",
             "Copy isAvailableInMdx columns",
             "Model details",
+            "Storage mode",
+            "Cardinality",
+            "Dictionary size",
+            "Lineage tag",
+            "Annotation",
         ):
             self.assertIn(label, js)
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):

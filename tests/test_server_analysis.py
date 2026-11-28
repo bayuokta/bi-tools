@@ -964,6 +964,22 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertIsNone(details["is_used_excel"])
         self.assertIn("is_used_excel", details["unsupported"])
 
+    def test_details_payload_for_table(self) -> None:
+        presenter._session(DATASET)
+        with patch.object(
+            presenter, "snapshot_from_connection", return_value=fake_result()
+        ):
+            data = presenter.details_payload(
+                self.store, DATASET, "table", "Dim Customer", "Dim Customer"
+            )
+        details = data["details"]
+        self.assertEqual(details["kind"], "table")
+        self.assertEqual(details["name"], "Dim Customer")
+        self.assertEqual(details["type"], "Table")
+        self.assertEqual(details["rows"], 1000)
+        self.assertEqual(details["storage_mode"], "Import")
+        self.assertIn("usage_groups", details)
+
     def test_details_payload_for_function(self) -> None:
         presenter._session(DATASET)
         with patch.object(
