@@ -787,9 +787,15 @@ def _scan_bookmarks(parts: _Parts, collector: _Collector) -> None:
             affected = list(targets)
         page_id = active_section or next(iter(affected_pages.values()), "")
         page_name = ""
-        if page_id:
-            page_json = parts.json(f"definition/pages/{page_id}/page.json")
+        page_json = (
+            parts.json(f"definition/pages/{page_id}/page.json")
+            if page_id
+            else {}
+        )
+        if isinstance(page_json, dict) and page_json:
             page_name = str(page_json.get("displayName") or page_id)
+        else:
+            page_id = ""
         attributes = [
             ("All visuals", not bool(targets)),
             (
