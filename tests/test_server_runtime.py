@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from server import runtime
+from server.app import install_client_disconnect_handler, is_client_disconnect
 
 
 class RuntimeStateTests(unittest.TestCase):
@@ -81,3 +82,40 @@ class InstanceLockTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClientDisconnectHandlerTests(unittest.TestCase):
+    class FakeLoop:
+        def __init__(self) -> None:
+            self.handler = None
+            self.default_calls = []
+
+        def get_exception_handler(self):
+            return None
+
+        def set_exception_handler(self, handler) -> None:
+            self.handler = handler
+
+        def default_exception_handler(self, context) -> None:
+            self.default_calls.append(context)
+
+    def test_client_disconnect_is_ignored(self) -> None:
+        for exc in (
+            ConnectionResetError(10054, "reset"),
+            ConnectionAbortedError(10053, "aborted"),
+            BrokenPipeError(32, "broken pipe"),
+        ):
+            self.assertTrue(is_client_disconnect({"exception": exc}))
+
+        loop = self.FakeLoop()
+        install_client_disconnect_handler(loop)
+        loop.handler(loop, {"exception": ConnectionResetError(10054, "reset")})
+        self.assertEqual(loop.default_calls, [])
+
+    def test_other_exception_still_reaches_default_handler(self) -> None:
+        loop = self.FakeLoop()
+        install_client_disconnect_handler(loop)
+        context = {"exception": RuntimeError("boom")}
+        loop.handler(loop, context)
+
+        self.assertEqual(loop.default_calls, [context])

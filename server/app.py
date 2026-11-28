@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -30,6 +32,40 @@ from .config import web_dir
 from .jobs import JobManager, JobNotFound
 from .security import LocalGuard
 from .settings_store import SettingsError, SettingsStore
+
+CLIENT_DISCONNECT_ERRORS = (
+    ConnectionResetError,
+    ConnectionAbortedError,
+    BrokenPipeError,
+)
+
+
+def is_client_disconnect(context: dict[str, Any]) -> bool:
+    """True for normal browser/socket disconnects logged by asyncio."""
+    return isinstance(context.get("exception"), CLIENT_DISCONNECT_ERRORS)
+
+
+def install_client_disconnect_handler(loop: Any) -> None:
+    """Jangan cetak traceback Windows Proactor saat client menutup koneksi.
+
+    ``_ProactorBasePipeTransport._call_connection_lost`` memanggil
+    ``sock.shutdown`` setelah peer reset, sehingga Windows membalas
+    ``WinError 10054``. Itu disconnect normal (refresh/tutup tab/SSE selesai),
+    bukan kegagalan job, jadi cukup diteruskan ke handler default untuk error
+    lain.
+    """
+    previous = loop.get_exception_handler()
+
+    def handler(current_loop: Any, context: dict[str, Any]) -> None:
+        if is_client_disconnect(context):
+            return
+        if previous is not None:
+            previous(current_loop, context)
+        else:
+            current_loop.default_exception_handler(context)
+
+    loop.set_exception_handler(handler)
+
 
 ROUTERS = (
     system.router,
@@ -78,6 +114,12 @@ class NoCacheStatic:
         await self.app(scope, receive, send_no_cache)
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    install_client_disconnect_handler(asyncio.get_running_loop())
+    yield
+
+
 def create_app(
     *,
     settings_store: SettingsStore | None = None,
@@ -95,6 +137,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=_lifespan,
     )
     app.state.settings = settings_store or SettingsStore()
     app.state.jobs = job_manager or JobManager()
