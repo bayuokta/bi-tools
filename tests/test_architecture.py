@@ -424,6 +424,8 @@ class WebLayerTests(unittest.TestCase):
             "function analysisOpenMenu(",
             "function analysisCloseMenu(",
             "function analysisMenuEntries(",
+            "function analysisSetTableSubtree(",
+            "function analysisCopyMdxColumns(",
             "function analysisDetailsMarkup(",
             "function analysisOpenDetails(",
             "function copyTextValue(",
@@ -446,6 +448,11 @@ class WebLayerTests(unittest.TestCase):
             "Table options",
             "Model options",
             "Exports",
+            "View artifacts",
+            "Table raw data",
+            "isAvailableInMdx enabled table",
+            "Copy isAvailableInMdx columns",
+            "Model details",
         ):
             self.assertIn(label, js)
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):

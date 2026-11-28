@@ -792,13 +792,45 @@ import { state } from "../core/state.js";
       ];
     }
     if (target.kind === "table") {
+      var tableGroup = analysisTreeGroups().filter(function (group) {
+        return group.name === target.table;
+      })[0];
+      var canToggle = Boolean(tableGroup && (tableGroup.children || []).length);
       return [
-        { id: "table-lineage", label: "Table lineage", icon: "graph", primary: true },
+        {
+          id: "expand",
+          label: "Expand items below",
+          icon: "expand",
+          disabled: !canToggle
+        },
+        {
+          id: "collapse",
+          label: "Collapse items below",
+          icon: "collapse",
+          disabled: !canToggle
+        },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "view-m-expression", label: "View M expression", icon: "raw" },
+        { id: "view-artifacts", label: "View artifacts", icon: "table" },
         { id: "table-details", label: "Table details", icon: "details" },
+        { id: "table-lineage", label: "Table lineage", icon: "graph", primary: true },
         { id: "table-show", label: "Show in analysis", icon: "table" },
         { id: "table-copy", label: "Copy table name", icon: "copy" },
-        { divider: true },
-        { id: "exports", label: "Exports", icon: "export", submenu: "exports" }
+        { id: "table-raw-metadata", label: "Table raw data", icon: "raw" },
+        {
+          id: "mdx-options",
+          label: "isAvailableInMdx options",
+          icon: "settings",
+          submenu: "mdx-options"
+        },
+        { id: "model-details", label: "Model details", icon: "model" },
+        {
+          id: "table-exports",
+          label: "Exports",
+          icon: "export",
+          submenu: "table-exports"
+        }
       ];
     }
     if (target.kind === "function" || target.kind === "hierarchy") {
@@ -1022,9 +1054,16 @@ import { state } from "../core/state.js";
     }
     if (action === "mdx-options") {
       return [
-        { action: "mdx-options:all", label: "All columns", icon: "table" },
-        { action: "mdx-options:true", label: "IsAvailableInMdx = true", icon: "check" },
-        { action: "mdx-options:false", label: "IsAvailableInMdx = false", icon: "hidden" }
+        {
+          action: "mdx-options:enabled",
+          label: "isAvailableInMdx enabled table",
+          icon: "table"
+        },
+        {
+          action: "mdx-options:copy",
+          label: "Copy isAvailableInMdx columns",
+          icon: "copy"
+        }
       ];
     }
     if (action === "model") {
@@ -1257,6 +1296,20 @@ import { state } from "../core/state.js";
     analysisRender();
   }
 
+  function analysisSetTableSubtree(table, open) {
+    var group = analysisTreeGroups().filter(function (item) {
+      return item.name === table;
+    })[0];
+    if (!group) return;
+    var id = "tbl:" + table;
+    state.analysisForceOpen = null;
+    state.analysisOpen[id] = open;
+    (group.children || []).forEach(function (_child, index) {
+      state.analysisOpen[id + ":g" + index] = open;
+    });
+    analysisRender();
+  }
+
   export function analysisRunMenuAction(action) {
     var target = state.analysisMenuTarget;
     if (!target) return;
@@ -1296,11 +1349,19 @@ import { state } from "../core/state.js";
       return;
     }
     if (action === "expand" || action === "collapse") {
+      if (target.kind === "table") {
+        analysisSetTableSubtree(target.table, action === "expand");
+        return;
+      }
       analysisSetSubtree(target, action === "expand");
       return;
     }
     if (action === "copy") {
-      copyTextValue(analysisItemLabel(item, target.kind));
+      copyTextValue(
+        target.kind === "table"
+          ? target.table
+          : analysisItemLabel(item, target.kind)
+      );
       analysisCloseMenu(true);
       return;
     }
@@ -1360,6 +1421,18 @@ import { state } from "../core/state.js";
         table: target.table,
         name: target.table
       });
+      return;
+    }
+    if (action === "mdx-options:enabled") {
+      analysisCloseMenu(false);
+      analysisOpenMdxOptions(
+        target, "true", "isAvailableInMdx enabled table"
+      );
+      return;
+    }
+    if (action === "mdx-options:copy") {
+      analysisCloseMenu(false);
+      analysisCopyMdxColumns(target);
       return;
     }
     if (action.indexOf("mdx-options:") === 0) {
@@ -1730,7 +1803,7 @@ import { state } from "../core/state.js";
     );
   }
 
-  function analysisOpenMdxOptions(target, mode) {
+  function analysisOpenMdxOptions(target, mode, title) {
     var wanted = String(mode || "all").toLowerCase();
     var columns = (state.analysis.columns || []).filter(function (item) {
       if (item.table !== target.table) return false;
@@ -1757,10 +1830,23 @@ import { state } from "../core/state.js";
       "Read-only view: isAvailableInMdx is copied from the semantic model."
     ) + "</p>";
     analysisOpenInfoDialog(
-      "isAvailableInMdx options",
+      title || "isAvailableInMdx options",
       "'" + target.table + "' \u00b7 " + rows.length + " columns",
       html
     );
+  }
+
+  function analysisCopyMdxColumns(target) {
+    var names = (state.analysis.columns || []).filter(function (item) {
+      return item.table === target.table && item.is_available_in_mdx === true;
+    }).map(function (item) {
+      return item.name;
+    });
+    if (!names.length) {
+      app.toast("No isAvailableInMdx columns");
+      return;
+    }
+    copyTextValue(names.join("\n"));
   }
 
   function analysisLineageSvgPalette() {
