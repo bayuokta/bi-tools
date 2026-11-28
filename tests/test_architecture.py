@@ -834,6 +834,7 @@ class WebLayerTests(unittest.TestCase):
             "analysisReportVisualRows",
             "analysisReportFilterRows",
             "analysisReportPageRows",
+            "analysisReportBookmarkRows",
         ):
             self.assertEqual(
                 js.count(f"function {name}("),
@@ -843,7 +844,18 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("Export reports", js)
         self.assertIn("report_type", js)
         self.assertIn("practice_label", js)
-        self.assertNotIn("Hidden pages", js)
+        for label in (
+            "Hidden pages",
+            "Pages",
+            "Bookmarks",
+            "Report level filters",
+            "Used in bookmarks",
+            "Artifacts used",
+            "Columns used",
+            "Affected visuals",
+            "Affected page",
+        ):
+            self.assertIn(label, js)
 
     def test_web_relationships_export_uses_template_columns(self) -> None:
         js = web_script_text()

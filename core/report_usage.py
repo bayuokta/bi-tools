@@ -42,6 +42,8 @@ USAGE_SORT = "sort"
 USAGE_FORMAT = "format"
 USAGE_CALCULATION = "calculation"
 USAGE_BOOKMARK = "bookmark"
+USAGE_BOOKMARK_VISUAL = "bookmark-visual"
+USAGE_BOOKMARK_PAGE = "bookmark-page"
 
 USAGE_LABELS = {
     USAGE_FIELD: "Visual field",
@@ -382,6 +384,7 @@ class _Collector:
         name: str,
         bookmark_id: str,
         attributes: Iterable[tuple[str, bool]],
+        group: str = "",
     ) -> None:
         """Baris bookmark: nama bookmark lalu atribut cakupan (True/False)."""
         for attribute, value in attributes:
@@ -394,9 +397,63 @@ class _Collector:
                     page_name=name,
                     visual_id=bookmark_id,
                     visual_type=USAGE_BOOKMARK,
+                    visual_title=group,
                     detail=name,
                 )
             )
+
+    def add_bookmark_visual(
+        self,
+        *,
+        bookmark_id: str,
+        bookmark_name: str,
+        group: str,
+        visual_id: str,
+        visual_type: str,
+        visual_title: str,
+        page_id: str,
+        page_name: str,
+    ) -> None:
+        """Satu visual yang state-nya disimpan di bookmark."""
+        self.records.append(
+            UsageRecord(
+                usage_kind=USAGE_BOOKMARK_VISUAL,
+                field_kind=USAGE_BOOKMARK_VISUAL,
+                table=bookmark_id,
+                field=bookmark_name,
+                page_id=page_id,
+                page_name=page_name,
+                visual_id=visual_id,
+                visual_type=visual_type,
+                visual_title=visual_title,
+                aggregation=group,
+                detail=bookmark_id,
+            )
+        )
+
+    def add_bookmark_page(
+        self,
+        *,
+        bookmark_id: str,
+        bookmark_name: str,
+        group: str,
+        page_id: str,
+        page_name: str,
+    ) -> None:
+        """Halaman aktif yang disimpan di bookmark."""
+        self.records.append(
+            UsageRecord(
+                usage_kind=USAGE_BOOKMARK_PAGE,
+                field_kind=USAGE_BOOKMARK_PAGE,
+                table=bookmark_id,
+                field=bookmark_name,
+                page_id=page_id,
+                page_name=page_name,
+                visual_type=USAGE_BOOKMARK_PAGE,
+                aggregation=group,
+                detail=bookmark_id,
+            )
+        )
 
     def add_expression(
         self,
@@ -620,8 +677,71 @@ def _dax_columns(expression: str, table_names: Iterable[str]) -> list[tuple[str,
 # ---------------------------------------------------------------------------
 # PBIR
 # ---------------------------------------------------------------------------
+def _bookmark_group_map(meta: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+    """Urutan bookmark dan nama grup dari ``bookmarks.json``."""
+    ordered: list[str] = []
+    groups: dict[str, str] = {}
+    for item in meta.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        children = item.get("children")
+        if isinstance(children, list):
+            group = str(item.get("displayName") or name)
+            for child in children:
+                if isinstance(child, str):
+                    ordered.append(child)
+                    groups[child] = group
+        elif name:
+            ordered.append(name)
+            groups.setdefault(name, "")
+    return ordered, groups
+
+
+def _bookmark_visual_lookup(parts: _Parts) -> dict[str, dict[str, Any]]:
+    """Peta visual ID -> halaman/tipe/judul untuk affected visuals bookmark."""
+    pages = {
+        path.split("/")[2]: parts.json(path)
+        for path in parts.paths("definition/pages/", "page.json")
+        if len(path.split("/")) > 2
+    }
+    lookup: dict[str, dict[str, Any]] = {}
+    for path in parts.paths("definition/pages/", "visual.json"):
+        segments = path.split("/")
+        if len(segments) < 5:
+            continue
+        page_id = segments[2]
+        visual_id = segments[4]
+        data = parts.json(path)
+        if not isinstance(data, dict) or not data:
+            continue
+        page_json = pages.get(page_id) or {}
+        page_name = str(page_json.get("displayName") or page_id)
+        group = data.get("visualGroup")
+        if isinstance(group, dict):
+            lookup[visual_id] = {
+                "page_id": page_id,
+                "page_name": page_name,
+                "visual_type": "visualGroup",
+                "visual_title": str(group.get("displayName") or ""),
+                "is_group": True,
+            }
+            continue
+        visual = data.get("visual") or {}
+        if not isinstance(visual, dict):
+            continue
+        lookup[visual_id] = {
+            "page_id": page_id,
+            "page_name": page_name,
+            "visual_type": str(visual.get("visualType") or "visual"),
+            "visual_title": _pbir_title(visual, visual_id),
+            "is_group": False,
+        }
+    return lookup
+
+
 def _scan_bookmarks(parts: _Parts, collector: _Collector) -> None:
-    """Catat bookmark dan cakupannya seperti template Report results."""
+    """Catat bookmark, affected visuals/pages, dan opsinya."""
     files = {
         path.rsplit("/", 1)[-1][: -len(".bookmark.json")]: path
         for path in parts.paths("definition/bookmarks/", ".bookmark.json")
@@ -629,30 +749,85 @@ def _scan_bookmarks(parts: _Parts, collector: _Collector) -> None:
     if not files:
         return
     meta = parts.json("definition/bookmarks/bookmarks.json")
-    ordered = [
-        str(item.get("name") or "")
-        for item in (meta.get("items") or [])
-        if str(item.get("name") or "") in files
-    ]
+    ordered, groups = _bookmark_group_map(meta if isinstance(meta, dict) else {})
+    ordered = [name for name in ordered if name in files]
     ordered += sorted(set(files) - set(ordered))
+    lookup = _bookmark_visual_lookup(parts)
     for name in ordered:
         data = parts.json(files[name])
         if not isinstance(data, dict) or not data:
             continue
         display = str(data.get("displayName") or name)
+        group = groups.get(name, "")
         options = data.get("options") or {}
         targets = [
-            item for item in (options.get("targetVisualNames") or []) if item
+            str(item)
+            for item in (options.get("targetVisualNames") or [])
+            if item
         ]
         exploration = data.get("explorationState") or {}
+        sections = exploration.get("sections") or {}
+        active_section = str(exploration.get("activeSection") or "")
+        affected_pages: dict[str, str] = {}
+        affected: list[str] = []
+        for page_id, section in sections.items():
+            if not isinstance(section, dict):
+                continue
+            containers = section.get("visualContainers") or {}
+            if isinstance(containers, dict):
+                for visual_id in containers:
+                    visual_id = str(visual_id)
+                    if visual_id and visual_id not in affected:
+                        affected.append(visual_id)
+                    affected_pages[visual_id] = str(page_id)
+        for visual_id in targets:
+            if visual_id not in affected:
+                affected.append(visual_id)
+        if options.get("applyOnlyToTargetVisuals") and targets:
+            affected = list(targets)
+        page_id = active_section or next(iter(affected_pages.values()), "")
+        page_name = ""
+        if page_id:
+            page_json = parts.json(f"definition/pages/{page_id}/page.json")
+            page_name = str(page_json.get("displayName") or page_id)
         attributes = [
-            ("All visuals", not targets),
-            ("Current page", bool(exploration.get("activeSection"))),
-            ("Data", bool(options.get("data", True))),
-            ("Display", bool(options.get("display", True))),
+            ("All visuals", not bool(targets)),
+            (
+                "Current page",
+                bool(active_section)
+                and not bool(options.get("suppressActiveSection", False)),
+            ),
+            ("Data", not bool(options.get("suppressData", False))),
+            ("Display", not bool(options.get("suppressDisplay", False))),
             ("Selected visuals", bool(targets)),
         ]
-        collector.add_bookmarks(display, name, attributes)
+        collector.add_bookmarks(display, name, attributes, group=group)
+        for visual_id in affected:
+            info = lookup.get(visual_id) or {
+                "page_id": affected_pages.get(visual_id, ""),
+                "page_name": "",
+                "visual_type": "visual",
+                "visual_title": f"(visual not found) {visual_id[:8]}",
+                "is_group": False,
+            }
+            collector.add_bookmark_visual(
+                bookmark_id=name,
+                bookmark_name=display,
+                group=group,
+                visual_id=visual_id,
+                visual_type=str(info.get("visual_type") or "visual"),
+                visual_title=str(info.get("visual_title") or ""),
+                page_id=str(info.get("page_id") or ""),
+                page_name=str(info.get("page_name") or ""),
+            )
+        if page_id:
+            collector.add_bookmark_page(
+                bookmark_id=name,
+                bookmark_name=display,
+                group=group,
+                page_id=page_id,
+                page_name=page_name,
+            )
 
 
 def _scan_pbir(

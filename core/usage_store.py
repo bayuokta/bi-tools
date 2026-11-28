@@ -887,7 +887,7 @@ def report_detail(
         for row in rows:
             visual_id = str(row.get("visual_id") or "")
             page_id = str(row.get("page_id") or "")
-            if not visual_id or (page_id, visual_id) in seen_visuals:
+            if not visual_id or not page_id or (page_id, visual_id) in seen_visuals:
                 continue
             seen_visuals.add((page_id, visual_id))
             visual_rows.append(
@@ -943,10 +943,18 @@ def report_detail(
     page_filters: dict[str, list[dict[str, Any]]] = {}
     report_filter_rows: list[dict[str, Any]] = []
     bookmark_rows: list[dict[str, Any]] = []
+    bookmark_visual_rows: list[dict[str, Any]] = []
+    bookmark_page_rows: list[dict[str, Any]] = []
     for row in rows:
         kind = str(row.get("usage_kind") or "")
         if kind == "bookmark":
             bookmark_rows.append(row)
+            continue
+        if kind == "bookmark-visual":
+            bookmark_visual_rows.append(row)
+            continue
+        if kind == "bookmark-page":
+            bookmark_page_rows.append(row)
             continue
         if kind == "filter-report":
             report_filter_rows.append(row)
@@ -977,6 +985,7 @@ def report_detail(
             "field_count": int(page.get("field_count") or 0),
             "visuals": [],
             "page_filters": [],
+            "bookmarks": [],
         }
     for row in visual_rows:
         page_id = str(row.get("page_id") or "")
@@ -992,6 +1001,7 @@ def report_detail(
                 "field_count": 0,
                 "visuals": [],
                 "page_filters": [],
+                "bookmarks": [],
             }
         page = page_map[page_id or page_name]
         visual_id = str(row.get("visual_id") or "")
@@ -1007,6 +1017,7 @@ def report_detail(
             "artifacts": [],
             "fields": [],
             "filters": [],
+            "bookmarks": [],
         }
         fields = _visual_fields(
             field_rows.get(visual_id, []),
@@ -1056,22 +1067,107 @@ def report_detail(
     )
     bookmarks: list[dict[str, Any]] = []
     bookmark_map: dict[str, dict[str, Any]] = {}
-    for row in bookmark_rows:
-        bookmark_id = str(row.get("visual_id") or row.get("page_name") or "")
+    visual_bookmarks: dict[str, list[dict[str, Any]]] = {}
+    page_bookmarks: dict[str, list[dict[str, Any]]] = {}
+
+    def bookmark_entry(
+        bookmark_id: str, name: str, group: str
+    ) -> dict[str, Any]:
         entry = bookmark_map.get(bookmark_id)
         if entry is None:
             entry = {
-                "name": str(row.get("page_name") or row.get("detail") or bookmark_id),
+                "name": name or bookmark_id,
+                "group": group,
+                "page_id": "",
+                "page_name": "",
+                "visuals": [],
                 "attributes": [],
             }
             bookmark_map[bookmark_id] = entry
             bookmarks.append(entry)
+        elif group and not entry["group"]:
+            entry["group"] = group
+        return entry
+
+    for row in bookmark_rows:
+        bookmark_id = str(row.get("visual_id") or "")
+        if not bookmark_id:
+            continue
+        entry = bookmark_entry(
+            bookmark_id,
+            str(row.get("page_name") or ""),
+            str(row.get("visual_title") or ""),
+        )
         entry["attributes"].append(
             {
                 "name": str(row.get("table_name") or ""),
                 "value": str(row.get("field_name") or ""),
             }
         )
+
+    for row in bookmark_visual_rows:
+        bookmark_id = str(row.get("table_name") or "")
+        if not bookmark_id:
+            continue
+        entry = bookmark_entry(
+            bookmark_id,
+            str(row.get("field_name") or ""),
+            str(row.get("aggregation") or ""),
+        )
+        visual_id = str(row.get("visual_id") or "")
+        if not visual_id or any(
+            item.get("visual_id") == visual_id for item in entry["visuals"]
+        ):
+            continue
+        entry["visuals"].append(
+            {
+                "visual_id": visual_id,
+                "visual_type": str(row.get("visual_type") or "visual"),
+                "visual_title": str(row.get("visual_title") or ""),
+                "page_id": str(row.get("page_id") or ""),
+                "page_name": str(row.get("page_name") or ""),
+                "is_broken": visual_id in broken,
+            }
+        )
+
+    for row in bookmark_page_rows:
+        bookmark_id = str(row.get("table_name") or "")
+        if not bookmark_id:
+            continue
+        entry = bookmark_entry(
+            bookmark_id,
+            str(row.get("field_name") or ""),
+            str(row.get("aggregation") or ""),
+        )
+        entry["page_id"] = str(row.get("page_id") or "")
+        entry["page_name"] = str(row.get("page_name") or "")
+
+    for entry in bookmarks:
+        summary = {
+            "name": entry["name"],
+            "group": entry["group"],
+            "attributes": entry["attributes"],
+        }
+        for visual in entry["visuals"]:
+            visual_id = str(visual.get("visual_id") or "")
+            if not visual_id:
+                continue
+            items = visual_bookmarks.setdefault(visual_id, [])
+            if not any(item.get("name") == summary["name"] for item in items):
+                items.append(summary)
+        page_id = str(entry.get("page_id") or "")
+        if page_id:
+            items = page_bookmarks.setdefault(page_id, [])
+            if not any(item.get("name") == summary["name"] for item in items):
+                items.append(summary)
+
+    for page in output_pages:
+        page["bookmarks"] = page_bookmarks.get(str(page.get("page_id") or ""), [])
+        for visual in page["visuals"]:
+            visual["bookmarks"] = visual_bookmarks.get(
+                str(visual.get("visual_id") or ""), []
+            )
+
     container_count = sum(
         int(page.get("container_count") or 0) for page in output_pages
     )

@@ -134,14 +134,25 @@ class UsageStoreTests(unittest.TestCase):
             report_format="PBIR",
             records=[
                 UsageRecord(
-                    "bookmark", "bookmark", "All visuals", "True",
+                    "bookmark", "bookmark", "Data", "True",
                     page_name="Bookmark 1", visual_id="b1",
                     visual_type="bookmark", detail="Bookmark 1",
                 ),
                 UsageRecord(
-                    "bookmark", "bookmark", "Selected visuals", "False",
+                    "bookmark", "bookmark", "Display", "True",
                     page_name="Bookmark 1", visual_id="b1",
                     visual_type="bookmark", detail="Bookmark 1",
+                ),
+                UsageRecord(
+                    "bookmark-visual", "bookmark-visual", "b1", "Bookmark 1",
+                    page_id="p1", page_name="Overview",
+                    visual_id="v1", visual_type="tableEx",
+                    visual_title="List", detail="b1",
+                ),
+                UsageRecord(
+                    "bookmark-page", "bookmark-page", "b1", "Bookmark 1",
+                    page_id="p1", page_name="Overview",
+                    visual_type="bookmark-page", detail="b1",
                 ),
             ],
         )
@@ -164,12 +175,33 @@ class UsageStoreTests(unittest.TestCase):
             [
                 {
                     "name": "Bookmark 1",
+                    "group": "",
+                    "page_id": "p1",
+                    "page_name": "Overview",
+                    "visuals": [
+                        {
+                            "visual_id": "v1",
+                            "visual_type": "tableEx",
+                            "visual_title": "List",
+                            "page_id": "p1",
+                            "page_name": "Overview",
+                            "is_broken": False,
+                        }
+                    ],
                     "attributes": [
-                        {"name": "All visuals", "value": "True"},
-                        {"name": "Selected visuals", "value": "False"},
+                        {"name": "Data", "value": "True"},
+                        {"name": "Display", "value": "True"},
                     ],
                 }
             ],
+        )
+        page = detail["pages"][0]
+        self.assertEqual(
+            [item["name"] for item in page["bookmarks"]], ["Bookmark 1"]
+        )
+        self.assertEqual(
+            [item["name"] for item in page["visuals"][0]["bookmarks"]],
+            ["Bookmark 1"],
         )
 
     def test_report_detail_groups_visuals_and_filters(self) -> None:

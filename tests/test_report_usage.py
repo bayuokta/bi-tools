@@ -815,7 +815,10 @@ class LegacyEdgeCaseTests(unittest.TestCase):
             "name": "Bookmark1",
             "displayName": "Bookmark 1",
             "options": {"targetVisualNames": []},
-            "explorationState": {"activeSection": "p1"},
+            "explorationState": {
+                "activeSection": "p1",
+                "sections": {"p1": {"visualContainers": {"v1": {}}}},
+            },
         }
         usage = scan_definition(definition(PBIR, parts), table_names=["Sales"])
         rows = [
@@ -833,6 +836,18 @@ class LegacyEdgeCaseTests(unittest.TestCase):
                 ("Selected visuals", "False"),
             ],
         )
+        affected = [
+            (row.visual_id, row.page_id, row.visual_type)
+            for row in usage.records
+            if row.usage_kind == "bookmark-visual"
+        ]
+        self.assertEqual(affected, [("v1", "p1", "tableEx")])
+        pages = [
+            (row.page_id, row.page_name)
+            for row in usage.records
+            if row.usage_kind == "bookmark-page"
+        ]
+        self.assertEqual(pages, [("p1", "Overview")])
 
     def test_filter_without_fields_is_kept(self) -> None:
         parts = pbir_parts()
