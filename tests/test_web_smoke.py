@@ -550,6 +550,58 @@ class WebSmokeTests(unittest.TestCase):
         for label in ("Unloaded table details", "View M expression", "Model options"):
             self.assertIn(label, expression_menu)
 
+    def test_analysis_report_tree_context_menus(self) -> None:
+        """Menu report/page/bookmark/visual memakai action yang benar."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        page.evaluate(
+            """async () => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.analysis = {
+                  reports: [{ report_id: 'r1', report_name: 'Report Uji',
+                    workspace_id: 'ws', report_source: 'Service' }]
+                };
+                state.reportDetail = { r1: { pages: [], bookmarks: [] } };
+            }"""
+        )
+        checks = [
+            ({
+                "kind": "report", "table": "r1", "name": "r1",
+                "id": "report:r1",
+            }, [
+                "Report info", "Report definition", "Plot visuals per type",
+                "View broken visuals",
+            ]),
+            ({
+                "kind": "page", "table": "r1", "name": "p1",
+                "page": "p1", "id": "report:r1:p1",
+            }, ["Page definition"]),
+            ({
+                "kind": "bookmark", "table": "r1", "name": "Bookmark 1",
+                "id": "report:r1:bookmark:1",
+            }, ["Bookmark details"]),
+            ({
+                "kind": "visual", "table": "r1", "name": "v1",
+                "page": "p1", "id": "report:r1:v1",
+            }, [
+                "Visual details", "Visual definition",
+                "View column lineage graph", "Visual filters",
+            ]),
+        ]
+        for target, labels in checks:
+            page.evaluate(
+                """async (target) => {
+                    const view = await import('/js/views/analysis.js');
+                    view.analysisOpenMenu(target, { x: 20, y: 20 });
+                }""",
+                target,
+            )
+            menu = page.inner_text("#analysisMenu")
+            for label in labels:
+                self.assertIn(label, menu)
+
     def test_analysis_best_practice_tab_renders_flat_template(self) -> None:
         """Tab Best practice memakai 4 kolom template dengan baris datar."""
 

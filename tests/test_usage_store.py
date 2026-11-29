@@ -129,6 +129,40 @@ class UsageStoreTests(unittest.TestCase):
         self.assertEqual(pages[0]["visual_count"], 1)
         self.assertEqual(pages[0]["field_count"], 2)
 
+    def test_report_detail_includes_broken_visuals(self) -> None:
+        usage_value = ReportUsage(
+            report_format="PBIR",
+            records=[],
+            unresolved_rows=[
+                {
+                    "page_id": "p1",
+                    "page_name": "Overview",
+                    "visual_id": "v1",
+                    "visual_title": "Table",
+                    "query_ref": "Sales.Amount",
+                    "reason": "'Sales.Amount' could not be mapped to a table/column",
+                }
+            ],
+        )
+        save_report(
+            self.conn,
+            report_id="r1",
+            workspace_id="ws",
+            dataset_id="ds",
+            name="Report A",
+            report_format="PBIR",
+            modified_at="2026-01-01T00:00:00Z",
+            status="ok",
+            usage=usage_value,
+        )
+
+        detail = report_detail(self.conn, "ds", "r1")
+
+        self.assertEqual(detail["unresolved"][0]["page_name"], "Overview")
+        self.assertEqual(detail["unresolved"][0]["artifact_name"], "Amount")
+        self.assertEqual(detail["unresolved"][0]["table_name"], "Sales")
+        self.assertEqual(detail["unresolved"][0]["kind"], "VisualDependency")
+
     def test_report_detail_includes_bookmarks(self) -> None:
         usage_value = ReportUsage(
             report_format="PBIR",

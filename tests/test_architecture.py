@@ -432,6 +432,10 @@ class WebLayerTests(unittest.TestCase):
             "function analysisExpressionMarkup(",
             "function analysisOpenRelationshipDetails(",
             "function analysisFindRelationship(",
+            "function analysisReportDefinition(",
+            "function analysisOpenReportInfo(",
+            "function analysisOpenBrokenVisuals(",
+            "function analysisOpenVisualDetails(",
             "PROPERTY_HELP",
             "detail-info",
             'icon("info"',
@@ -467,6 +471,14 @@ class WebLayerTests(unittest.TestCase):
             "Annotation",
             "M query",
             "Relationship details",
+            "Report info",
+            "Report definition",
+            "Plot visuals per type",
+            "View broken visuals",
+            "Page definition",
+            "Bookmark details",
+            "Visual definition",
+            "Visual filters",
         ):
             self.assertIn(label, js)
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):

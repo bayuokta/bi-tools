@@ -153,6 +153,43 @@ def raw_metadata(
     )
 
 
+@router.post("/report-definition", status_code=202)
+def report_definition(
+    request: Request, payload: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    store = settings_of(request)
+    data = payload or {}
+    dataset_id = str(data.get("dataset_id") or "").strip()
+    report_id = str(data.get("report_id") or "").strip()
+    scope = str(data.get("scope") or "report").strip().lower()
+    page_id = str(data.get("page_id") or "").strip()
+    visual_id = str(data.get("visual_id") or "").strip()
+    if not dataset_id or not report_id:
+        raise HTTPException(status_code=400, detail="Choose a report first.")
+    if scope not in {"report", "page", "visual"}:
+        raise HTTPException(
+            status_code=400, detail="Definition scope must be report, page, or visual."
+        )
+    if scope in {"page", "visual"} and not page_id:
+        raise HTTPException(status_code=400, detail="Choose a page first.")
+    if scope == "visual" and not visual_id:
+        raise HTTPException(status_code=400, detail="Choose a visual first.")
+    return submit_job(
+        request,
+        "analysis-report-definition",
+        "Report definition",
+        lambda log, cancel: presenter.report_definition_payload(
+            store,
+            dataset_id,
+            report_id,
+            scope=scope,
+            page_id=page_id,
+            visual_id=visual_id,
+            log=log,
+        ),
+    )
+
+
 @router.post("/tmsl", status_code=202)
 def tmsl(request: Request, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     store = settings_of(request)

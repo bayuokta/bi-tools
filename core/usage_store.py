@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS usage_visual (
   visual_id TEXT, visual_type TEXT, visual_title TEXT,
   parent_id TEXT, is_group INTEGER DEFAULT 0, is_hidden INTEGER DEFAULT 0,
   order_index INTEGER DEFAULT 0,
+  position_x REAL, position_y REAL, position_z REAL,
+  width REAL, height REAL,
   PRIMARY KEY (report_id, page_id, visual_id)
 );
 CREATE INDEX IF NOT EXISTS ix_usage_visual_dataset ON usage_visual(dataset_id);
@@ -200,6 +202,13 @@ MIGRATIONS = {
     },
     "usage_m_query": {
         "position": "INTEGER DEFAULT 0",
+    },
+    "usage_visual": {
+        "position_x": "REAL",
+        "position_y": "REAL",
+        "position_z": "REAL",
+        "width": "REAL",
+        "height": "REAL",
     },
 }
 
@@ -393,8 +402,8 @@ def save_report(
             INSERT OR REPLACE INTO usage_visual (
               report_id, dataset_id, page_id, page_name, visual_id,
               visual_type, visual_title, parent_id, is_group, is_hidden,
-              order_index
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              order_index, position_x, position_y, position_z, width, height
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -409,6 +418,11 @@ def save_report(
                     1 if row.get("is_group") else 0,
                     1 if row.get("is_hidden") else 0,
                     int(row.get("order_index") or 0),
+                    row.get("position_x"),
+                    row.get("position_y"),
+                    row.get("position_z"),
+                    row.get("width"),
+                    row.get("height"),
                 )
                 for row in visual_rows
                 if str(row.get("visual_id") or "")
@@ -855,6 +869,43 @@ def _visual_fields(
     return extras + resolved
 
 
+def _unresolved_entries(
+    conn: sqlite3.Connection, dataset_id: str, report_id: str
+) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT page_id, page_name, visual_id, visual_title, query_ref, reason
+          FROM usage_unresolved
+         WHERE dataset_id = ? AND report_id = ?
+         ORDER BY page_name, visual_title, query_ref
+        """,
+        (dataset_id, report_id),
+    ).fetchall()
+    entries: list[dict[str, Any]] = []
+    for row in rows:
+        query_ref = str(row["query_ref"] or "")
+        table_name = ""
+        artifact_name = query_ref
+        if "[" in query_ref and query_ref.endswith("]"):
+            table_name, artifact_name = query_ref[:-1].split("[", 1)
+        elif "." in query_ref:
+            table_name, artifact_name = query_ref.split(".", 1)
+        entries.append(
+            {
+                "page_id": str(row["page_id"] or ""),
+                "page_name": str(row["page_name"] or ""),
+                "visual_id": str(row["visual_id"] or ""),
+                "visual_title": str(row["visual_title"] or ""),
+                "artifact_name": artifact_name,
+                "table_name": table_name,
+                "kind": "VisualDependency",
+                "description": str(row["reason"] or ""),
+                "query_ref": query_ref,
+            }
+        )
+    return entries
+
+
 def report_detail(
     conn: sqlite3.Connection, dataset_id: str, report_id: str
 ) -> dict[str, Any]:
@@ -1014,6 +1065,11 @@ def report_detail(
             "is_hidden": bool(row.get("is_hidden")),
             "is_broken": visual_id in broken,
             "order_index": int(row.get("order_index") or 0),
+            "position_x": row.get("position_x"),
+            "position_y": row.get("position_y"),
+            "position_z": row.get("position_z"),
+            "width": row.get("width"),
+            "height": row.get("height"),
             "artifacts": [],
             "fields": [],
             "filters": [],
@@ -1180,6 +1236,7 @@ def report_detail(
         "pages": output_pages,
         "report_filters": report_filters,
         "bookmarks": bookmarks,
+        "unresolved": _unresolved_entries(conn, dataset_id, report_id),
     }
 
 

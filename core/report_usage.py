@@ -976,6 +976,11 @@ def _scan_pbir(
                     "is_group": group is not None,
                     "is_hidden": hidden(visual_id, vjson),
                     "order_index": index,
+                    "position_x": (vjson.get("position") or {}).get("x"),
+                    "position_y": (vjson.get("position") or {}).get("y"),
+                    "position_z": (vjson.get("position") or {}).get("z"),
+                    "width": (vjson.get("position") or {}).get("width"),
+                    "height": (vjson.get("position") or {}).get("height"),
                 }
             )
 
@@ -1385,6 +1390,11 @@ def _scan_legacy(
                     == "hidden"
                     or bool(container.get("isHidden")),
                     "order_index": index,
+                    "position_x": (config.get("position") or config).get("x"),
+                    "position_y": (config.get("position") or config).get("y"),
+                    "position_z": (config.get("position") or config).get("z"),
+                    "width": (config.get("position") or config).get("width"),
+                    "height": (config.get("position") or config).get("height"),
                 }
             )
 

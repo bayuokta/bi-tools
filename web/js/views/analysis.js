@@ -35,6 +35,10 @@ import { state } from "../core/state.js";
     dependencies: icon("git-fork", "", 1.6),
     table: icon("table", "", 1.6),
     model: icon("box", "", 1.6),
+    report: icon("file-chart-column", "", 1.6),
+    page: icon("file", "", 1.6),
+    bookmark: icon("rows-3", "", 1.6),
+    visual: icon("chart-column", "", 1.6),
     export: icon("download", "", 1.7),
     excel: icon("file-spreadsheet", "", 1.7),
     refresh: icon("refresh-cw", "", 1.7),
@@ -758,11 +762,94 @@ import { state } from "../core/state.js";
     return {
       kind: node.getAttribute("data-item-kind") || "column",
       table: node.getAttribute("data-item-table") || "",
-      name: node.getAttribute("data-item-name") || ""
+      name: node.getAttribute("data-item-name") || "",
+      page: node.getAttribute("data-item-page") || "",
+      id: node.getAttribute("data-item-id") || ""
     };
   }
 
   function analysisMenuEntries(target) {
+    if (target.kind === "report") {
+      var report = analysisFindReport(target.name) || {};
+      var reportLink = analysisReportUrl(
+        report.workspace_id, report.report_id || target.name
+      );
+      return [
+        { id: "expand", label: "Expand items below", icon: "expand" },
+        { id: "collapse", label: "Collapse items below", icon: "collapse" },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "report-info", label: "Report info", icon: "report" },
+        {
+          id: "report-definition",
+          label: "Report definition",
+          icon: "raw"
+        },
+        {
+          id: "plot-visuals",
+          label: "Plot visuals per type",
+          icon: "visual"
+        },
+        {
+          id: "report-practices",
+          label: "Report best practices (5)",
+          icon: "check",
+          disabled: true,
+          soon: true
+        },
+        {
+          id: "open-service",
+          label: "Open report in Power BI Service",
+          icon: "report",
+          disabled: !reportLink || report.report_source === "File"
+        },
+        {
+          id: "broken-visuals",
+          label: "View broken visuals",
+          icon: "filter"
+        }
+      ];
+    }
+    if (target.kind === "page") {
+      return [
+        { id: "expand", label: "Expand items below", icon: "expand" },
+        { id: "collapse", label: "Collapse items below", icon: "collapse" },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "page-definition", label: "Page definition", icon: "raw" }
+      ];
+    }
+    if (target.kind === "bookmark") {
+      return [
+        { id: "expand", label: "Expand items below", icon: "expand" },
+        { id: "collapse", label: "Collapse items below", icon: "collapse" },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "bookmark-details", label: "Bookmark details", icon: "bookmark" }
+      ];
+    }
+    if (target.kind === "visual") {
+      return [
+        { id: "expand", label: "Expand items below", icon: "expand" },
+        { id: "collapse", label: "Collapse items below", icon: "collapse" },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "visual-details", label: "Visual details", icon: "visual" },
+        {
+          id: "locate-visual",
+          label: "Locate visual on page (new)",
+          icon: "graph",
+          disabled: true
+        },
+        { id: "visual-definition", label: "Visual definition", icon: "raw" },
+        {
+          id: "visual-lineage-graph",
+          label: "View column lineage graph",
+          icon: "graph"
+        },
+        { id: "visual-filters", label: "Visual filters", icon: "filter" }
+      ];
+    }
     if (target.kind === "mtable") {
       return [
         { id: "expand", label: "Expand items below", icon: "expand" },
@@ -1321,16 +1408,20 @@ import { state } from "../core/state.js";
     var menu = $("#analysisMenu");
     if (!menu) return;
     var item = analysisFindItem(target.kind, target.table, target.name);
+    var reportKinds = ["report", "page", "bookmark", "visual"];
     if (target.kind !== "table" && target.kind !== "unloaded" &&
         target.kind !== "relationship" && target.kind !== "mtable" &&
-        target.kind !== "mexpression" && !item) return;
+        target.kind !== "mexpression" &&
+        reportKinds.indexOf(target.kind) === -1 && !item) return;
     var direct = target.kind === "table" || target.kind === "unloaded" ||
       target.kind === "relationship" || target.kind === "mtable" ||
-      target.kind === "mexpression";
+      target.kind === "mexpression" || reportKinds.indexOf(target.kind) !== -1;
     state.analysisMenuTarget = {
       kind: target.kind,
       table: direct ? (target.table || "") : item.table,
-      name: direct ? (target.name || "") : item.name
+      name: direct ? (target.name || "") : item.name,
+      page: target.page || "",
+      id: target.id || ""
     };
     if (!state.analysisMenuFocus || !document.contains(state.analysisMenuFocus)) {
       state.analysisMenuFocus = document.activeElement;
@@ -1376,6 +1467,18 @@ import { state } from "../core/state.js";
     (item.children || []).forEach(function (_group, index) {
       state.analysisOpen[id + ":g" + index] = open;
     });
+    analysisRender();
+  }
+
+  function analysisSetReportRowOpen(target, open) {
+    var id = String(target.id || "");
+    if (!id) return;
+    state.analysisForceOpen = null;
+    state.analysisOpen[id] = open;
+    Object.keys(state.analysisOpen).forEach(function (key) {
+      if (key.indexOf(id + ":") === 0) state.analysisOpen[key] = open;
+    });
+    analysisCloseMenu(false);
     analysisRender();
   }
 
@@ -1427,8 +1530,10 @@ import { state } from "../core/state.js";
       return;
     }
     var item = analysisFindItem(target.kind, target.table, target.name);
+    var reportKinds = ["report", "page", "bookmark", "visual"];
     if (!item && target.kind !== "table" && target.kind !== "relationship" &&
-        target.kind !== "mtable" && target.kind !== "mexpression") {
+        target.kind !== "mtable" && target.kind !== "mexpression" &&
+        reportKinds.indexOf(target.kind) === -1) {
       analysisCloseMenu(false);
       return;
     }
@@ -1449,6 +1554,10 @@ import { state } from "../core/state.js";
         analysisRender();
         return;
       }
+      if (reportKinds.indexOf(target.kind) !== -1) {
+        analysisSetReportRowOpen(target, action === "expand");
+        return;
+      }
       analysisSetSubtree(target, action === "expand");
       return;
     }
@@ -1465,6 +1574,21 @@ import { state } from "../core/state.js";
         copyTextValue(target.table);
       } else if (target.kind === "mexpression") {
         copyTextValue(target.name);
+      } else if (reportKinds.indexOf(target.kind) !== -1) {
+        var visibleName = target.name;
+        if (target.kind === "report") {
+          var copiedReport = analysisFindReport(target.name) || {};
+          visibleName = copiedReport.report_name || target.name;
+        }
+        if (target.kind === "visual") {
+          var copiedVisual = analysisFindReportVisual(
+            target.table, target.page, target.name
+          );
+          if (copiedVisual) {
+            visibleName = analysisReportVisualName(copiedVisual.visual);
+          }
+        }
+        copyTextValue(visibleName);
       } else {
         copyTextValue(
           target.kind === "table"
@@ -1478,6 +1602,67 @@ import { state } from "../core/state.js";
     if (action === "relationship-details") {
       analysisCloseMenu(false);
       analysisOpenRelationshipDetails(target);
+      return;
+    }
+    if (action === "report-info") {
+      analysisCloseMenu(false);
+      analysisOpenReportInfo(target);
+      return;
+    }
+    if (action === "report-definition") {
+      analysisCloseMenu(false);
+      analysisReportDefinition(target, "report", "Report definition");
+      return;
+    }
+    if (action === "plot-visuals") {
+      analysisCloseMenu(false);
+      analysisOpenPlotVisuals(target);
+      return;
+    }
+    if (action === "broken-visuals") {
+      analysisCloseMenu(false);
+      analysisOpenBrokenVisuals(target);
+      return;
+    }
+    if (action === "open-service") {
+      analysisCloseMenu(false);
+      var linkedReport = analysisFindReport(target.name) || {};
+      var serviceUrl = analysisReportUrl(
+        linkedReport.workspace_id, linkedReport.report_id || target.name
+      );
+      if (serviceUrl && linkedReport.report_source !== "File") {
+        window.open(serviceUrl, "_blank", "noopener");
+      }
+      return;
+    }
+    if (action === "page-definition") {
+      analysisCloseMenu(false);
+      analysisReportDefinition(target, "page", "Page definition");
+      return;
+    }
+    if (action === "bookmark-details") {
+      analysisCloseMenu(false);
+      analysisOpenBookmarkDetails(target);
+      return;
+    }
+    if (action === "visual-details") {
+      analysisCloseMenu(false);
+      analysisOpenVisualDetails(target);
+      return;
+    }
+    if (action === "visual-definition") {
+      analysisCloseMenu(false);
+      analysisReportDefinition(target, "visual", "Visual definition");
+      return;
+    }
+    if (action === "visual-lineage-graph") {
+      analysisCloseMenu(false);
+      analysisOpenVisualLineage(target);
+      return;
+    }
+    if (action === "visual-filters") {
+      analysisCloseMenu(false);
+      analysisOpenVisualFilters(target);
       return;
     }
     if (action === "details") {
@@ -1716,6 +1901,15 @@ import { state } from "../core/state.js";
     analysisOpenItemDetails(target, "properties");
   }
 
+  function analysisFindReport(reportId) {
+    var wanted = String(reportId || "");
+    return ((state.analysis && state.analysis.reports) || []).filter(
+      function (report) {
+        return String(report.report_id || "") === wanted;
+      }
+    )[0] || null;
+  }
+
   function analysisFindRelationship(name) {
     var wanted = String(name || "");
     return ((state.analysis && state.analysis.relationships) || []).filter(
@@ -1774,6 +1968,316 @@ import { state } from "../core/state.js";
       rel.label || rel.relationship_id || "",
       html
     );
+  }
+
+  function analysisReportDefinition(target, scope, title) {
+    var datasetId = getSelectValue("modelSelect");
+    if (!datasetId) {
+      app.toast("Run the analysis first");
+      return;
+    }
+    var reportId = target.table || target.name;
+    var pageId = scope === "page"
+      ? (target.name || target.page || "")
+      : (target.page || "");
+    var visualId = scope === "visual" ? target.name : "";
+    app.startJob({
+      kind: "analysis-report-definition",
+      path: "/api/analysis/report-definition",
+      body: {
+        dataset_id: datasetId,
+        report_id: reportId,
+        scope: scope,
+        page_id: pageId,
+        visual_id: visualId
+      },
+      label: title,
+      onBusy: function () {
+        app.toast("Another job is still running. Try again.");
+      },
+      onDone: function (snapshot) {
+        var result = snapshot.result || {};
+        var text = analysisPrettyJson(result.data || {});
+        var path = String(result.path || "");
+        var html = (path
+          ? '<p class="helper">' + escapeHtml(path) + "</p>"
+          : "") + '<pre class="detail-code">' +
+          highlightCode(text, "json") + "</pre>";
+        analysisOpenInfoDialog(title, path, html, { copyText: text });
+      }
+    });
+  }
+
+  function analysisFindReportVisual(reportId, pageId, visualId) {
+    var detail = state.reportDetail[reportId] || {};
+    var pages = detail.pages || [];
+    for (var i = 0; i < pages.length; i += 1) {
+      var page = pages[i];
+      if (pageId && String(page.page_id || "") !== String(pageId)) continue;
+      var visuals = page.visuals || [];
+      for (var j = 0; j < visuals.length; j += 1) {
+        if (String(visuals[j].visual_id || "") === String(visualId)) {
+          return { page: page, visual: visuals[j] };
+        }
+      }
+    }
+    return null;
+  }
+
+  function analysisFindReportBookmark(reportId, name) {
+    var detail = state.reportDetail[reportId] || {};
+    return (detail.bookmarks || []).filter(function (bookmark) {
+      return String(bookmark.name || "") === String(name || "");
+    })[0] || null;
+  }
+
+  function analysisOpenReportInfo(target) {
+    var reportId = target.name;
+    analysisLoadReportDetail(reportId, function (detail) {
+      var report = analysisFindReport(reportId) || {};
+      var pages = detail.pages || [];
+      var rows = [
+        ["Name", report.report_name || report.name || reportId],
+        ["ID", report.report_id || reportId],
+        ["Workspace", report.workspace_name || "\\u2014"],
+        ["Type", report.report_type || "\\u2014"],
+        ["Format", report.format || "\\u2014"],
+        ["Source", report.report_source || "\\u2014"],
+        ["Theme", report.theme || "\\u2014"],
+        ["Pages", pages.length],
+        ["Visuals", detail.container_count || 0],
+        ["Broken visuals", detail.broken_visuals || 0],
+        ["Modified", report.modified_at || "\\u2014"],
+        ["Location", report.source_path || report.report_url || "\\u2014"]
+      ];
+      var html = '<div class="detail-grid">' + rows.map(function (row) {
+        return analysisDetailRow(row[0], row[1]);
+      }).join("") + "</div>";
+      analysisOpenInfoDialog(
+        "Report info",
+        report.report_name || reportId,
+        html
+      );
+    });
+  }
+
+  function analysisOpenPlotVisuals(target) {
+    var reportId = target.name;
+    analysisLoadReportDetail(reportId, function (detail) {
+      var counts = {};
+      (detail.pages || []).forEach(function (page) {
+        (page.visuals || []).forEach(function (visual) {
+          if (visual.is_group) return;
+          var type = String(visual.visual_type || "visual");
+          counts[type] = (counts[type] || 0) + 1;
+        });
+      });
+      var rows = Object.keys(counts).sort(function (left, right) {
+        return counts[right] - counts[left] ||
+          left.localeCompare(right);
+      });
+      var html = rows.length
+        ? '<table class="data"><thead><tr><th>Visual type</th><th>Count</th></tr></thead><tbody>' +
+          rows.map(function (type) {
+            return "<tr><td>" + escapeHtml(type) + "</td><td>" +
+              fmtInt(counts[type]) + "</td></tr>";
+          }).join("") + "</tbody></table>"
+        : '<p class="helper">' + escapeHtml("No visuals found") + "</p>";
+      analysisOpenInfoDialog(
+        "Plot visuals per type",
+        (analysisFindReport(reportId) || {}).report_name || reportId,
+        html
+      );
+    });
+  }
+
+  function analysisOpenBrokenVisuals(target) {
+    var reportId = target.name;
+    analysisLoadReportDetail(reportId, function (detail) {
+      var rows = detail.unresolved || [];
+      var html = rows.length
+        ? '<div class="table-scroll"><table class="data"><thead><tr>' +
+          "<th>Page</th><th>Visual</th><th>Artifact name</th>" +
+          "<th>Table name</th><th>Kind</th><th>Description</th>" +
+          "</tr></thead><tbody>" +
+          rows.map(function (row) {
+            return "<tr><td>" + escapeHtml(row.page_name || "\\u2014") +
+              "</td><td>" + escapeHtml(row.visual_title || row.visual_id || "\\u2014") +
+              "</td><td>" + escapeHtml(row.artifact_name || "\\u2014") +
+              "</td><td>" + escapeHtml(row.table_name || "\\u2014") +
+              "</td><td>" + escapeHtml(row.kind || "VisualDependency") +
+              "</td><td>" + escapeHtml(row.description || "\\u2014") +
+              "</td></tr>";
+          }).join("") + "</tbody></table></div>"
+        : '<p class="helper">' + escapeHtml("No broken visuals detected") + "</p>";
+      analysisOpenInfoDialog(
+        "View broken visuals",
+        (analysisFindReport(reportId) || {}).report_name || reportId,
+        html
+      );
+    });
+  }
+
+  function analysisOpenBookmarkDetails(target) {
+    var reportId = target.table || "";
+    var bookmark = analysisFindReportBookmark(reportId, target.name);
+    if (!bookmark) {
+      app.toast("Bookmark not found");
+      return;
+    }
+    var options = bookmark.attributes || bookmark.options || [];
+    var rows = [
+      ["Name", bookmark.name || "\\u2014"],
+      ["Group", bookmark.group || "\\u2014"],
+      ["Page", bookmark.page_name || "\\u2014"]
+    ];
+    options.forEach(function (option) {
+      rows.push([option.name || "\\u2014", option.value || "\\u2014"]);
+    });
+    rows.push(["Affected visuals", (bookmark.visuals || []).length]);
+    var html = '<div class="detail-grid">' + rows.map(function (row) {
+      return analysisDetailRow(row[0], row[1]);
+    }).join("") + "</div>";
+    if ((bookmark.visuals || []).length) {
+      html += '<h3 class="detail-heading">' + escapeHtml("Affected visuals") +
+        "</h3><table class=\"data\"><thead><tr><th>Visual</th><th>Type</th>" +
+        "<th>Page</th></tr></thead><tbody>" +
+        bookmark.visuals.map(function (visual) {
+          return "<tr><td>" + escapeHtml(analysisReportVisualName(visual)) +
+            "</td><td>" + escapeHtml(visual.visual_type || "\\u2014") +
+            "</td><td>" + escapeHtml(visual.page_name || "\\u2014") +
+            "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }
+    analysisOpenInfoDialog(
+      "Bookmark details",
+      bookmark.name || "",
+      html
+    );
+  }
+
+  function analysisOpenVisualDetails(target) {
+    var found = analysisFindReportVisual(target.table, target.page, target.name);
+    if (!found) {
+      app.toast("Visual not found");
+      return;
+    }
+    var visual = found.visual;
+    var rows = [
+      ["Name", analysisReportVisualName(visual)],
+      ["ID", visual.visual_id || "\\u2014"],
+      ["Type", visual.visual_type || "\\u2014"],
+      ["Category", visual.is_group ? "Visual group" : "Visual"],
+      ["Parent group", visual.parent_id || "\\u2014"],
+      ["X", visual.position_x != null ? visual.position_x : "\\u2014"],
+      ["Y", visual.position_y != null ? visual.position_y : "\\u2014"],
+      ["Z", visual.position_z != null ? visual.position_z : "\\u2014"],
+      ["Width", visual.width != null ? visual.width : "\\u2014"],
+      ["Height", visual.height != null ? visual.height : "\\u2014"],
+      ["Hidden", visual.is_hidden ? "Yes" : "No"],
+      ["Broken", visual.is_broken ? "Yes" : "No"],
+      ["Fields", (visual.fields || []).length],
+      ["Filters", (visual.filters || []).length]
+    ];
+    var html = '<div class="detail-grid">' + rows.map(function (row) {
+      return analysisDetailRow(row[0], row[1]);
+    }).join("") + "</div>";
+    analysisOpenInfoDialog(
+      "Visual details",
+      analysisReportVisualName(visual),
+      html
+    );
+  }
+
+  function analysisOpenVisualFilters(target) {
+    var found = analysisFindReportVisual(target.table, target.page, target.name);
+    if (!found) {
+      app.toast("Visual not found");
+      return;
+    }
+    var filters = found.visual.filters || [];
+    var rows = [];
+    filters.forEach(function (entry) {
+      (entry.fields || []).forEach(function (field) {
+        rows.push([
+          entry.name || entry.detail || "Filter",
+          entry.type || "Filter",
+          field.table || "\\u2014",
+          field.field || "\\u2014",
+          field.kind || "Column"
+        ]);
+      });
+    });
+    var html = rows.length
+      ? '<div class="table-scroll"><table class="data"><thead><tr>' +
+        "<th>Filter</th><th>Type</th><th>Table name</th>" +
+        "<th>Artifact name</th><th>Kind</th></tr></thead><tbody>" +
+        rows.map(function (row) {
+          return "<tr>" + row.map(function (value) {
+            return "<td>" + escapeHtml(value) + "</td>";
+          }).join("") + "</tr>";
+        }).join("") + "</tbody></table></div>"
+      : '<p class="helper">' + escapeHtml("No visual level filters") + "</p>";
+    analysisOpenInfoDialog(
+      "Visual filters",
+      analysisReportVisualName(found.visual),
+      html
+    );
+  }
+
+  function analysisOpenVisualLineage(target) {
+    var found = analysisFindReportVisual(target.table, target.page, target.name);
+    if (!found) {
+      app.toast("Visual not found");
+      return;
+    }
+    var fields = found.visual.fields || found.visual.artifacts || [];
+    if (!fields.length) {
+      app.toast("This visual has no model fields");
+      return;
+    }
+    if (fields.length === 1) {
+      var field = fields[0];
+      analysisLineageOpen(
+        {
+          kind: field.kind === "Measure" ? "measure" : "column",
+          table: field.table,
+          name: field.field
+        },
+        "graph",
+        "all"
+      );
+      return;
+    }
+    var html = '<p class="helper">' +
+      escapeHtml("Choose a field to open its column lineage graph.") +
+      "</p><div class=\"item-flags\">" + fields.map(function (field) {
+        return '<button type="button" class="chip chip-idle analysis-link" ' +
+          'data-visual-lineage="1" data-lineage-kind="' +
+          escapeHtml(field.kind === "Measure" ? "measure" : "column") +
+          '" data-lineage-table="' + escapeHtml(field.table || "") +
+          '" data-lineage-name="' + escapeHtml(field.field || "") + '">' +
+          escapeHtml((field.table || "") + "[" + (field.field || "") + "]") +
+          "</button>";
+      }).join(" ") + "</div>";
+    analysisOpenInfoDialog(
+      "Visual columns",
+      analysisReportVisualName(found.visual),
+      html
+    );
+    $$("#analysisDetailsBody [data-visual-lineage]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        analysisLineageOpen(
+          {
+            kind: button.getAttribute("data-lineage-kind"),
+            table: button.getAttribute("data-lineage-table"),
+            name: button.getAttribute("data-lineage-name")
+          },
+          "graph",
+          "all"
+        );
+      });
+    });
   }
 
   function analysisOpenModelDetails() {
@@ -4621,8 +5125,13 @@ import { state } from "../core/state.js";
       escapeHtml(item[1]) + "</span>";
   }
 
-  function analysisLoadReportDetail(reportId) {
-    if (!reportId || state.reportDetail[reportId] || state.reportLoading[reportId]) return;
+  function analysisLoadReportDetail(reportId, onDone) {
+    if (!reportId) return;
+    if (state.reportDetail[reportId]) {
+      if (onDone) onDone(state.reportDetail[reportId]);
+      return;
+    }
+    if (state.reportLoading[reportId]) return;
     var datasetId = getSelectValue("modelSelect");
     if (!datasetId || !app.apiReady()) return;
     state.reportLoading[reportId] = true;
@@ -4632,11 +5141,12 @@ import { state } from "../core/state.js";
     ).then(function (data) {
       state.reportDetail[reportId] = data;
       state.reportLoading[reportId] = false;
-      analysisRender();
+      if (onDone) onDone(data);
+      else analysisRender();
     }).catch(function (error) {
       state.reportLoading[reportId] = false;
       app.addLog("Report details could not be loaded: " + error.message, "warn");
-      analysisRender();
+      if (!onDone) analysisRender();
     });
   }
 
@@ -5040,15 +5550,19 @@ import { state } from "../core/state.js";
     return rows;
   }
 
-  function analysisReportBookmarkRows(bookmark, level, baseId, full) {
+  function analysisReportBookmarkRows(bookmark, level, baseId, full, reportId) {
     var id = baseId + ":bookmark:" + (bookmark.name || "bookmark");
     var open = analysisIsOpen(id, false, true);
     var rows = [{
       level: level,
       group: true,
+      item: {
+        kind: "bookmark", table: reportId || "", name: bookmark.name || "",
+        id: id
+      },
       cells: analysisReportCells(
         analysisNameCell(bookmark.name || "Bookmark", "group", {
-          level: level, toggleId: id, open: open
+          level: level, toggleId: id, open: open, menu: true
         }),
         "Bookmark",
         bookmark.group || "Group",
@@ -5073,7 +5587,7 @@ import { state } from "../core/state.js";
     return rows;
   }
 
-  function analysisReportVisualRows(page, parentId, level, baseId) {
+  function analysisReportVisualRows(page, parentId, level, baseId, reportId) {
     var rows = [];
     var visuals = (page.visuals || []).filter(function (visual) {
       return String(visual.parent_id || "") === parentId;
@@ -5096,10 +5610,14 @@ import { state } from "../core/state.js";
       rows.push({
         level: level,
         group: expandable,
+        item: {
+          kind: "visual", table: reportId || "", name: visualId,
+          page: String(page.page_id || ""), id: id
+        },
         cells: analysisReportCells(
           analysisNameCell(analysisReportVisualName(visual), "visual", {
             level: level, toggleId: expandable ? id : "", open: open,
-            hidden: Boolean(visual.is_hidden)
+            hidden: Boolean(visual.is_hidden), menu: true
           }),
           visual.is_group ? "visualGroup" : (visual.visual_type || "visual"),
           page.page_name || "",
@@ -5116,7 +5634,7 @@ import { state } from "../core/state.js";
         rows.push(childGroup.row);
         if (childGroup.open) {
           rows = rows.concat(
-            analysisReportVisualRows(page, visualId, level + 2, id + ":children")
+            analysisReportVisualRows(page, visualId, level + 2, id + ":children", reportId)
           );
         }
       }
@@ -5130,7 +5648,7 @@ import { state } from "../core/state.js";
           bookmarks.forEach(function (bookmark) {
             rows = rows.concat(
               analysisReportBookmarkRows(
-                bookmark, level + 2, id + ":bookmarks", false
+                bookmark, level + 2, id + ":bookmarks", false, reportId
               )
             );
           });
@@ -5157,7 +5675,7 @@ import { state } from "../core/state.js";
     return rows;
   }
 
-  function analysisReportPageRows(page, reportName, level, baseId) {
+  function analysisReportPageRows(page, reportName, level, baseId, reportId) {
     var id = baseId + ":p:" + (page.page_id || page.page_name);
     var open = analysisIsOpen(id, false, true);
     var visuals = page.container_count != null
@@ -5165,10 +5683,14 @@ import { state } from "../core/state.js";
     var rows = [{
       level: level,
       group: true,
+      item: {
+        kind: "page", table: reportId || "", name: String(page.page_id || page.page_name || ""),
+        page: String(page.page_id || ""), id: id
+      },
       cells: analysisReportCells(
         analysisNameCell(page.page_name || page.page_id || "(page)", "page", {
           level: level, toggleId: id, open: open,
-          hidden: Boolean(page.is_hidden)
+          hidden: Boolean(page.is_hidden), menu: true
         }),
         "Page",
         reportName,
@@ -5189,7 +5711,7 @@ import { state } from "../core/state.js";
       rows.push(visualGroup.row);
       if (visualGroup.open) {
         rows = rows.concat(
-          analysisReportVisualRows(page, "", level + 2, id + ":visuals")
+          analysisReportVisualRows(page, "", level + 2, id + ":visuals", reportId)
         );
       }
     }
@@ -5204,7 +5726,7 @@ import { state } from "../core/state.js";
         bookmarks.forEach(function (bookmark) {
           rows = rows.concat(
             analysisReportBookmarkRows(
-              bookmark, level + 2, id + ":bookmarks", false
+              bookmark, level + 2, id + ":bookmarks", false, reportId
             )
           );
         });
@@ -5268,9 +5790,12 @@ import { state } from "../core/state.js";
       rows.push({
         level: 0,
         group: true,
+        item: {
+          kind: "report", table: reportId, name: reportId, id: rootId
+        },
         cells: analysisReportCells(
           analysisNameCell(reportName, "report", {
-            level: 0, toggleId: rootId, open: rootOpen,
+            level: 0, toggleId: rootId, open: rootOpen, menu: true,
             href: analysisReportUrl(report.workspace_id, report.report_id)
           }),
           reportType,
@@ -5341,7 +5866,7 @@ import { state } from "../core/state.js";
         if (!group.open) return;
         items.forEach(function (page) {
           rows = rows.concat(
-            analysisReportPageRows(page, reportName, 2, rootId + ":" + groupId)
+            analysisReportPageRows(page, reportName, 2, rootId + ":" + groupId, reportId)
           );
         });
       };
@@ -5361,7 +5886,7 @@ import { state } from "../core/state.js";
         if (bookmarkGroup.open) {
           bookmarks.forEach(function (bookmark) {
             rows = rows.concat(
-              analysisReportBookmarkRows(bookmark, 2, rootId + ":bookmarks", true)
+              analysisReportBookmarkRows(bookmark, 2, rootId + ":bookmarks", true, reportId)
             );
           });
         }
@@ -6069,6 +6594,12 @@ import { state } from "../core/state.js";
         attrs += ' data-item-kind="' + escapeHtml(row.item.kind) +
           '" data-item-table="' + escapeHtml(row.item.table) +
           '" data-item-name="' + escapeHtml(row.item.name) + '"';
+        if (row.item.page) {
+          attrs += ' data-item-page="' + escapeHtml(row.item.page) + '"';
+        }
+        if (row.item.id) {
+          attrs += ' data-item-id="' + escapeHtml(row.item.id) + '"';
+        }
       }
       if (row.healthTarget) {
         Object.keys(row.healthTarget).forEach(function (key) {

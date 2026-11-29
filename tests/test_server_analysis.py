@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import time
 import unittest
@@ -18,6 +19,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from core.errors import ExtractionError  # noqa: E402
 from core.column_stats import FunctionStat  # noqa: E402
+from core.fabric_api import (  # noqa: E402
+    DefinitionPart,
+    PBIR,
+    PBIR_LEGACY,
+    ReportDefinition,
+)
 from core.usage_service import (  # noqa: E402
     FunctionAnalysis,
     HierarchyAnalysis,
@@ -1007,6 +1014,70 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(details["type"], "Hierarchy")
         self.assertEqual(details["levels"], "Country > City")
         self.assertEqual(len(details["visual_dependencies"]), 1)
+
+    def test_definition_selection_pbir_and_legacy(self) -> None:
+        pbir = ReportDefinition(
+            report_format=PBIR,
+            parts=(
+                DefinitionPart(
+                    "definition/report.json",
+                    json.dumps({"themeCollection": {"baseTheme": {"name": "T"}}}).encode("utf-8"),
+                ),
+                DefinitionPart(
+                    "definition/pages/p1/page.json",
+                    json.dumps({"name": "p1", "displayName": "Page 1"}).encode("utf-8"),
+                ),
+                DefinitionPart(
+                    "definition/pages/p1/visuals/v1/visual.json",
+                    json.dumps({"name": "v1", "visual": {"visualType": "slicer"}}).encode("utf-8"),
+                ),
+            ),
+        )
+        path, data = presenter._select_definition(
+            pbir, scope="visual", page_id="p1", visual_id="v1"
+        )
+        self.assertEqual(path, "definition/pages/p1/visuals/v1/visual.json")
+        self.assertEqual(data["name"], "v1")
+
+        legacy = ReportDefinition(
+            report_format=PBIR_LEGACY,
+            parts=(
+                DefinitionPart(
+                    "report.json",
+                    json.dumps(
+                        {
+                            "sections": [
+                                {
+                                    "name": "p1",
+                                    "displayName": "Page 1",
+                                    "visualContainers": [
+                                        {
+                                            "name": "v1",
+                                            "config": json.dumps(
+                                                {
+                                                    "name": "v1",
+                                                    "singleVisual": {"visualType": "slicer"},
+                                                }
+                                            ),
+                                        }
+                                    ],
+                                }
+                            ]
+                        }
+                    ).encode("utf-8"),
+                ),
+            ),
+        )
+        path, data = presenter._select_definition(
+            legacy, scope="visual", page_id="p1", visual_id="v1"
+        )
+        self.assertEqual(path, "v1")
+        self.assertEqual(data["name"], "v1")
+        page_path, page = presenter._select_definition(
+            legacy, scope="page", page_id="p1", visual_id=""
+        )
+        self.assertEqual(page_path, "p1")
+        self.assertEqual(page["displayName"], "Page 1")
 
     def test_tmsl_payload_uses_fabric_api(self) -> None:
         with patch.object(

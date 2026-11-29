@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any, Mapping
@@ -25,7 +26,14 @@ from core.analysis_export import (
     write_object_json,
     write_uses_xlsx,
 )
-from core.fabric_api import FabricReportClient
+from core.fabric_api import (
+    DefinitionPart,
+    FabricReportClient,
+    PBIR,
+    PBIR_LEGACY,
+    ReportDefinition,
+    ServiceReportRef,
+)
 from core.analysis_lineage import build_lineage, build_table_lineage
 from core.analysis_query import (
     DEFAULT_ROWS,
@@ -203,6 +211,7 @@ class _AnalysisSession:
         self.conn = sqlite3.connect(":memory:", check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
+        self.definitions: dict[str, ReportDefinition] = {}
         initialize_usage(self.conn)
 
 
@@ -1308,6 +1317,12 @@ def serialize_result(
                 "practice_rules": practice_rules,
                 "is_active": bool(item.get("is_active", 1)),
                 "theme": str(item.get("theme") or ""),
+                "source_path": str(
+                    (_local_pbix_path(result) or getattr(result, "source_file", ""))
+                    if str(getattr(result, "method", "")).casefold() == "local"
+                    else ""
+                ),
+                "report_url": report_url(workspace_id, report_id),
                 "pages": [
                     {
                         "page_id": str(page.get("page_id") or ""),
@@ -1464,6 +1479,177 @@ def report_detail_payload(
         )
     with session.lock:
         return report_detail(session.conn, dataset, report)
+
+
+def _local_pbix_path(result: Any) -> Path | None:
+    text = str(getattr(result, "source_file", "") or "")
+    match = re.search(r"File:\s*(.+?)\)?$", text)
+    if not match:
+        return None
+    path = Path(match.group(1).strip().strip('"'))
+    return path if path.is_file() else None
+
+
+def _definition_from_folder(folder: Path) -> ReportDefinition:
+    parts: list[DefinitionPart] = []
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file():
+            continue
+        parts.append(
+            DefinitionPart(
+                "definition/" + path.relative_to(folder).as_posix(),
+                path.read_bytes(),
+            )
+        )
+    paths = {part.path for part in parts}
+    report_format = PBIR if any(
+        path.startswith("definition/pages/") for path in paths
+    ) else PBIR_LEGACY
+    return ReportDefinition(report_format=report_format, parts=tuple(parts))
+
+
+def _load_report_definition(
+    store: SettingsStore, result: Any, report: Mapping[str, Any], log: Any
+) -> ReportDefinition:
+    report_id = str(report.get("report_id") or report.get("id") or "")
+    workspace_id = str(report.get("workspace_id") or "")
+    if str(getattr(result, "method", "")).casefold() == "local":
+        path = _local_pbix_path(result)
+        if path is None:
+            raise ExtractionError(
+                "The local .pbix path is not available for this report. "
+                "Run the analysis from the local report again."
+            )
+        from core.pbix import extract_pbix_definition
+
+        with tempfile.TemporaryDirectory(prefix="bi-tools-definition-") as tmp:
+            folder = extract_pbix_definition(path, Path(tmp) / "report")
+            return _definition_from_folder(folder)
+    principal: Any = store.auth()
+    principal.validate()
+    tokens = EntraTokens(principal)
+    client = FabricReportClient(
+        fabric_provider(tokens),
+        poll_wait=1,
+        log=log or (lambda _message: None),
+    )
+    return client.get_report_definition(
+        ServiceReportRef.from_ids(workspace_id, report_id)
+    )
+
+
+def _part_data(definition: ReportDefinition) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for part in definition.parts:
+        try:
+            result[part.path] = json.loads(part.payload.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+    return result
+
+
+def _legacy_config(container: Mapping[str, Any]) -> Any:
+    config = container.get("config")
+    if isinstance(config, str):
+        try:
+            return json.loads(config)
+        except json.JSONDecodeError:
+            return container
+    return config if isinstance(config, dict) else container
+
+
+def _select_definition(
+    definition: ReportDefinition,
+    *,
+    scope: str,
+    page_id: str,
+    visual_id: str,
+) -> tuple[str, Any]:
+    parts = _part_data(definition)
+    legacy = definition.report_format == PBIR_LEGACY or "report.json" in parts
+    if legacy:
+        report = parts.get("report.json") or {}
+        if scope == "report":
+            return "report.json", report
+        sections = report.get("sections") or []
+        section = next(
+            (
+                item for item in sections
+                if str(item.get("name") or "") == page_id
+                or str(item.get("displayName") or "") == page_id
+            ),
+            None,
+        )
+        if section is None:
+            raise ExtractionError(f"Page '{page_id}' was not found in the legacy report.")
+        if scope == "page":
+            return page_id or "page", section
+        for container in section.get("visualContainers") or []:
+            config = _legacy_config(container)
+            visual_name = str(
+                (config.get("name") if isinstance(config, dict) else "")
+                or container.get("name")
+                or ""
+            )
+            if visual_name == visual_id:
+                return visual_id, config
+        raise ExtractionError(f"Visual '{visual_id}' was not found in the legacy report.")
+    if scope == "report":
+        path = "definition/report.json"
+    elif scope == "page":
+        path = f"definition/pages/{page_id}/page.json"
+    else:
+        path = f"definition/pages/{page_id}/visuals/{visual_id}/visual.json"
+    if path not in parts:
+        raise ExtractionError(f"Definition part '{path}' was not found.")
+    return path, parts[path]
+
+
+def report_definition_payload(
+    store: SettingsStore,
+    dataset_id: str,
+    report_id: str,
+    *,
+    scope: str = "report",
+    page_id: str = "",
+    visual_id: str = "",
+    log: Any = None,
+) -> dict[str, Any]:
+    """Ambil satu bagian definisi PBIR/PBIR-Legacy secara read-only."""
+    result = _session_result(dataset_id)
+    report = next(
+        (
+            item
+            for item in (getattr(result, "reports", []) or [])
+            if str(item.get("report_id") or item.get("id") or "") == report_id
+        ),
+        None,
+    )
+    if report is None:
+        raise ExtractionError("Report was not found in the analysis results.")
+    session = _session(dataset_id, create=False)
+    definition = None
+    if session is not None:
+        with session.lock:
+            definition = session.definitions.get(report_id)
+    if definition is None:
+        definition = _load_report_definition(store, result, report, log)
+        if session is not None:
+            with session.lock:
+                session.definitions[report_id] = definition
+    path, data = _select_definition(
+        definition,
+        scope=str(scope or "report").strip().lower(),
+        page_id=page_id,
+        visual_id=visual_id,
+    )
+    return {
+        "report_id": report_id,
+        "report_format": definition.report_format,
+        "scope": scope,
+        "path": path,
+        "data": data,
+    }
 
 
 def lineage_payload(
@@ -1954,6 +2140,7 @@ def run_job(
             progress=progress,
             should_stop=cancel.is_set,
         )
+        session.definitions.clear()
     return serialize_result(result, _report_workspace_names(store, result))
 
 
