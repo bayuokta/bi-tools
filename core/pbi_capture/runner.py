@@ -19,7 +19,7 @@ from .cache import load_screenshot_set, write_capture
 from .capture import MOBILE_DEFAULT_HEIGHT, MOBILE_DEFAULT_WIDTH, ReportCapturer
 from .credentials import CaptureCredentials
 from .embed import EmbedTokenProvider
-from .hints import load_layout_hints
+from .hints import load_hidden_visuals, load_layout_hints
 
 Log = Callable[[str], None]
 
@@ -150,11 +150,13 @@ def capture_report(options: CaptureOptions, log: Log = _silent) -> ScreenshotSet
             f"Layout hint       : {sum(len(v) for v in hints.values())} visuals "
             "from the report workbook"
         )
+    hidden = load_hidden_visuals(options.hints_workbook)
     manifest = new_manifest(options.workspace_id, options.report_id)
     page_pngs: dict[str, bytes] = {}
     visual_pngs: dict[tuple[str, str], bytes] = {}
     mobile_pngs: dict[str, bytes] = {}
     warnings: list[str] = []
+    missing_detail: list[dict] = []
 
     with capturer:
         pages = capturer.list_pages()
@@ -175,6 +177,7 @@ def capture_report(options: CaptureOptions, log: Log = _silent) -> ScreenshotSet
                 exclude_types=options.exclude_visual_types,
                 reveal_bookmarks=options.reveal_bookmarks,
                 hints=hints.get(name) or None,
+                hidden=hidden.get(name) or (),
             )
             manifest["pages"].append(
                 {
@@ -191,6 +194,8 @@ def capture_report(options: CaptureOptions, log: Log = _silent) -> ScreenshotSet
                 page_pngs[name] = result["page_png"]
             for visual_name, png in (result.get("visual_pngs") or {}).items():
                 visual_pngs[(name, visual_name)] = png
+            for item in result.get("missing_detail") or []:
+                missing_detail.append({"page": name, **item})
             if result.get("debug"):
                 warnings.append(f"{label}: {result['debug']}")
 
@@ -270,15 +275,23 @@ def capture_report(options: CaptureOptions, log: Log = _silent) -> ScreenshotSet
         excludes=options.exclude_visual_types,
         mobile_enabled=mobile_enabled,
         warnings=warnings,
+        missing_detail=missing_detail,
     )
     log(
         f"Screenshot tersimpan: {cached.page_count} page, "
         f"{cached.visual_count} visual, {cached.mobile_count} mobile."
     )
     if cached.missing:
+        hidden_count = sum(
+            1
+            for item in cached.missing_detail
+            if item.get("reason") == "hidden_in_report"
+        )
         log(
             f"{len(cached.missing)} files were not mapped to DOM elements "
-            " (see capture.json)."
+            f"({hidden_count} hidden in report, "
+            f"{len(cached.missing) - hidden_count} not rendered); "
+            "see capture.json."
         )
     for warning in warnings:
         log(f"WARNING: {warning}")

@@ -37,7 +37,7 @@ from core.pbi_capture.capture import (
 )
 from core.pbi_capture.credentials import CaptureCredentials, split_roles
 from core.pbi_capture.embed import EmbedTokenProvider
-from core.pbi_capture.hints import load_layout_hints
+from core.pbi_capture.hints import load_hidden_visuals, load_layout_hints
 from core.pbi_capture.runner import CaptureOptions, capture_report, load_or_capture
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-bytes"
@@ -602,6 +602,195 @@ class ProbeRevealTests(unittest.TestCase):
         self.assertFalse(captured)
         self.assertEqual(result["revealed_bookmark"], "")
 
+    def test_continues_after_first_revealing_bookmark(self) -> None:
+        frames = [
+            {
+                "selector": ".visualContainer",
+                "rects": [
+                    {"i": 0, "x": 0, "y": 0, "w": 100, "h": 100, "label": "Dealer"}
+                ],
+            },
+            {
+                "selector": ".visualContainer",
+                "rects": [
+                    {"i": 0, "x": 200, "y": 0, "w": 100, "h": 100, "label": "Trend"}
+                ],
+            },
+        ]
+
+        class Frame:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def evaluate(self, _script):
+                data = frames[min(self.calls, len(frames) - 1)]
+                self.calls += 1
+                return data
+
+        capturer = self._capturer(["page-a", "page-a"], [0])
+        capturer.get_bookmarks = lambda: [
+            {"name": "bm1", "displayName": "Panel One"},
+            {"name": "bm2", "displayName": "Panel Two"},
+        ]
+        frame = Frame()
+        capturer._report_frame = lambda: frame
+
+        def capture(_frame, _selector, mapping, target) -> int:
+            found = [name for name, rect in mapping.items() if rect is not None]
+            for name in found:
+                target[name] = PNG
+            return len(found)
+
+        capturer._capture_mapping = capture
+        result = {"visual_pngs": {}, "revealed_bookmark": ""}
+        missing = [
+            {
+                "name": "a",
+                "title": "Dealer",
+                "layout": {"x": 0, "y": 0, "width": 100, "height": 100},
+            },
+            {
+                "name": "b",
+                "title": "Trend",
+                "layout": {"x": 200, "y": 0, "width": 100, "height": 100},
+            },
+        ]
+
+        captured = capturer._probe_reveal("page-a", missing, 1.0, result)
+
+        self.assertTrue(captured)
+        self.assertEqual(result["revealed_bookmarks"], ["bm1", "bm2"])
+        self.assertEqual(result["revealed_bookmark"], "bm1, bm2")
+        self.assertEqual(set(result["visual_pngs"]), {"a", "b"})
+
+    def test_budget_stops_probing(self) -> None:
+        capturer = self._capturer(["page-a", "page-a"], [1, 1])
+        result = {"visual_pngs": {}, "revealed_bookmark": ""}
+        missing = [
+            {
+                "name": "v",
+                "title": "Dealer",
+                "layout": {"x": 0, "y": 0, "width": 100, "height": 100},
+            }
+        ]
+
+        with patch("core.pbi_capture.capture.PROBE_BUDGET_SECONDS", 0.0):
+            captured = capturer._probe_reveal("page-a", missing, 1.0, result)
+
+        self.assertFalse(captured)
+        self.assertEqual(result["revealed_bookmark"], "")
+
+
+class CaptureMissingDetailTests(unittest.TestCase):
+    def _capturer(self, visuals: list[dict]):
+        capturer = ReportCapturer.__new__(ReportCapturer)
+        capturer._log = lambda _message: None
+        capturer._goto_page = lambda _name: None
+        capturer._page = SimpleNamespace(
+            evaluate=lambda _script, _name=None: visuals
+        )
+        capturer._report_frame = lambda: SimpleNamespace(
+            evaluate=lambda _script: {"selector": None, "rects": []}
+        )
+        capturer._save_debug = lambda _name: None
+        return capturer
+
+    def test_reason_distinguishes_hidden_from_not_rendered(self) -> None:
+        capturer = self._capturer(
+            [
+                {"name": "v1", "type": "card", "title": "Hidden"},
+                {"name": "v2", "type": "slicer", "title": "Open"},
+            ]
+        )
+        result = capturer.capture_page(
+            "Page A", want_page_png=False, hidden={"v1"}
+        )
+        reasons = {
+            item["visual"]: item["reason"] for item in result["missing_detail"]
+        }
+        self.assertEqual(
+            reasons, {"v1": "hidden_in_report", "v2": "not_rendered"}
+        )
+
+
+class HiddenVisualsTests(unittest.TestCase):
+    def test_load_hidden_visuals_from_workbook(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "report.xlsx"
+        pd.DataFrame(
+            [
+                {
+                    "page_id": "p1",
+                    "visual_id": "v1",
+                    "is_hidden": True,
+                    "position_x_abs": 0,
+                    "position_y_abs": 0,
+                    "width": 10,
+                    "height": 10,
+                },
+                {
+                    "page_id": "p1",
+                    "visual_id": "v2",
+                    "is_hidden": False,
+                    "position_x_abs": 0,
+                    "position_y_abs": 0,
+                    "width": 10,
+                    "height": 10,
+                },
+            ]
+        ).to_excel(path, sheet_name="08_Visual_Summary", index=False)
+
+        hidden = load_hidden_visuals(path)
+
+        self.assertEqual(hidden, {"p1": {"v1"}})
+
+    def test_missing_workbook_returns_empty(self) -> None:
+        self.assertEqual(load_hidden_visuals(None), {})
+        self.assertEqual(load_hidden_visuals(Path("tidak-ada.xlsx")), {})
+
+
+class CacheMissingDetailTests(unittest.TestCase):
+    def test_capture_json_records_reason_with_page_label(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        manifest = {
+            "pages": [
+                {
+                    "name": "p1",
+                    "displayName": "Page A",
+                    "ordinal": 1,
+                    "visuals": [],
+                }
+            ]
+        }
+        set_ = write_capture(
+            root,
+            manifest,
+            {"p1": PNG},
+            {},
+            scope="pages",
+            missing_detail=[
+                {
+                    "page": "p1",
+                    "visual": "v1",
+                    "title": "Filter",
+                    "type": "slicer",
+                    "reason": "hidden_in_report",
+                }
+            ],
+        )
+        meta = json.loads((root / "capture.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["missingDetail"][0]["page"], "Page A")
+        self.assertEqual(meta["missingDetail"][0]["reason"], "hidden_in_report")
+        self.assertEqual(
+            [item["visual"] for item in set_.missing_detail], ["v1"]
+        )
+        reloaded = load_screenshot_set(root)
+        self.assertIsNotNone(reloaded)
+        self.assertEqual(reloaded.missing_detail[0]["page"], "Page A")
+
 
 class FakeCapturer:
     instances: list["FakeCapturer"] = []
@@ -644,8 +833,10 @@ class FakeCapturer:
         exclude_types: tuple[str, ...] = (),
         reveal_bookmarks: bool = True,
         hints: dict | None = None,
+        hidden=(),
     ) -> dict:
         self.last_hints = hints
+        self.last_hidden = set(hidden)
         self.hints_by_page[page_name] = hints
         visual = {"name": f"{page_name}_v", "type": "card", "title": "KPI"}
         return {

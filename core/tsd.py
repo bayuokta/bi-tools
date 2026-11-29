@@ -618,6 +618,16 @@ def _attach_screenshots(
         f"{stats['missing_pages']} pages & {stats['missing_visuals']} visuals "
         "without images (placeholder)."
     )
+    hidden = sum(
+        1
+        for item in screenshots.missing_detail
+        if item.get("reason") == "hidden_in_report"
+    )
+    if hidden:
+        log(
+            f"Screenshot       : {hidden} visuals are hidden in the report "
+            "(no image by design)."
+        )
     return stats, mobile_shots
 
 

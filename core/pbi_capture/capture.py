@@ -24,8 +24,9 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 
 try:
     from playwright.sync_api import sync_playwright
@@ -222,8 +223,11 @@ window.__error = null;
 """
 
 
-# Probe bookmark: jumlah percobaan dan timeout render per percobaan.
-PROBE_LIMIT = 12
+# Probe bookmark: timeout render per percobaan, batas percobaan, dan anggaran
+# waktu total per halaman. Satu report bisa punya beberapa bookmark untuk panel
+# berbeda, jadi semua bookmark dicoba sampai visual terpenuhi/waktu habis.
+PROBE_ATTEMPT_LIMIT = 40
+PROBE_BUDGET_SECONDS = 60.0
 PROBE_TIMEOUT_MS = 4000
 
 # Toleransi piksel saat mencocokkan hint posisi absolut (PBIR) dengan DOM.
@@ -879,7 +883,11 @@ class ReportCapturer:
     ) -> bool:
         """Coba bookmark satu per satu sampai visual yang hilang muncul.
 
-        Nama bookmark tidak dipakai sebagai penanda; keberhasilan dinilai dari
+        Satu report bisa punya beberapa bookmark untuk panel berbeda, jadi
+        semua bookmark dicoba (dibatasi ``PROBE_ATTEMPT_LIMIT`` dan
+        ``PROBE_BUDGET_SECONDS``); visual yang sudah dapat dikeluarkan dari
+        daftar target supaya percobaan berikutnya hanya mengejar sisanya. Nama
+        bookmark tidak dipakai sebagai penanda; keberhasilan dinilai dari
         munculnya elemen DOM untuk visual yang tadi tidak terpetakan. State
         report disimpan sebelum percobaan dan dipulihkan sesudahnya.
         """
@@ -891,45 +899,62 @@ class ReportCapturer:
             self._log("The report state could not be saved; bookmark probing skipped.")
             return False
 
-        captured = False
-        for bookmark in bookmarks[:PROBE_LIMIT]:
-            name = str(bookmark.get("name") or "")
-            if not name:
-                continue
-            self._log(
-                f"Mencoba bookmark '{bookmark.get('displayName') or name}' ..."
-            )
-            if not self.apply_bookmark(name, PROBE_TIMEOUT_MS):
-                self.restore_bookmark_state(PROBE_TIMEOUT_MS)
-                continue
-            if self.active_page_name() != page_name:
-                self.restore_bookmark_state(PROBE_TIMEOUT_MS)
-                continue
-            frame = self._report_frame()
-            probe = frame.evaluate(_PROBE_JS)
-            rects = probe.get("rects") or []
-            selector = probe.get("selector")
-            if not rects or not selector:
-                self.restore_bookmark_state(PROBE_TIMEOUT_MS)
-                continue
-            mapping = pair_visuals_to_rects(
-                missing, rects, self._log, scale=scale, hints=hints
-            )
-            count = self._capture_mapping(
-                frame, selector, mapping, result["visual_pngs"]
-            )
-            if count:
-                result["revealed_bookmark"] = name
+        remaining = list(missing)
+        revealed: list[str] = []
+        deadline = time.monotonic() + PROBE_BUDGET_SECONDS
+        try:
+            for bookmark in bookmarks[:PROBE_ATTEMPT_LIMIT]:
+                if not remaining or time.monotonic() >= deadline:
+                    break
+                name = str(bookmark.get("name") or "")
+                if not name:
+                    continue
                 self._log(
-                    f"Bookmark '{bookmark.get('displayName') or name}' "
-                    f"memunculkan {count} visual."
+                    f"Mencoba bookmark '{bookmark.get('displayName') or name}' ..."
                 )
-                captured = True
-                break
+                if not self.apply_bookmark(name, PROBE_TIMEOUT_MS):
+                    self.restore_bookmark_state(PROBE_TIMEOUT_MS)
+                    continue
+                if self.active_page_name() != page_name:
+                    self.restore_bookmark_state(PROBE_TIMEOUT_MS)
+                    continue
+                frame = self._report_frame()
+                probe = frame.evaluate(_PROBE_JS)
+                rects = probe.get("rects") or []
+                selector = probe.get("selector")
+                if not rects or not selector:
+                    self.restore_bookmark_state(PROBE_TIMEOUT_MS)
+                    continue
+                mapping = pair_visuals_to_rects(
+                    remaining, rects, self._log, scale=scale, hints=hints
+                )
+                count = self._capture_mapping(
+                    frame, selector, mapping, result["visual_pngs"]
+                )
+                if count:
+                    revealed.append(name)
+                    remaining = [
+                        visual
+                        for visual in remaining
+                        if visual.get("name") not in result["visual_pngs"]
+                    ]
+                    self._log(
+                        f"Bookmark '{bookmark.get('displayName') or name}' "
+                        f"memunculkan {count} visual."
+                    )
+                self.restore_bookmark_state(PROBE_TIMEOUT_MS)
+        finally:
             self.restore_bookmark_state(PROBE_TIMEOUT_MS)
 
-        self.restore_bookmark_state(PROBE_TIMEOUT_MS)
-        return captured
+        if revealed:
+            result["revealed_bookmarks"] = revealed
+            result["revealed_bookmark"] = ", ".join(revealed)
+        if remaining and time.monotonic() >= deadline:
+            self._log(
+                f"Bookmark probing stopped after {PROBE_BUDGET_SECONDS:.0f}s; "
+                f"{len(remaining)} visuals still missing."
+            )
+        return bool(revealed)
 
     def capture_page(
         self,
@@ -940,18 +965,23 @@ class ReportCapturer:
         exclude_types: tuple[str, ...] = (),
         reveal_bookmarks: bool = True,
         hints: Mapping[str, tuple[float, float, float, float]] | None = None,
+        hidden: Iterable[str] = (),
     ) -> dict:
         """Screenshot per page dan/atau per visual pada satu page.
 
         ``hints`` berisi posisi absolut visual (dari workbook report) untuk
         mencocokkan elemen DOM visual di dalam group; tanpa hint dipakai
-        pencocokan label/ukuran. Visual yang dikecualikan (dekoratif) tidak ikut
-        pairing, sehingga tidak bisa meminjam elemen DOM visual lain. Bila masih
-        ada visual tanpa pasangan (mis. slicer di panel filter yang
-        disembunyikan), bookmark report dicoba satu per satu; nama bookmark
-        tidak dipakai, yang dinilai adalah munculnya elemen DOM visual tersebut.
+        pencocokan label/ukuran. ``hidden`` berisi nama visual yang ditandai
+        ``is_hidden`` di workbook, dipakai hanya untuk mengklasifikasi visual
+        yang tetap tanpa gambar (``hidden_in_report`` vs ``not_rendered``).
+        Visual yang dikecualikan (dekoratif) tidak ikut pairing, sehingga tidak
+        bisa meminjam elemen DOM visual lain. Bila masih ada visual tanpa
+        pasangan (mis. slicer di panel filter yang disembunyikan), bookmark
+        report dicoba satu per satu; nama bookmark tidak dipakai, yang dinilai
+        adalah munculnya elemen DOM visual tersebut.
 
-        Mengembalikan ``{page_png, visuals, visual_pngs, debug, revealed_bookmark}``.
+        Mengembalikan ``{page_png, visuals, visual_pngs, debug,
+        revealed_bookmark, revealed_bookmarks, missing_detail}``.
         """
         self._goto_page(page_name)
         visuals = self._page.evaluate(
@@ -960,13 +990,31 @@ class ReportCapturer:
         if visuals is None:
             raise CaptureError(f"Page {page_name} was not found in the report.")
 
+        hidden_names = {str(item) for item in hidden}
         result: dict = {
             "page_png": None,
             "visuals": visuals,
             "visual_pngs": {},
             "debug": None,
             "revealed_bookmark": "",
+            "revealed_bookmarks": [],
+            "missing_detail": [],
         }
+
+        def missing_detail(items: list[dict]) -> list[dict]:
+            return [
+                {
+                    "visual": str(visual.get("name") or ""),
+                    "title": str(visual.get("title") or ""),
+                    "type": str(visual.get("type") or ""),
+                    "reason": (
+                        "hidden_in_report"
+                        if str(visual.get("name") or "") in hidden_names
+                        else "not_rendered"
+                    ),
+                }
+                for visual in items
+            ]
 
         if want_page_png:
             result["page_png"] = self._page.locator(
@@ -990,6 +1038,7 @@ class ReportCapturer:
                 "Visual element not found in the iframe DOM "
                 f"(selector dicoba: {_VISUAL_SELECTORS})"
             )
+            result["missing_detail"] = missing_detail(capturable)
             self._log(result["debug"])
             self._save_debug(page_name)
             return result
@@ -1012,6 +1061,7 @@ class ReportCapturer:
         if not missing:
             return result
         if not reveal_bookmarks:
+            result["missing_detail"] = missing_detail(missing)
             self._log(f"{len(missing)} visuals remain without images (not rendered).")
             return result
 
@@ -1022,9 +1072,16 @@ class ReportCapturer:
             if visual.get("name") not in result["visual_pngs"]
         ]
         if still_missing:
+            result["missing_detail"] = missing_detail(still_missing)
+            hidden_count = sum(
+                1
+                for item in result["missing_detail"]
+                if item["reason"] == "hidden_in_report"
+            )
             self._log(
                 f"{len(still_missing)} visuals remain without images after "
-                "bookmark probing (no bookmark revealed them)."
+                f"bookmark probing ({hidden_count} hidden in report, "
+                f"{len(still_missing) - hidden_count} not rendered)."
             )
         return result
 

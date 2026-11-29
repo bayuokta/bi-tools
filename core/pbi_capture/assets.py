@@ -223,6 +223,7 @@ class ScreenshotSet:
     rls_roles: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
+    missing_detail: tuple[dict, ...] = ()
 
     # -- pencarian ---------------------------------------------------------
     def _page_key(self, page_id: str, page_title: str = "") -> str:

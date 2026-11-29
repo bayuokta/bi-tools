@@ -30,7 +30,7 @@ CAPTURE_NAME = "capture.json"
 
 # Naikkan bila algoritma pairing/penamaan berubah: cache lama tidak dipakai lagi
 # supaya gambar yang salah tidak ikut terbawa.
-CAPTURE_VERSION = 5
+CAPTURE_VERSION = 6
 
 
 def _rel(root: Path, path: Path) -> str:
@@ -55,6 +55,7 @@ def write_capture(
     excludes: Iterable[str] | None = None,
     mobile_enabled: bool = False,
     warnings: Iterable[str] = (),
+    missing_detail: Iterable[Mapping] = (),
 ) -> ScreenshotSet:
     """Tulis PNG + manifest ke cache lalu kembalikan ``ScreenshotSet``."""
     root = Path(root)
@@ -101,6 +102,21 @@ def write_capture(
                     visual["output"] = _rel(root, item.output_path)
 
     save_json(root / MANIFEST_NAME, data)
+    page_labels = {
+        str(page.get("name") or ""): str(page.get("displayName") or page.get("name") or "")
+        for page in data.get("pages") or []
+    }
+    detail = [
+        {
+            "page": page_labels.get(str(item.get("page") or ""), str(item.get("page") or "")),
+            "visual": str(item.get("visual") or ""),
+            "title": str(item.get("title") or ""),
+            "type": str(item.get("type") or ""),
+            "reason": str(item.get("reason") or "not_rendered"),
+        }
+        for item in missing_detail
+        if isinstance(item, Mapping)
+    ]
     revealed = [
         {
             "page": str(page.get("displayName") or page.get("name") or ""),
@@ -126,6 +142,7 @@ def write_capture(
             "excludedVisuals": skipped,
             "revealed": revealed,
             "missing": missing,
+            "missingDetail": detail,
             "warnings": [str(item) for item in warnings],
         },
     )
@@ -235,6 +252,7 @@ def load_screenshot_set(root: Path) -> ScreenshotSet | None:
     roles = meta.get("rlsRoles") or ()
     warnings = meta.get("warnings") or ()
     missing = meta.get("missing") or ()
+    detail = meta.get("missingDetail") or ()
     return ScreenshotSet(
         root=root,
         pages=pages,
@@ -250,6 +268,9 @@ def load_screenshot_set(root: Path) -> ScreenshotSet | None:
         rls_roles=tuple(str(role) for role in roles),
         warnings=tuple(str(item) for item in warnings),
         missing=tuple(str(item) for item in missing),
+        missing_detail=tuple(
+            dict(item) for item in detail if isinstance(item, Mapping)
+        ),
         mobile_enabled=bool(meta.get("mobileEnabled")),
     )
 

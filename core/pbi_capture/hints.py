@@ -41,20 +41,27 @@ def _number(value: Any) -> float | None:
     return number
 
 
-def load_layout_hints(workbook: Path | str | None) -> LayoutHints:
-    """Baca hint posisi absolut dari workbook report (tanpa melempar error)."""
+def _summary_frame(workbook: Path | str | None):
+    """Baca sheet ``08_Visual_Summary``; ``None`` bila tidak tersedia."""
     if not workbook:
-        return {}
+        return None
     path = Path(workbook)
     if not path.exists():
-        return {}
+        return None
     try:
         import pandas as pd
     except ImportError:  # pragma: no cover - pandas sudah wajib untuk ekstraksi
-        return {}
+        return None
     try:
-        frame = pd.read_excel(path, sheet_name=HINTS_SHEET)
+        return pd.read_excel(path, sheet_name=HINTS_SHEET)
     except Exception:  # noqa: BLE001 - workbook rusak/tanpa sheet: tanpa hint
+        return None
+
+
+def load_layout_hints(workbook: Path | str | None) -> LayoutHints:
+    """Baca hint posisi absolut dari workbook report (tanpa melempar error)."""
+    frame = _summary_frame(workbook)
+    if frame is None:
         return {}
     if any(name not in frame.columns for name in HINT_COLUMNS):
         return {}
@@ -80,3 +87,31 @@ def load_layout_hints(workbook: Path | str | None) -> LayoutHints:
             height,
         )
     return hints
+
+
+def load_hidden_visuals(workbook: Path | str | None) -> dict[str, set[str]]:
+    """Visual yang bertanda ``is_hidden`` di workbook, per ``page_id``.
+
+    Dipakai capture untuk membedakan visual yang memang disembunyikan report
+    (``hidden_in_report``) dari visual yang tidak berhasil dirender.
+    """
+    frame = _summary_frame(workbook)
+    if frame is None:
+        return {}
+    if any(name not in frame.columns for name in ("page_id", "visual_id", "is_hidden")):
+        return {}
+
+    hidden: dict[str, set[str]] = {}
+    for row in frame.to_dict("records"):
+        page_id = str(row.get("page_id") or "").strip()
+        visual_id = str(row.get("visual_id") or "").strip()
+        if not page_id or not visual_id:
+            continue
+        flag = row.get("is_hidden")
+        if isinstance(flag, str):
+            value = flag.strip().casefold() in {"true", "1", "yes"}
+        else:
+            value = bool(flag)
+        if value:
+            hidden.setdefault(page_id, set()).add(visual_id)
+    return hidden

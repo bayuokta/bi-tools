@@ -9,6 +9,22 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 ## Belum dirilis
 
+### Perbaikan
+
+- Probe bookmark screenshot kini mencoba **semua** bookmark, bukan berhenti di
+  bookmark pertama yang memunculkan visual. Visual yang sudah terambil
+  dikeluarkan dari target, percobaan dibatasi `PROBE_ATTEMPT_LIMIT` (40) dan
+  `PROBE_BUDGET_SECONDS` (60 dtk) per halaman, dan state report dipulihkan
+  setelah setiap percobaan. Report dengan banyak panel ber-bookmark mendapat
+  gambar jauh lebih lengkap.
+- `capture.json` menambah `missingDetail` berisi alasan per visual yang tetap
+  tanpa gambar: `hidden_in_report` (bertanda `is_hidden` di workbook) atau
+  `not_rendered` (panel/group sedang tertutup). Log capture dan TSD menampilkan
+  ringkasan kedua kategori, sehingga placeholder tidak lagi terlihat seperti
+  kegagalan capture biasa.
+- `CAPTURE_VERSION` naik ke 6: cache lama dianggap tidak cocok dan capture
+  berjalan ulang sekali setelah upgrade.
+
 ### Refactor
 
 - `core\report.py` memakai `write_sheet`/`read_json` dan konstanta style dari
