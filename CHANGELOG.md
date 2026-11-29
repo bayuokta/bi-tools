@@ -7,6 +7,25 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Refactor
+
+- `core\report.py` memakai `write_sheet`/`read_json` dan konstanta style dari
+  `core\metadata_common.py`; definisi lokal dihapus. `MODEL_WORKBOOK_NAME`
+  hanya ditulis di `core\report.py` dan diimpor `core\tsd.py` serta
+  `cli\tsd.py`.
+- Rumus `Uses` (pemakaian report + rujukan model langsung) kini satu sumber:
+  `core\usage_service.analysis_use_count`. UI (`_column_row`, `_measure_row`,
+  `_hierarchy_row`) dan ekspor memakai fungsi itu, sehingga angka panel dan
+  file tidak bisa menyimpang. `core\export_common.use_count` mendelegasikan ke
+  fungsi yang sama.
+- Pemetaan baris DMV/snapshot ke `MeasureStat`/`FunctionStat` memakai
+  `measure_stat_from_row`/`function_stat_from_row` di `core\column_stats.py`,
+  dipakai juga oleh `snapshot_from_connection`.
+- Presenter memakai `server.shared_db.active_database_path` langsung; lima
+  pembungkus `database_path`/`_database` dihapus.
+
 ## 2026-11-29 - Rilis 0.10.1
 
 ### Perubahan
