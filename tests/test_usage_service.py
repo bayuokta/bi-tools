@@ -25,6 +25,7 @@ from core.lineage_store import (
 from core.model import LiveModel
 from core.report_catalog import save_report_catalog
 from core.report_usage import ReportUsage, UsageRecord
+from core.analysis_snapshot import load_snapshot, snapshot_from_connection
 from core.analysis_workbook import write_workbook
 from core.usage_service import (
     STATUS_BLOCKER,
@@ -48,7 +49,6 @@ from core.usage_service import (
     coverage_text,
     discover_reports,
     format_bytes,
-    load_snapshot,
     measure_references,
     measure_rows,
     model_references,
@@ -58,7 +58,6 @@ from core.usage_service import (
     output_file_name,
     relationship_dependency_counts,
     scan_reports,
-    snapshot_from_connection,
     verdict,
 )
 from core.usage_store import (
