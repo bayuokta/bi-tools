@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,8 +15,12 @@ from core.lineage_service import (
     graph_for,
     node_lineage,
     read_connection,
+    reports_using_dataset,
     search_nodes,
     two_way_lineage,
+    workspace_detail,
+    workspace_lookup,
+    workspace_status,
 )
 
 from tests.test_lineage import seed_database
@@ -59,6 +64,24 @@ class LineageServiceTests(unittest.TestCase):
         with self.assertRaises(ExtractionError):
             with read_connection(self.folder / "tidak-ada.db"):
                 pass
+
+    def test_database_without_lineage_tables_is_treated_as_empty(self) -> None:
+        """Database berisi tabel lain (cache analisa) bukan lineage yang rusak."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "analysis_only.db"
+            conn = sqlite3.connect(path)
+            conn.execute("CREATE TABLE usage_report (id INTEGER PRIMARY KEY)")
+            conn.commit()
+            conn.close()
+
+            self.assertEqual(reports_using_dataset(path, "dataset"), [])
+            self.assertEqual(workspace_status(path)["total"], 0)
+            self.assertEqual(workspace_lookup(path, "Contoh"), [])
+            self.assertIsNone(workspace_detail(path, "ws"))
+            summary = database_summary(path)
+            self.assertFalse(summary.readable)
+            self.assertTrue(summary.exists)
 
     def test_search_filters_query_workspace_and_type(self) -> None:
         rows = search_nodes(self.db, "Sales")

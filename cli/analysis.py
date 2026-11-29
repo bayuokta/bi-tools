@@ -19,9 +19,9 @@ from core.errors import ExtractionError
 from core.lineage_store import DEFAULT_DB
 from core.best_practice import build_best_practice
 from core.model_health import build_health
-from core.pbix import ROOT
 from core.requests import AnalysisRequest
 from core.analysis_workbook import write_workbook
+from core.paths import outputs_dir
 from core.usage_service import (
     analyze_dataset,
     discover_reports,
@@ -143,7 +143,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"  scanning {index}/{total}: {name}"
             ),
         )
-        target = request.output or (ROOT / output_file_name(dataset_name, request.dataset_id))
+        target = request.output or (
+            outputs_dir() / output_file_name(dataset_name, request.dataset_id)
+        )
         path = write_workbook(result, target)
 
         print()

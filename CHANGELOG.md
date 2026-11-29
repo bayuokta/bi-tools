@@ -9,6 +9,18 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 ## Belum dirilis
 
+### Perbaikan
+
+- Analisa (`analyze_semantic_model.py`) menulis workbook default ke `outputs\`
+  seperti perintah lain, bukan ke folder aplikasi/repo.
+- Database yang baru berisi cache analisa (`usage_*`) tetapi belum pernah
+  disinkronkan tidak lagi membuat analisa gagal: `lineage_store`
+  membedakan `LineageNotInitialized` (tanpa tabel `nodes`) dari database
+  rusak, dan pembaca katalog (`reports_using_dataset`, `workspace_status`,
+  `workspace_lookup`, `workspace_detail`) memperlakukannya sebagai kosong.
+  Sebelumnya run kedua analisa berhenti dengan pesan "lineage database could
+  not be read: ... no such table: nodes".
+
 ### Dokumentasi
 
 - `web\ARCHITECTURE.md` memuat peta baru `js\views\analysis*.js`: diagram

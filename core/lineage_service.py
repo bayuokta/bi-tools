@@ -18,6 +18,7 @@ from .errors import ExtractionError
 from .lineage_export import write_lineage_csv
 from .lineage_layout import LayoutGraph, build_graph
 from .lineage_store import (
+    LineageNotInitialized,
     close_quietly,
     lineage,
     node_info,
@@ -154,11 +155,14 @@ def workspace_lookup(database: Path | str, name: str) -> list[WorkspaceOption]:
     path = Path(database).expanduser()
     if not path.exists():
         return []
-    with _workspace_connection(path) as conn:
-        try:
-            rows = workspace_by_name(conn, name)
-        except sqlite3.OperationalError:
-            return []
+    try:
+        with _workspace_connection(path) as conn:
+            try:
+                rows = workspace_by_name(conn, name)
+            except sqlite3.OperationalError:
+                return []
+    except LineageNotInitialized:
+        return []
     return [_option(row) for row in rows]
 
 
@@ -168,11 +172,14 @@ def workspace_detail(
     path = Path(database).expanduser()
     if not path.exists():
         return None
-    with _workspace_connection(path) as conn:
-        try:
-            row = workspace_by_id(conn, workspace_id)
-        except sqlite3.OperationalError:
-            return None
+    try:
+        with _workspace_connection(path) as conn:
+            try:
+                row = workspace_by_id(conn, workspace_id)
+            except sqlite3.OperationalError:
+                return None
+    except LineageNotInitialized:
+        return None
     return _option(row) if row else None
 
 
@@ -201,11 +208,14 @@ def workspace_status(database: Path | str) -> dict[str, Any]:
     }
     if not path.exists():
         return empty
-    with _workspace_connection(path) as conn:
-        try:
-            return workspace_sync_stats(conn)
-        except sqlite3.OperationalError:
-            return empty
+    try:
+        with _workspace_connection(path) as conn:
+            try:
+                return workspace_sync_stats(conn)
+            except sqlite3.OperationalError:
+                return empty
+    except LineageNotInitialized:
+        return empty
 
 
 def search_nodes(
@@ -231,11 +241,12 @@ def reports_using_dataset(
     path = Path(database).expanduser()
     if not path.exists() or not dataset_id:
         return []
-    with read_connection(path) as conn:
-        try:
-            rows = conn.execute(
-                """
-                SELECT n.node_id AS report_id, n.name AS name,
+    try:
+        with read_connection(path) as conn:
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT n.node_id AS report_id, n.name AS name,
                        n.workspace_id AS workspace_id,
                        n.last_modified_at AS modified_at
                   FROM edges e
@@ -243,12 +254,14 @@ def reports_using_dataset(
                  WHERE e.edge_type = 'uses_dataset'
                    AND e.source_id = ?
                    AND e.is_active = 1
-                 ORDER BY n.name
-                """,
-                (str(dataset_id),),
-            ).fetchall()
-        except sqlite3.OperationalError:
-            return []
+                     ORDER BY n.name
+                    """,
+                    (str(dataset_id),),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                return []
+    except LineageNotInitialized:
+        return []
     return [dict(row) for row in rows]
 
 

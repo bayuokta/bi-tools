@@ -648,13 +648,31 @@ def require_database(path: Path | str) -> Path:
     return database
 
 
+class LineageNotInitialized(ExtractionError):
+    """Database ada tetapi belum berisi tabel lineage (``nodes``).
+
+    Terjadi pada database yang baru dibuat modul lain (mis. cache analisa
+    ``usage_store``) sebelum sinkronisasi/scan lineage pertama.
+    """
+
+
 def open_read_only(path: Path | str) -> sqlite3.Connection:
     """Buka database yang sudah ada untuk pencarian; schema tidak diubah."""
     database = require_database(path)
     conn: sqlite3.Connection | None = None
     try:
         conn = connect(database, read_only=True)
+        found = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nodes'"
+        ).fetchone()
+        if not found:
+            close_quietly(conn)
+            raise LineageNotInitialized(
+                f"The lineage database has no lineage tables yet: {database}"
+            )
         conn.execute("SELECT 1 FROM nodes LIMIT 1")
+    except LineageNotInitialized:
+        raise
     except sqlite3.Error as exc:
         if conn is not None:
             close_quietly(conn)
