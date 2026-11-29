@@ -9,7 +9,9 @@ from core.column_stats import (
     aggregate_segments,
     attribute_id,
     column_cardinality,
+    function_stat_from_row,
     is_artifact,
+    measure_stat_from_row,
     storage_key,
     table_rows,
 )
@@ -169,6 +171,42 @@ class ColumnCardinalityTests(unittest.TestCase):
     def test_missing_rows_give_empty_map(self) -> None:
         self.assertEqual(column_cardinality(None), {})
         self.assertEqual(column_cardinality([]), {})
+
+
+class StatRowTests(unittest.TestCase):
+    def test_measure_row_accepts_dmv_and_snapshot_keys(self) -> None:
+        dmv = measure_stat_from_row(
+            {
+                "table": "Fact",
+                "measure": "Sales",
+                "measure_id": 7,
+                "data_type": "Double",
+                "is_hidden": True,
+            }
+        )
+        snapshot = measure_stat_from_row(
+            {"table_name": "Fact", "measure_name": "Sales", "measure_id": "7"}
+        )
+        for item in (dmv, snapshot):
+            self.assertEqual(item.table, "Fact")
+            self.assertEqual(item.measure, "Sales")
+            self.assertEqual(item.measure_id, 7)
+        self.assertEqual(dmv.data_type, "Double")
+        self.assertTrue(dmv.is_hidden)
+
+    def test_function_row_maps_columns(self) -> None:
+        item = function_stat_from_row(
+            {
+                "name": "Growth",
+                "function_id": "3",
+                "expression": "(x: SCALAR) => x",
+                "lineage_tag": "abc",
+            }
+        )
+        self.assertEqual(item.name, "Growth")
+        self.assertEqual(item.function_id, 3)
+        self.assertEqual(item.expression, "(x: SCALAR) => x")
+        self.assertEqual(item.lineage_tag, "abc")
 
 
 if __name__ == "__main__":

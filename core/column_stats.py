@@ -506,34 +506,8 @@ def build_model_stats(
         segment_bytes=sizes.segment_bytes,
         artifact_bytes=sizes.artifact_bytes,
         note=note,
-        measures=[
-            MeasureStat(
-                table=str(row.get("table") or ""),
-                measure=str(row.get("measure") or ""),
-                measure_id=int(row.get("measure_id") or 0),
-                data_type=str(row.get("data_type") or ""),
-                format_string=str(row.get("format_string") or ""),
-                display_folder=str(row.get("display_folder") or ""),
-                is_hidden=bool(row.get("is_hidden")),
-                expression=str(row.get("expression") or ""),
-                error_message=str(row.get("error_message") or ""),
-                description=str(row.get("description") or ""),
-                lineage_tag=str(row.get("lineage_tag") or ""),
-            )
-            for row in measures
-        ],
-        functions=[
-            FunctionStat(
-                name=str(row.get("name") or ""),
-                function_id=int(row.get("function_id") or 0),
-                expression=str(row.get("expression") or ""),
-                is_hidden=bool(row.get("is_hidden")),
-                description=str(row.get("description") or ""),
-                error_message=str(row.get("error_message") or ""),
-                lineage_tag=str(row.get("lineage_tag") or ""),
-            )
-            for row in functions
-        ],
+        measures=[measure_stat_from_row(row) for row in measures],
+        functions=[function_stat_from_row(row) for row in functions],
     )
 
 
@@ -553,6 +527,41 @@ def _text_dt(value: Any) -> str:
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
+def measure_stat_from_row(row: Mapping[str, Any]) -> MeasureStat:
+    """``MeasureStat`` dari baris DMV/snapshot.
+
+    Menerima kunci ``table``/``measure`` (DMV) maupun ``table_name``/
+    ``measure_name`` (tabel snapshot) supaya jalur restore dan baca langsung
+    memakai pemetaan yang sama.
+    """
+    return MeasureStat(
+        table=str(row.get("table") or row.get("table_name") or ""),
+        measure=str(row.get("measure") or row.get("measure_name") or ""),
+        measure_id=int(row.get("measure_id") or 0),
+        data_type=str(row.get("data_type") or ""),
+        format_string=str(row.get("format_string") or ""),
+        display_folder=str(row.get("display_folder") or ""),
+        is_hidden=bool(row.get("is_hidden")),
+        expression=str(row.get("expression") or ""),
+        error_message=str(row.get("error_message") or ""),
+        description=str(row.get("description") or ""),
+        lineage_tag=str(row.get("lineage_tag") or ""),
+    )
+
+
+def function_stat_from_row(row: Mapping[str, Any]) -> FunctionStat:
+    """``FunctionStat`` dari baris DMV/snapshot."""
+    return FunctionStat(
+        name=str(row.get("name") or ""),
+        function_id=int(row.get("function_id") or 0),
+        expression=str(row.get("expression") or ""),
+        is_hidden=bool(row.get("is_hidden")),
+        description=str(row.get("description") or ""),
+        error_message=str(row.get("error_message") or ""),
+        lineage_tag=str(row.get("lineage_tag") or ""),
+    )
+
+
 def read_model_stats(
     client: Any,
     *,

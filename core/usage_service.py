@@ -42,6 +42,8 @@ from .column_stats import (
     MeasureStat,
     ModelStats,
     TableStat,
+    function_stat_from_row,
+    measure_stat_from_row,
     read_model_stats,
 )
 from .errors import ExtractionError
@@ -2977,33 +2979,10 @@ def snapshot_from_connection(
         for key, items in stored_model_refs(conn, dataset_id).items()
     }
     measure_data = stored_measures(conn, dataset_id)
-    measures = [
-        MeasureStat(
-            table=str(row.get("table_name") or ""),
-            measure=str(row.get("measure_name") or ""),
-            measure_id=int(row.get("measure_id") or 0),
-            data_type=str(row.get("data_type") or ""),
-            format_string=str(row.get("format_string") or ""),
-            display_folder=str(row.get("display_folder") or ""),
-            is_hidden=bool(row.get("is_hidden")),
-            expression=str(row.get("expression") or ""),
-            error_message=str(row.get("error_message") or ""),
-            description=str(row.get("description") or ""),
-            lineage_tag=str(row.get("lineage_tag") or ""),
-        )
-        for row in measure_data
-    ]
+    measures = [measure_stat_from_row(row) for row in measure_data]
     stats = replace(stats, measures=measures)
     functions = [
-        FunctionStat(
-            name=str(row.get("name") or ""),
-            function_id=int(row.get("function_id") or 0),
-            expression=str(row.get("expression") or ""),
-            is_hidden=bool(row.get("is_hidden")),
-            description=str(row.get("description") or ""),
-            error_message=str(row.get("error_message") or ""),
-            lineage_tag=str(row.get("lineage_tag") or ""),
-        )
+        function_stat_from_row(row)
         for row in (meta.get("functions") or [])
         if isinstance(row, dict)
     ]
