@@ -1285,6 +1285,25 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("function analysisRender(", analysis)
         self.assertIn('from "./analysis-table.js"', analysis)
 
+    def test_analysis_lineage_dialog_is_its_own_module(self) -> None:
+        """Dialog lineage tidak boleh bergantung pada detail/ekspor/tabel."""
+
+        dialog = (
+            ROOT / "web" / "js" / "views" / "analysis-lineage-dialog.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("export function analysisLineageOpen(", dialog)
+        self.assertIn("export function analysisLineageRender(", dialog)
+        for target in re.findall(r'from\s+"([^"]+)"', dialog):
+            self.assertTrue(
+                target.startswith("../core/") or target == "./analysis-shared.js",
+                f"analysis-lineage-dialog.js mengimpor lapisan tak terduga: {target}",
+            )
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisLineageOpen(", analysis)
+        self.assertIn("analysis-lineage-dialog.js", analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""

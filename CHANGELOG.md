@@ -37,6 +37,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   results dengan detail lazy - 9 deklarasi, 516 baris. `analysis.js`
   kini 3.351 baris; sisanya aksi menu, detail/dialog, lineage dialog,
   dan ekspor.
+- `web\js\views\analysis-lineage-dialog.js` memuat seluruh dialog lineage
+  (`analysisLineage*`, `analysisLoadLineage`,
+  `analysisExportLineageImage`) - 60 deklarasi, 1.412 baris. Modul ini
+  tidak bergantung pada tabel/menu, sehingga `analysis.js` turun ke
+  1.989 baris; sisanya aksi menu, dialog detail, dan ekspor.
 
 ## 2026-11-29 - Rilis 0.11.0
 
