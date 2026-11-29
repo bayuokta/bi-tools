@@ -49,6 +49,13 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   ekspor lineage/dependensi/objek/uses dan Mermaid. `analysis.js`
   tinggal **748 baris** controller (load, aksi menu, run/stop, set
   subtree) - turun 89,7% dari 7.245 baris sebelum P3.2.
+- Smoke browser menambah lima uji UI analisa dengan payload tiruan:
+  render tab All results/Tables (`Unused`, chip status, 11 kolom),
+  rantai menu `#analysisMenu` -> `#analysisSubmenu` ->
+  `#analysisSubmenu2`, dialog detail kolom (tab Properties/Usage/
+  Dependencies dari payload `/api/analysis/details`), dialog lineage
+  (kartu, edge, outline dari payload `/api/analysis/lineage`), dan
+  tombol ekspor mengikuti tab aktif. Total smoke 18 -> 23 uji.
 
 ## 2026-11-29 - Rilis 0.11.0
 

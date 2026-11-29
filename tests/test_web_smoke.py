@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import tempfile
 import threading
@@ -1084,6 +1085,473 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Dealer", body)
         self.assertIn("Dealer A", body)
         self.assertIn("RLS Dealer", body)
+
+    def test_analysis_all_results_and_tables_tabs_render(self) -> None:
+        """Tab All results dan Tables merender baris, chip status, dan menu."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        self._render_analysis(page, result, "all")
+
+        self.assertEqual(page.locator("#analyzeHead th").count(), 11)
+        body = page.inner_text("#analyzeBody")
+        self.assertIn("Amount", body)
+        self.assertIn("Legacy", body)
+        self.assertIn("Unused", body)
+        self.assertTrue(page.locator("#analyzeBody button[data-analysis-menu]").count())
+        self.assertIn("Export Result", page.inner_text("#exportXlsx"))
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisSetTab('tables');
+            }"""
+        )
+        page.wait_for_selector("#analyzeBody tr")
+        headers = [text.lower() for text in page.locator("#analyzeHead th").all_inner_texts()]
+        self.assertEqual(headers[0], "name")
+        self.assertEqual(headers[10], "partitions")
+        self.assertEqual(page.locator("#analyzeBody tr").count(), 1)
+        self.assertIn("Export tables", page.inner_text("#exportXlsx"))
+        self.assertIn("Sales", page.inner_text("#analyzeBody"))
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisSetTab('subscription');
+            }"""
+        )
+        self.assertTrue(page.is_visible("#analyzeTableWrap"))
+
+    def test_analysis_context_menu_submenus(self) -> None:
+        """Menu baris membuka submenu, dan submenu bertingkat memakai #analysisSubmenu2."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenMenu(
+                    {kind: 'column', table: 'Sales', name: 'Amount'}, {x: 32, y: 32}
+                );
+            }"""
+        )
+        self.assertTrue(page.is_visible("#analysisMenu"))
+        menu = page.inner_text("#analysisMenu")
+        for label in ("View column lineage graph", "Column details", "Table options", "Exports"):
+            self.assertIn(label, menu)
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenMenu(
+                    {kind: 'hierarchy', table: 'Date', name: 'Date Hierarchy'},
+                    {x: 32, y: 32}
+                );
+            }"""
+        )
+        self.assertEqual(
+            page.locator('#analysisMenu [data-menu-action="table-options"]').count(), 1
+        )
+        page.evaluate(
+            """() => document.querySelector(
+                '#analysisMenu [data-menu-action="table-options"]'
+            ).click()"""
+        )
+        page.wait_for_function(
+            "() => document.getElementById('analysisSubmenu').textContent.length > 0"
+        )
+        submenu = page.evaluate(
+            "() => document.getElementById('analysisSubmenu').textContent"
+        )
+        self.assertIn("isAvailableInMdx options", submenu)
+        self.assertIn("Exports", submenu)
+
+        page.evaluate(
+            """() => document.querySelector(
+                '#analysisSubmenu [data-menu-action="mdx-options"]'
+            ).click()"""
+        )
+        page.wait_for_function(
+            "() => document.getElementById('analysisSubmenu2').textContent.length > 0"
+        )
+        text = page.evaluate(
+            "() => document.getElementById('analysisSubmenu2').textContent"
+        )
+        self.assertIn("isAvailableInMdx enabled table", text)
+        self.assertIn("Copy isAvailableInMdx columns", text)
+
+        page.keyboard.press("Escape")
+        page.wait_for_function(
+            "() => document.querySelector('#analysisSubmenu2').hidden === true"
+        )
+
+    def test_analysis_item_details_dialog_with_stub(self) -> None:
+        """Dialog detail kolom merender properti dari payload server."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        details = {
+            "details": {
+                "kind": "column",
+                "name": "Amount",
+                "table_name": "Sales",
+                "model_name": "Model Uji",
+                "type": "Data",
+                "status": "Used",
+                "reason": "",
+                "description": "Sales amount",
+                "lineage_tag": "column-guid",
+                "size": "2 KB",
+                "size_data": 1024,
+                "size_hierarchy": 0,
+                "size_dictionary": 1024,
+                "cardinality": 10,
+                "is_hidden": False,
+                "is_calculated": False,
+                "data_type": "Double",
+                "format_string": "#,0",
+                "summarize_by": "Sum",
+                "is_key": False,
+                "is_available_in_mdx": True,
+                "model_dependencies": [],
+                "relationship_dependencies": [],
+                "visual_dependencies": [
+                    {
+                        "report": "Report Uji",
+                        "page": "Overview",
+                        "visual": "Matrix",
+                        "kind": "visual",
+                        "detail": "Values",
+                        "status": "Used",
+                    }
+                ],
+                "filter_dependencies": [],
+                "sort_dependencies": [],
+                "hierarchy_dependencies": [],
+                "rls_dependencies": [],
+                "m_dependencies": [],
+                "key_dependencies": [],
+                "field_parameter_dependencies": [],
+                "unsupported": [],
+            }
+        }
+        page.route(
+            re.compile(r".*/api/analysis/details.*"),
+            lambda route: route.fulfill(json=details, status=200),
+        )
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisOpenItemDetails(
+                    {kind: 'column', table: 'Sales', name: 'Amount'}, 'properties'
+                );
+            }"""
+        )
+        page.wait_for_selector("#analysisItemDialog[open]")
+        self.assertEqual(page.inner_text("#analysisItemTitle"), "Column details")
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("Amount", pane)
+        self.assertIn("Model Uji", pane)
+        self.assertIn("column-guid", pane)
+        self.assertIn("Used", pane)
+
+        page.click("#analysisItemTabs [data-item-tab='usage']")
+        usage = page.inner_text("#analysisItemPane")
+        self.assertIn("Visuals", usage)
+        page.click("#analysisItemTabs [data-item-tab='dependencies']")
+        dependencies = page.inner_text("#analysisItemPane").lower()
+        self.assertIn("visuals", dependencies)
+        self.assertIn("report uji", dependencies)
+
+    def test_analysis_lineage_dialog_with_stub_graph(self) -> None:
+        """Dialog lineage merender kartu, edge, dan outline dari payload server."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        graph = {
+            "kind": "column",
+            "table": "Sales",
+            "name": "Amount",
+            "direction": "both",
+            "category": "all",
+            "nodes": [
+                {
+                    "id": "column:Sales:Amount",
+                    "kind": "column",
+                    "label": "Amount",
+                    "context": "Sales",
+                    "x": 40,
+                    "y": 40,
+                    "w": 190,
+                    "h": 58,
+                    "side": "root",
+                    "group": "model",
+                    "column": 0,
+                    "status": "Used",
+                },
+                {
+                    "id": "table:Sales",
+                    "kind": "table",
+                    "label": "Sales",
+                    "x": 280,
+                    "y": 40,
+                    "w": 190,
+                    "h": 58,
+                    "side": "upstream",
+                    "group": "model",
+                    "column": -1,
+                    "status": "Used",
+                },
+            ],
+            "edges": [
+                {"from": "column:Sales:Amount", "to": "table:Sales", "kind": "contain"}
+            ],
+            "canvas_edges": [
+                {"from": "column:Sales:Amount", "to": "table:Sales", "kind": "contain"}
+            ],
+            "tree_edges": [],
+            "artifacts": [],
+            "groups": [],
+            "width": 520,
+            "height": 180,
+            "outline": {"upstream": [], "downstream": []},
+            "notices": [],
+            "m_lineage": None,
+        }
+        page.route(
+            re.compile(r".*/api/analysis/lineage\?.*"),
+            lambda route: route.fulfill(json=graph, status=200),
+        )
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisLineageOpen({kind: 'column', table: 'Sales', name: 'Amount'});
+            }"""
+        )
+        page.wait_for_selector("#analysisLineageDialog[open]")
+        page.wait_for_selector("#analysisLineageNodes .lineage-node")
+        self.assertEqual(page.locator("#analysisLineageNodes .lineage-node").count(), 2)
+        self.assertGreaterEqual(page.locator("#analysisLineageEdges path").count(), 1)
+        self.assertIn("Sales", page.inner_text("#analysisLineageSub"))
+        self.assertTrue(page.is_visible("#analysisLineageCanvasWrap"))
+
+        page.click("#analysisLineageView [data-lineage-view='outline']")
+        self.assertFalse(page.is_visible("#analysisLineageCanvasWrap"))
+        self.assertTrue(page.is_visible("#analysisLineageOutline"))
+
+    def test_analysis_export_follows_current_tab(self) -> None:
+        """Tombol ekspor mengirim tab aktif dan memakai label per tab."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        sent: list[dict] = []
+        page.route(
+            re.compile(r".*/api/analysis/export$"),
+            lambda route: (
+                sent.append(route.request.post_data_json or {}),
+                route.fulfill(json={"path": "C:/tmp/export.xlsx"}, status=200),
+            ),
+        )
+        page.route(
+            re.compile(r".*/api/files/open$"),
+            lambda route: route.fulfill(json={}, status=200),
+        )
+        self._render_analysis(page, self._analysis_fixture(), "dax")
+        self.assertIn("Export DAX expressions", page.inner_text("#exportXlsx"))
+
+        page.evaluate(
+            """() => {
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                document.getElementById('exportXlsx').click();
+            }"""
+        )
+        page.wait_for_function("() => true")
+        page.wait_for_timeout(200)
+        self.assertTrue(sent)
+        self.assertEqual(sent[-1].get("tab"), "dax")
+
+        for tab, label in (
+            ("m", "Export M expressions"),
+            ("relationships", "Export relationships"),
+            ("unloaded", "Export unloaded power query"),
+            ("health", "Export health"),
+            ("roles", "Export roles"),
+            ("bestpractice", "Export best practice"),
+            ("report", "Export reports"),
+        ):
+            page.evaluate(
+                """async (tab) => {
+                    const view = await import('/js/views/analysis.js');
+                    view.analysisSetTab(tab);
+                }""",
+                tab,
+            )
+            self.assertIn(label, page.inner_text("#exportXlsx"))
+
+    def _render_analysis(self, page, result: dict, tab: str) -> None:
+        # Tunggu bootstrap /api/analysis/state selesai: respons yang datang
+        # belakangan memanggil analysisRender() dan menutup menu/payload uji.
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(150)
+        page.evaluate(
+            """async (args) => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.analysis = args.result;
+                state.analysisTab = args.tab;
+                state.analysisOpen = {};
+                state.analysisForceOpen = null;
+                state.analysisSort = 'default';
+                state.analysisQueries = {};
+                view.analysisRender();
+            }""",
+            {"result": result, "tab": tab},
+        )
+
+    def _analysis_fixture(self) -> dict:
+        return {
+            "dataset": {"id": "ds", "name": "Model Uji"},
+            "totals": {"columns": 2, "measures": 1, "hierarchies": 1, "functions": 0},
+            "measures": [
+                {
+                    "name": "Total Amount",
+                    "table": "Sales",
+                    "status": "Used",
+                    "uses": 2,
+                    "has_error": False,
+                    "size_bytes": 0,
+                    "lineage_tag": "measure-guid",
+                    "display_folder": "",
+                    "description": "",
+                    "expression": "SUM(Sales[Amount])",
+                }
+            ],
+            "columns": [
+                {
+                    "name": "Amount",
+                    "table": "Sales",
+                    "status": "Used",
+                    "uses": 3,
+                    "has_error": False,
+                    "is_calculated": False,
+                    "expression": "",
+                    "lineage_tag": "column-guid",
+                    "display_folder": "",
+                    "description": "",
+                    "size_bytes": 2048,
+                    "data_type": "Double",
+                    "cardinality": 10,
+                },
+                {
+                    "name": "Legacy",
+                    "table": "Sales",
+                    "status": "Unused",
+                    "uses": 0,
+                    "has_error": False,
+                    "is_calculated": False,
+                    "expression": "",
+                    "lineage_tag": "legacy-guid",
+                    "display_folder": "",
+                    "description": "",
+                    "size_bytes": 1024,
+                    "data_type": "Text",
+                    "cardinality": 3,
+                },
+            ],
+            "hierarchies": [
+                {
+                    "name": "Date Hierarchy",
+                    "table": "Date",
+                    "status": "Used",
+                    "uses": 1,
+                    "levels": 3,
+                    "size_bytes": 0,
+                }
+            ],
+            "functions": [],
+            "tables": [
+                {
+                    "name": "Sales",
+                    "type_label": "Table",
+                    "status": "Used",
+                    "column_count": 2,
+                    "measure_count": 1,
+                    "size_bytes": 4096,
+                    "size": "4 KB",
+                    "storage_mode": "import",
+                    "partition_count": 1,
+                    "total_items": 3,
+                    "used_items": 2,
+                    "table_uses": 3,
+                    "has_error": False,
+                    "children": [
+                        {
+                            "label": "Columns",
+                            "icon": "column",
+                            "count": 2,
+                            "rows": [
+                                {
+                                    "name": "Amount",
+                                    "status": "Used",
+                                    "uses": 3,
+                                    "size_bytes": 2048,
+                                    "has_error": False,
+                                    "cells": {},
+                                    "item": {
+                                        "kind": "column",
+                                        "table": "Sales",
+                                        "name": "Amount",
+                                    },
+                                },
+                                {
+                                    "name": "Legacy",
+                                    "status": "Unused",
+                                    "uses": 0,
+                                    "size_bytes": 1024,
+                                    "has_error": False,
+                                    "cells": {},
+                                    "item": {
+                                        "kind": "column",
+                                        "table": "Sales",
+                                        "name": "Legacy",
+                                    },
+                                },
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "m_queries": [],
+            "unloaded_queries": [],
+            "relationships": [],
+            "roles": [],
+            "reports": [],
+            "coverage": {"complete": True},
+            "reports_included": True,
+        }
 
     def test_relationship_canvas_has_dotted_background(self) -> None:
         page = self.open_page()

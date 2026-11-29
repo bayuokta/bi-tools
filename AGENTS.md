@@ -189,7 +189,7 @@ Project Power BI (PBIP, TMDL, PBIR) ada di repo terpisah: `..\..\Power BI\<proje
 | `tests\test_user_auth.py` | uji | Sesi user 365, token cache, login MSOLAP interaktif, katalog report, snapshot SQLite, mode auth |
 | `tests\test_english_only.py` | uji | Penjaga antarmuka English-only: tidak ada `locales.js`, `data-i18n`, `t()`/`tr()`, atau `ui/language`; status verdict berbahasa Inggris |
 | `tests\test_web_icons.py` | uji | Penjaga sprite ikon: semua `#i-...` teresolusi, sprite = `web\vendor\lucide\icons.json`, tidak ada ikon yatim, tanpa URL ikon eksternal |
-| `tests\test_web_smoke.py` | uji | Smoke browser Playwright (opsional, `RUN_WEB_SMOKE=1`): server uvicorn nyata, bootstrap token, semua view, langkah TSD, antarmuka English-only, aset gagal, overflow; endpoint instance Desktop dipalsukan agar tidak butuh Power BI Desktop |
+| `tests\test_web_smoke.py` | uji | Smoke browser Playwright (opsional, `RUN_WEB_SMOKE=1`): server uvicorn nyata, bootstrap token, semua view, langkah TSD, antarmuka English-only, aset gagal, overflow; endpoint instance Desktop dipalsukan agar tidak butuh Power BI Desktop. Sejak P3.2 juga menguji UI analisa dengan payload tiruan: tab All results/Tables, submenu `#analysisSubmenu`/`#analysisSubmenu2`, dialog detail item, dialog lineage (graph + outline), dan tombol ekspor per tab |
 | `.github\workflows\web-smoke.yml` | CI | Job smoke browser terpisah dengan filter path `web/**`, `server/**`, `tests/test_web_smoke.py`; memasang Playwright + Chromium |
 | `tests\test_packaging.py` | uji | Versi (`core\version.py`), dispatcher `cli\__main__.py`, isi spec/ISS/build/workflow, header ICO |
 | `templates\tsd.template.html` | sumber | Salinan apa adanya dari `..\template-tsd`; jangan diedit di repo ini |
