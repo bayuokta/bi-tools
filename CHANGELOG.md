@@ -42,6 +42,27 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 - Presenter memakai `server.shared_db.active_database_path` langsung; lima
   pembungkus `database_path`/`_database` dihapus.
 
+### Refactor P2
+
+- `core\cli_process.py` menyatukan plumbing proses CLI anak (`token_payload`,
+  `cli_env`, `error_line`, `run_json`, `run_stream`); `compare_service` dan
+  `partition_service` memakainya sehingga env, timeout, dan pesan error tidak
+  bisa menyimpang.
+- `core\analysis_lineage_layout.py` memuat tata letak kanvas lineage
+  (`_layout_graph`, `_layout_tree`, `_layout_container`, `_canvas_edges`,
+  `_node_width`, konstanta geometri). `analysis_lineage` tetap menjadi pintu
+  masuk graph dan me-re-export nama yang dipakai pemanggil/uji lama.
+- `usage_service` dipecah bertahap: `core\analysis_common.py` (status, tipe
+  data, `analysis_use_count`, `format_bytes`, `report_url`),
+  `core\analysis_workbook.py` (`write_workbook`), dan
+  `core\analysis_snapshot.py` (`load_snapshot`, `snapshot_from_connection`).
+  Modul ekspor kini mengimpor helper dari `analysis_common` tanpa menarik
+  `usage_service`. Irisan lanjutan (dependency/scan) ditunda karena memerlukan
+  pemindahan lapisan dataclass terlebih dahulu.
+- `core\worker_client.py` menjadi base class JSON-IPC untuk worker TOM dan
+  XMLA (spawn, thread stdout/stderr, timeout, terminate); subclass hanya
+  menyiapkan label/error class dan operasi domain.
+
 ## 2026-11-29 - Rilis 0.10.1
 
 ### Perubahan
