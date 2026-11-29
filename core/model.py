@@ -567,6 +567,29 @@ def build_tables(model: LiveModel) -> list[dict[str, Any]]:
     return rows
 
 
+def _partition_queries(model: LiveModel) -> dict[int, str]:
+    """Query M per tabel.
+
+    Tabel incremental menyimpan query di ``TMSCHEMA_REFRESH_POLICIES.SourceExpression``
+    sementara ``QueryDefinition`` partisinya kosong; fallback ini membuat lineage
+    kolom tetap memakai nama asli dari M.
+    """
+    policies = {
+        int(row["TableID"]): row
+        for row in model.raw.get("TMSCHEMA_REFRESH_POLICIES", []) or []
+        if row.get("TableID") is not None
+    }
+    queries: dict[int, str] = {}
+    for part in model.raw.get("TMSCHEMA_PARTITIONS", []) or []:
+        table_id = int(part["TableID"])
+        query = clean_expr(part.get("QueryDefinition"))
+        if not query:
+            query = clean_expr(policies.get(table_id, {}).get("SourceExpression"))
+        if query:
+            queries.setdefault(table_id, query)
+    return queries
+
+
 def build_columns(model: LiveModel) -> tuple[list[dict[str, Any]], int, list[dict[str, Any]]]:
     rows: list[dict[str, Any]] = []
     excluded = 0
@@ -621,12 +644,11 @@ def build_columns(model: LiveModel) -> tuple[list[dict[str, Any]], int, list[dic
     # ------------------------------------------------------------------
     # Lineage kolom dari query M (bukan dari SourceColumn engine)
     # ------------------------------------------------------------------
-    query_by_table: dict[str, str] = {}
-    for part in model.raw["TMSCHEMA_PARTITIONS"]:
-        table_name = model.table_name.get(int(part["TableID"]), "")
-        query = clean_expr(part.get("QueryDefinition"))
-        if query and table_name not in query_by_table:
-            query_by_table[table_name] = query
+    query_by_table: dict[str, str] = {
+        model.table_name.get(table_id, ""): query
+        for table_id, query in _partition_queries(model).items()
+        if model.table_name.get(table_id, "")
+    }
 
     rows_by_table: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
@@ -1034,8 +1056,9 @@ def build_data_sources(model: LiveModel) -> list[dict[str, Any]]:
             }
         )
 
+    queries = _partition_queries(model)
     for row in model.raw["TMSCHEMA_PARTITIONS"]:
-        query = clean_expr(row.get("QueryDefinition"))
+        query = queries.get(int(row["TableID"]), "")
         connector, args = extract_connector(query)
         server, database = connector_endpoint(connector, args, query)
         group = model.query_group_by_id.get(int(row["QueryGroupID"])) if row.get("QueryGroupID") is not None else None
@@ -1082,6 +1105,7 @@ def build_data_sources(model: LiveModel) -> list[dict[str, Any]]:
 
 def build_partition_state(model: LiveModel) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    queries = _partition_queries(model)
     for row in model.raw["TMSCHEMA_PARTITIONS"]:
         group = model.query_group_by_id.get(int(row["QueryGroupID"])) if row.get("QueryGroupID") is not None else None
         data_source = model.data_source_by_id.get(int(row["DataSourceID"])) if row.get("DataSourceID") is not None else None
@@ -1098,7 +1122,7 @@ def build_partition_state(model: LiveModel) -> list[dict[str, Any]]:
                 "range_granularity": label(row.get("RangeGranularity"), REFRESH_GRANULARITY, "granularity"),
                 "query_group": str(group["Folder"]) if group else "",
                 "data_source": str(data_source["Name"]) if data_source else "",
-                "query_definition_length": len(clean_expr(row.get("QueryDefinition"))),
+                "query_definition_length": len(queries.get(int(row["TableID"]), "")),
                 "error_message": str(row.get("ErrorMessage") or ""),
             }
         )

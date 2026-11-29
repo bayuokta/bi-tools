@@ -64,6 +64,7 @@ def build_state(store: SettingsStore) -> dict[str, Any]:
             "theme": theme if theme in THEMES else "dark",
             "motion": store.get_bool(keys.SETTINGS_UI_MOTION_KEY, True),
             "show_console": store.get_bool(keys.SETTINGS_UI_CONSOLE_KEY, True),
+            "check_updates": store.get_bool(keys.SETTINGS_UI_UPDATE_KEY, True),
         },
         "meta": store.describe(),
     }
@@ -160,6 +161,7 @@ def save_ui(
     theme: str | None = None,
     motion: bool | None = None,
     show_console: bool | None = None,
+    check_updates: bool | None = None,
 ) -> dict[str, Any]:
     changes: dict[str, Any] = {}
     if theme is not None:
@@ -171,6 +173,8 @@ def save_ui(
         changes[keys.SETTINGS_UI_MOTION_KEY] = bool(motion)
     if show_console is not None:
         changes[keys.SETTINGS_UI_CONSOLE_KEY] = bool(show_console)
+    if check_updates is not None:
+        changes[keys.SETTINGS_UI_UPDATE_KEY] = bool(check_updates)
     if changes:
         store.update(changes)
     return build_state(store)

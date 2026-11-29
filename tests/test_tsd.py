@@ -15,6 +15,7 @@ from core.connector_catalog import CATALOG_PATH, load_catalog
 from core.m_lineage import CONNECTOR_SPECS, build_lineage
 from core.model import CONNECTORS
 from core.pbi_capture import CaptureOptions, ScreenshotSet
+from core.paths import outputs_dir
 from core.tsd import (
     SCREENSHOT_ASSET_DIR,
     TEMPLATE_PATH,
@@ -1196,6 +1197,47 @@ class RunTsdTests(TsdTestCase):
         self.assertIn("p1", skeleton["objects"]["pages"])
         self.assertIn("v1", skeleton["objects"]["pages"]["p1"]["visuals"])
 
+    def test_capture_error_can_be_optional(self) -> None:
+        output = self.tmp / "out" / "TSD_Optional.html"
+        capture = CaptureOptions(
+            workspace_id="11111111-1111-4111-8111-111111111111",
+            report_id="22222222-2222-4222-8222-222222222222",
+        )
+        with patch(
+            "core.pbi_capture.runner.load_or_capture",
+            side_effect=ExtractionError("capture failed"),
+        ):
+            summary = run_tsd(
+                report_workbook=self.report_path,
+                out_file=output,
+                report_name="Uji",
+                capture=capture,
+                screenshots_optional=True,
+                log=lambda _message: None,
+            )
+        self.assertTrue(output.exists())
+        self.assertEqual(summary["screenshot_error"], "capture failed")
+        self.assertIsNone(summary["screenshot_root"])
+
+    def test_capture_error_is_fatal_by_default(self) -> None:
+        output = self.tmp / "out" / "TSD_Fatal.html"
+        capture = CaptureOptions(
+            workspace_id="11111111-1111-4111-8111-111111111111",
+            report_id="22222222-2222-4222-8222-222222222222",
+        )
+        with patch(
+            "core.pbi_capture.runner.load_or_capture",
+            side_effect=ExtractionError("capture failed"),
+        ):
+            with self.assertRaises(ExtractionError):
+                run_tsd(
+                    report_workbook=self.report_path,
+                    out_file=output,
+                    report_name="Uji",
+                    capture=capture,
+                    log=lambda _message: None,
+                )
+
 
 class ScreenshotContextTests(TsdTestCase):
     """Screenshot Power BI Service menempel ke page/visual lewat ID."""
@@ -1370,7 +1412,7 @@ class ScreenshotContextTests(TsdTestCase):
         passed = loader.call_args[0][0]
         self.assertEqual(
             Path(passed.output_root),
-            output.parent / SCREENSHOT_ASSET_DIR / "Uji_22222222",
+            outputs_dir() / SCREENSHOT_ASSET_DIR / "Uji_22222222",
         )
         self.assertIn("shape", passed.exclude_visual_types)
         self.assertIn("image", passed.exclude_visual_types)
@@ -1480,3 +1522,108 @@ class TemplateCopyTests(unittest.TestCase):
         text = TEMPLATE_PATH.read_text(encoding="utf-8")
         self.assertIn("Technical Specification Design", text)
         self.assertIn('<details class="expand', text)
+
+
+class IncrementalTsdLineageTests(TsdTestCase):
+    """TSD memakai ulang M incremental untuk nama tabel/kolom asli."""
+
+    def test_old_workbook_uses_source_expression_fallback(self) -> None:
+        query = """let
+    Source = Sql.Database(ServerURL, Datamart),
+    dbo_ocrkk = Source{[Schema="dbo",Item="ocrkk"]}[Data],
+    #"Renamed Columns" = Table.RenameColumns(dbo_ocrkk,{
+        {"stnkrequestdate", "STNK Request Date"},
+        {"customertypedescription", "Customer Type"}
+    })
+in
+    #"Renamed Columns"
+"""
+        frames = {key: value.copy() for key, value in model_sheets().items()}
+        frames["02_Tables"] = pd.concat(
+            [
+                frames["02_Tables"],
+                pd.DataFrame([{"table": "OCRKK", "storage_mode": "Import", "description": ""}]),
+            ],
+            ignore_index=True,
+        )
+        frames["05_Partitions"] = pd.concat(
+            [
+                frames["05_Partitions"],
+                pd.DataFrame(
+                    [
+                        {
+                            "table": "OCRKK",
+                            "partition": "2019Q103",
+                            "source_type": "policyRange",
+                            "source": None,
+                            "source_expression": query,
+                        }
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
+        frames["15_Data_Sources"] = pd.concat(
+            [
+                frames["15_Data_Sources"],
+                pd.DataFrame(
+                    [
+                        {
+                            "table": "OCRKK",
+                            "connector": "Sql.Database",
+                            "server": "",
+                            "database": "",
+                        }
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
+        frames["03_Columns"] = pd.concat(
+            [
+                frames["03_Columns"],
+                pd.DataFrame(
+                    [
+                        {
+                            "table": "OCRKK",
+                            "column": "STNK Request Date",
+                            "source_column": "STNK Request Date",
+                            "data_type": "dateTime",
+                            "description": None,
+                            "m_transform_chain": "STNK Request Date",
+                            "m_source_object": None,
+                            "m_lineage_status": "direct_assumed",
+                            "is_hidden": False,
+                            "is_calculated": False,
+                            "expression": None,
+                        },
+                        {
+                            "table": "OCRKK",
+                            "column": "Customer Type",
+                            "source_column": "Customer Type",
+                            "data_type": "string",
+                            "description": None,
+                            "m_transform_chain": "Customer Type",
+                            "m_source_object": None,
+                            "m_lineage_status": "direct_assumed",
+                            "is_hidden": False,
+                            "is_calculated": False,
+                            "expression": None,
+                        },
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
+
+        tables = {
+            table["table_name"]: table for table in _tables(frames)["database"]
+        }
+        ocrkk = tables["OCRKK"]
+        self.assertEqual(ocrkk["source_name"], "dbo.ocrkk")
+        details = {
+            detail["column_name"]: detail["source_column"]
+            for detail in ocrkk["column_details"]
+        }
+        self.assertEqual(details["STNK Request Date"], "stnkrequestdate")
+        self.assertEqual(details["Customer Type"], "customertypedescription")

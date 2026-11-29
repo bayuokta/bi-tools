@@ -36,12 +36,14 @@ from core.pbi_capture.capture import (
     pair_visuals_to_rects,
 )
 from core.pbi_capture.credentials import CaptureCredentials, split_roles
+from core.pbi_capture.embed import EmbedTokenProvider
 from core.pbi_capture.hints import load_layout_hints
 from core.pbi_capture.runner import CaptureOptions, capture_report, load_or_capture
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-bytes"
 WORKSPACE = "11111111-1111-4111-8111-111111111111"
 REPORT = "22222222-2222-4222-8222-222222222222"
+DATASET = "33333333-3333-4333-8333-333333333333"
 
 
 def manifest() -> dict:
@@ -280,6 +282,101 @@ class CacheTests(unittest.TestCase):
             self.assertTrue(created.matches(WORKSPACE, REPORT, "pages"))
             self.assertFalse(created.matches(WORKSPACE, REPORT, "both"))
             self.assertFalse(created.matches(WORKSPACE, "00000000-0000-0000-0000-000000000000", "pages"))
+
+
+class FakeEmbedClient:
+    dataset = {}
+
+    def __init__(self, *args, **kwargs):
+        self.body = None
+        self.closed = False
+
+    def get_report(self, workspace_id, report_id):
+        return {"datasetId": DATASET, "datasetWorkspaceId": workspace_id}
+
+    def get_dataset(self, workspace_id, dataset_id):
+        return dict(self.dataset)
+
+    def generate_embed_token(self, body):
+        self.body = body
+        return "embed-token"
+
+    def close(self):
+        self.closed = True
+
+
+class EmbedTokenTests(unittest.TestCase):
+    def body(self, dataset, credentials=None):
+        client = FakeEmbedClient()
+        client.dataset = dataset
+        with patch(
+            "core.pbi_capture.embed.PowerBIClient", return_value=client
+        ):
+            provider = EmbedTokenProvider(
+                SimpleNamespace(get_token=lambda: "resource-token"),
+                credentials or CaptureCredentials(),
+            )
+            self.assertEqual(
+                provider.get_embed_token(WORKSPACE, REPORT), "embed-token"
+            )
+        return client.body
+
+    def test_non_rls_dataset_omits_identity_even_with_credentials(self) -> None:
+        body = self.body(
+            {
+                "isEffectiveIdentityRequired": False,
+                "isEffectiveIdentityRolesRequired": False,
+            },
+            CaptureCredentials(rls_username="u", rls_roles=("HO",)),
+        )
+        self.assertNotIn("identities", body)
+        self.assertIn("datasets", body)
+
+    def test_rls_dataset_sends_username_roles_and_dataset(self) -> None:
+        body = self.body(
+            {
+                "isEffectiveIdentityRequired": True,
+                "isEffectiveIdentityRolesRequired": True,
+            },
+            CaptureCredentials(rls_username="u", rls_roles=("HO",)),
+        )
+        identity = body["identities"][0]
+        self.assertEqual(identity["username"], "u")
+        self.assertEqual(identity["roles"], ["HO"])
+        self.assertEqual(identity["datasets"], [DATASET])
+
+    def test_identity_only_dataset_sends_empty_roles(self) -> None:
+        body = self.body(
+            {
+                "isEffectiveIdentityRequired": True,
+                "isEffectiveIdentityRolesRequired": False,
+            },
+            CaptureCredentials(rls_username="u", rls_roles=("HO",)),
+        )
+        identity = body["identities"][0]
+        self.assertEqual(identity["username"], "u")
+        self.assertEqual(identity["roles"], [])
+        self.assertEqual(identity["datasets"], [DATASET])
+
+    def test_rls_dataset_requires_username_and_roles(self) -> None:
+        with self.assertRaises(ExtractionError):
+            self.body(
+                {
+                    "isEffectiveIdentityRequired": True,
+                    "isEffectiveIdentityRolesRequired": True,
+                },
+                CaptureCredentials(),
+            )
+
+    def test_identity_only_dataset_requires_username(self) -> None:
+        with self.assertRaises(ExtractionError):
+            self.body(
+                {
+                    "isEffectiveIdentityRequired": True,
+                    "isEffectiveIdentityRolesRequired": False,
+                },
+                CaptureCredentials(),
+            )
 
 
 class OptionTests(unittest.TestCase):

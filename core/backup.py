@@ -1,8 +1,8 @@
 """Backup definisi semantic model dan report dari Power BI Service.
 
-Model diekspor lewat TOM (TMDL + TMSL), report lewat Fabric ``getDefinition``.
-Hasilnya satu ZIP per item di folder run per workspace. Modul ini read-only dan
-tidak memakai Admin API.
+Model disimpan sebagai TMDL dari Fabric ``getDefinition``; report juga lewat
+Fabric ``getDefinition``. Hasilnya satu ZIP per item di folder run per
+workspace. Modul ini read-only, tanpa TOM/ADOMD, dan tidak memakai Admin API.
 """
 
 from __future__ import annotations
@@ -22,9 +22,7 @@ from .auth import EntraTokens, fabric_provider
 from .errors import ExtractionError
 from .fabric_api import FabricReportClient, ReportDefinition, ServiceReportRef
 from .paths import outputs_dir
-from .tom_worker_client import get_tom_worker
 from .version import __version__
-from .xmla_client import workspace_endpoint
 
 Log = Callable[[str], None]
 Progress = Callable[[int, int, str], None]
@@ -239,46 +237,18 @@ def _backup_model(
     client: FabricReportClient,
     workspace_id: str,
     item: BackupItem,
-    endpoint: str,
     target: Path,
     *,
     log: Log = _silent,
 ) -> str:
-    """Tulis definisi model; Fabric dulu, TOM sebagai cadangan.
-
-    Fabric ``getDefinition`` memberi TMDL + ``definition.pbism`` sehingga ZIP
-    siap dipakai restore. TOM tetap dipakai untuk ``model.bim`` dan sebagai
-    cadangan bila endpoint semantic model tidak tersedia.
-    """
+    """Tulis definisi model dari Fabric (TMDL + ``definition.pbism``)."""
     log(f"Downloading Fabric model definition {item.name}...")
-    try:
-        definition = client.get_semantic_model_definition(
-            workspace_id, item.item_id
-        )
-        write_report_parts(definition, target)
-        ensure_pbism(target)
-        log(f"Definisi Fabric model {item.name}: {len(definition.parts)} part.")
-    except Exception as exc:  # noqa: BLE001 - fallback TOM
-        log(
-            f"Fabric model definition {item.name} is not available "
-            f"({str(exc).splitlines()[0][:160]}); using TOM."
-        )
-        worker = get_tom_worker(endpoint, item.name)
-        worker.export(str(target))
-        ensure_pbism(target)
-        return "tom"
-
-    try:
-        tom_dir = target / "_tom"
-        worker = get_tom_worker(endpoint, item.name)
-        worker.export(str(tom_dir))
-        model_bim = tom_dir / "model.bim"
-        if model_bim.is_file():
-            shutil.copyfile(model_bim, target / "model.bim")
-    except Exception as exc:  # noqa: BLE001 - model.bim opsional
-        log(f"model.bim {item.name} skipped: {str(exc).splitlines()[0][:160]}")
-    finally:
-        shutil.rmtree(target / "_tom", ignore_errors=True)
+    definition = client.get_semantic_model_definition(
+        workspace_id, item.item_id
+    )
+    write_report_parts(definition, target)
+    ensure_pbism(target)
+    log(f"Definisi Fabric model {item.name}: {len(definition.parts)} part.")
     return "fabric"
 
 
@@ -318,7 +288,6 @@ def run_backup(
     started_at = _now()
     clock = time.perf_counter()
     tokens = EntraTokens(principal)
-    endpoint = workspace_endpoint(principal.tenant_id or "myorg", workspace_name)
     client: FabricReportClient | None = None
     entries: list[BackupEntry] = []
     total = len(options.items)
@@ -354,7 +323,6 @@ def run_backup(
                         client,
                         workspace_id,
                         item,
-                        endpoint,
                         temp,
                         log=log,
                     )

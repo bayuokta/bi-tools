@@ -17,7 +17,7 @@ core\                           logika ekstraksi, tanpa UI atau terminal
     embed.py                    embed token + identitas RLS
     client.py                   REST report/dataset/GenerateToken (memakai core.api.Transport)
     capture.py                  Playwright: enumerasi page/visual, screenshot desktop + mobile layout, pairing hint posisi absolut + label/ukuran + ukuran unik + reveal bookmark
-    cache.py                    simpan/muat TSD_assets (manifest.json, capture.json)
+    cache.py                    simpan/muat outputs\TSD_assets (manifest.json, capture.json)
     assets.py                   ScreenshotSet, penamaan file, data URI, daftar objek dekoratif
     hints.py                    hint posisi absolut visual (dari workbook report) untuk pairing capture
     credentials.py              identitas RLS (username + roles) dari env/.env
@@ -88,7 +88,7 @@ analyze_semantic_model.py       wrapper CLI analisa ukuran + pemakaian kolom
 verify_reference.py             verifikasi angka acuan report + model (opsional, butuh Desktop untuk model)
 outputs\                        hasil generate: Report_Metadata.xlsx, Semantic_Model_Metadata.xlsx, TSD_*.html/json, ekspor analisa (TIDAK di-commit)
 data\bi_tools.db                 database lineage + katalog + cache analisa CLI (TIDAK di-commit)
-TSD_assets\                     cache screenshot page/visual/mobile (TIDAK di-commit)
+TSD_assets\                     cache screenshot page/visual/mobile di dalam outputs\ (TIDAK di-commit)
 .env.example                    contoh kredensial CLI lineage dan screenshot (RLS)
 packaging\                      bi_tools.spec (PyInstaller onedir), bi-tools.iss (Inno Setup),
                                 build.ps1, make_icon.py + bi-tools.ico
@@ -169,22 +169,21 @@ python -m server --no-browser --port 8800
 - Pekerjaan panjang berjalan di thread server dengan log live (SSE); refresh halaman tidak memutus pekerjaan.
 - Berkas dan folder dipilih lewat penjelajah di halaman (server yang membaca disk lokal), bukan dialog native browser.
 - Preferensi disimpan di `data\settings.json` (fallback `%LOCALAPPDATA%\BI Tools\data`). Saat pertama dijalankan, nilai QSettings 0.3.x dimigrasikan sekali (termasuk `lineage/*` → `auth/*`/`paths/*`); nilai baru tidak ditimpa. Pilihan sesi (workspace/report/dataset/instance) tetap dikosongkan setiap server dimulai.
-- **Extraction & TSD**, **Analisa Semantic Model**, **Partisi**, **Lineage**, dan **Pengaturan** sudah tersambung penuh — sumber Service/Desktop, cakupan, pemilih `.pbix`/folder, instance Desktop, workspace model + workspace report, dataset/report dari katalog, job dengan log live, kartu output, serta ringkasan halaman/tabel/kolom/measure. **Extraction & TSD** adalah satu alur dua langkah: ekstraksi metadata lalu render TSD inline. Halaman **Partisi** membaca inventaris via XMLA dan bisa me-refresh partisi terpilih (jalur tulis dengan konfirmasi).
+- **Extraction & TSD**, **Analisa Semantic Model**, **Partisi**, **Lineage**, dan **Pengaturan** sudah tersambung penuh — sumber Service/Desktop, cakupan, pemilih `.pbix`/folder, instance Desktop, workspace model + workspace report, dataset/report dari katalog, job dengan log live, kartu output, serta ringkasan halaman/tabel/kolom/measure. **Extraction & TSD** adalah satu halaman satu tombol: ekstraksi workbook, screenshot, dan render TSD dalam satu job. Halaman **Partisi** membaca inventaris via XMLA dan bisa me-refresh partisi terpilih (jalur tulis dengan konfirmasi).
 - **Ekstraksi dari web**:
   - **Service**: pilih **workspace model** dan **workspace report** secara terpisah (boleh berbeda). Workspace model menentukan endpoint XMLA dan daftar Catalog; workspace report menentukan daftar report. Memilih report tidak mengubah Catalog, karena report bisa memakai dataset di workspace lain. Combo memakai komponen desain prototype: tombol select-like dengan chevron yang membuka popup berisi kolom pencarian + daftar pilihan (semua `<select>` di halaman ikut di-enhance). Report PBIR-Legacy (satu `report.json`) ditolak dengan pesan agar disimpan ulang sebagai PBIR; report paginated (RDL) ditandai dan tidak diekstrak.
   - **Desktop**: pilih file `.pbix` lewat penjelajah (bukan dialog browser). Jenis sumber dideteksi otomatis; live connection hanya mengekstrak report. Instance Power BI Desktop dipilih otomatis hanya bila tepat satu terbuka; cakupan report saja tidak memerlukan instance.
   - Cakupan `Report + semantic model`, `Report saja`, atau `Semantic model saja` disimpan per sumber. Cakupan model memerlukan instance Desktop (lokal) atau endpoint + catalog (Service).
   - **Batch report** (Service): centang **Extract several reports**, pilih 2–25 report dari **satu workspace dan satu dataset**, lalu jalankan. Model diekstrak sekali; setiap report ditulis ke `<folder output>\<Nama>_<8 ID>\Report_Metadata.xlsx` dan ringkasan ke `Batch_Summary.xlsx`. Report gagal dicatat di ringkasan tanpa membatalkan report lain. Usage report tidak digabung pada batch (jalankan report tunggal untuk `12_Model_vs_Report`).
   - Tombol **Jalankan ekstraksi** memulai job; log live muncul di konsol, kartu output menampilkan waktu/ukuran berkas, dan ringkasan menampilkan halaman/tabel/kolom/measure. File dibuka di aplikasi default lewat tombol **Buka**.
-- **Extraction & TSD dari web** (satu alur dua langkah):
-  - Stepper di atas halaman: **1 Metadata extraction** dan **2 Generate TSD**. Langkah 2 tampil inline di bawah langkah 1 dan terbuka setelah ekstraksi sukses atau bila `Report_Metadata.xlsx` sudah tersedia. Selama terkunci, panel **Langkah 2 menunggu ekstraksi** ditampilkan dan tombol langkah 2 memberi pesan.
-  - Setelah ekstraksi sukses, workbook report/model otomatis diisi ke langkah 2, status stepper diperbarui, dan tombol **Continue to Generate TSD** menggulir ke langkah 2. Tombol **Back to step 1** kembali ke langkah 1.
-  - Pilih **Report workbook** (`Report_Metadata.xlsx`) dan opsional **Model workbook**; template default `templates\tsd.template.html`. Pemilih berkas memakai penjelajah server.
-  - **Konteks manual** (`TSD_<nama>.json`) dimuat/disimpan lewat tombol **Muat/Simpan** atau diedit langsung lewat **Edit JSON…**. Generate ulang mempertahankan isi sidecar.
-  - **Opsi render**: nama report, tanggal dokumen, mode draft (field kosong menjadi TODO), buka semua panel expand.
-  - **Screenshot**: centang, pilih workspace + report (daftar dari katalog + REST), atur RLS (kosong = default Pengaturan), cakupan (page/visual/keduanya), skala, mobile, dekoratif, dan auto-unduh Chromium. **Ambil screenshot** mengisi cache `TSD_assets\<nama>_<id8>`; generate memakai cache yang cocok.
-  - **Generate TSD** membuat satu HTML mandiri (screenshot sebagai data URI) + sidecar JSON; pratinjau menampilkan statistik halaman/visual/tabel/measure/TODO dan tombol **Buka dokumen** (CSP ketat, tanpa JavaScript).
-  - **Hapus cache** hanya menghapus folder cache report terpilih; preferensi TSD tersimpan, pilihan workspace/report dan nama dokumen berlaku per sesi.
+- **Extraction & TSD dari web** (satu halaman, satu tombol):
+  - Tombol **Run extraction + TSD** menjalankan ekstraksi workbook, screenshot (bila Service), dan render TSD dalam satu job. Untuk **batch** atau **Semantic model saja** tombol berubah menjadi **Run extraction** dan TSD tidak dijalankan.
+  - Indikator fase di atas halaman: **1 Metadata extraction**, **2 Screenshots**, **3 Document**. Fase hanya status; klik menggulir ke section terkait, bukan mengunci isi.
+  - **Output** memakai satu folder untuk `Report_Metadata.xlsx`, `Semantic_Model_Metadata.xlsx`, dan `TSD_<nama>_<id8>.html`.
+  - **Document options** (opsional): nama report, tanggal, nama file, mode draft, expand all, template, dan konteks manual JSON. Path workbook report/model ada di bagian **Advanced** untuk render ulang.
+  - **Screenshots (Power BI Service)** mengikuti pilihan **Source & scope**; tidak ada picker workspace/report terpisah. Screenshot hanya tersedia untuk sumber Service dengan satu report. Status RLS dataset dideteksi otomatis: untuk dataset non-RLS, field **RLS username** dan **RLS roles** disembunyikan; untuk dataset RLS, keduanya tampil dan username default memakai akun 365 yang sedang login. Jika status gagal dibaca, field tetap tampil dengan warning. Atur cakupan, skala, mobile, dekoratif, dan auto-unduh Chromium. **Capture now** mengisi cache `outputs\TSD_assets\<nama>_<id8>`; generate memakai cache yang cocok. Bila capture gagal, TSD tetap dibuat tanpa screenshot dan warning muncul di log/cache.
+  - **Generate TSD only** merender ulang HTML + sidecar dari workbook yang sudah ada tanpa ekstraksi ulang; pratinjau menampilkan statistik halaman/visual/tabel/measure/TODO (CSP ketat, tanpa JavaScript).
+  - **Hapus cache** hanya menghapus folder cache report terpilih; preferensi TSD tersimpan, pilihan report dan nama dokumen berlaku per sesi.
 - **Analisa Semantic Model dari web**:
   - Pilih workspace (katalog) dan semantic model (daftar dataset workspace lewat REST). Analisa **tidak** berjalan otomatis: tekan **Analyze now** di panel hasil atau **Analysis** di kanan atas. Tidak ada snapshot lama yang dimuat dari database. Checkbox **Include report usage (pages, visuals, filters)** (default aktif) mengatur apakah definisi report ikut diunduh; mematikannya membuat analisa ±6 detik dan kolom/measure tanpa referensi menjadi **Perlu dicek**. Mengubah checkbox setelah ada hasil hanya memunculkan pengingat untuk menjalankan analisa lagi.
   - Hasil disimpan hanya di **sesi in-memory** server (satu koneksi SQLite per dataset). `data\bi_tools.db` tidak lagi menerima tabel `usage_*` dari halaman ini, sehingga tidak ada data basi; setelah server di-restart, detail report dan ekspor meminta analisa ulang.
@@ -303,11 +302,11 @@ aplikasi interaktif tidak memanggil endpoint ini.
 | `/api/settings` | GET | `` |
 | `/api/settings` | PUT | `credentials`, `rls`, `paths`, `catalog`, `ui`, `extraction`, `tenant`, `shared-db` |
 | `/api/settings` | POST | `test-token`, `sign-in`, `sign-out`, `snapshot/download` |
-| `/api/system` | GET | `state` |
+| `/api/system` | GET | `state`, `update` |
 | `/api/system` | POST | `shutdown` |
 | `/api/health` | GET | health check |
-| `/api/tsd` | GET | `state`, `manual`, `preview` |
-| `/api/tsd` | POST | `state`, `run`, `capture`, `cache/clear` |
+| `/api/tsd` | GET | `state`, `rls`, `manual`, `preview` |
+| `/api/tsd` | POST | `state`, `run`, `run-all`, `capture`, `cache/clear` |
 | `/api/tsd` | PUT | `manual` |
 
 Semua endpoint lokal memakai token sesi cookie (`HttpOnly`, `SameSite=Strict`) dan validasi `Host`/`Origin`; tidak ada `DELETE` dan tidak ada CORS.
@@ -386,15 +385,22 @@ python -m cli partition --workspace-id <ws> --dataset-id <ds> `
 
 Refresh memerlukan XMLA **Read Write**, akun dengan akses tulis ke workspace, dan `--yes` (setara konfirmasi `PROCESS`). Tanpa `--yes` perintah hanya menampilkan error. Gunakan `--list` untuk melihat state, jumlah baris, dan range sebelum memilih target.
 
+## Pemeriksaan pembaruan
+
+- Badge **Update x.y.z** muncul di sidebar bila GitHub Release terbaru lebih baru dari versi terpasang. Klik badge membuka halaman rilis; tidak ada unduhan atau instalasi otomatis.
+- Cek berjalan sekali setiap server/aplikasi dibuka (cache endpoint 15 menit), plus tombol **Check now** di **Settings > Interface**.
+- Preferensi **Check for updates on startup** (`ui/check_updates`, default aktif) dapat dimatikan untuk lingkungan offline.
+- Sumber: `GET https://api.github.com/repos/bayuokta/bi-tools/releases/latest`; draft dan prerelease diabaikan.
+- Gagal cek (offline/rate limit) tidak memblokir aplikasi dan hanya ditampilkan sebagai status kecil.
+
 ## Backup & Restore
 
 Halaman **Backup and Restore** punya dua tab.
 
 ### Backup
 
-- **Model**: definisi dari Fabric `getDefinition` (TMDL + `definition.pbism`)
-  ditambah `model.bim` dari TOM sebagai cadangan. Butuh akses baca XMLA dan
-  Fabric API.
+- **Model**: definisi dari Fabric `getDefinition` (TMDL + `definition.pbism`).
+  Backup tidak memakai XMLA/TOM dan tidak membuat `model.bim`; cukup Fabric API.
 - **Report**: part `getDefinition` apa adanya (PBIR maupun PBIR-Legacy).
 - Satu ZIP per item di folder `Backup_<workspace>_<waktu>/` + `manifest.json`.
 - Pilih item lewat dua combo multi-select (semantic model dan report).
@@ -411,13 +417,15 @@ Halaman **Backup and Restore** punya dua tab.
   (konfirmasi diminta).
 - Memakai Fabric `updateDefinition`/create dengan akun 365 Anda; tidak perlu
   XMLA tulis.
+- ZIP backup lama yang masih berisi `model.bim` tetap dapat direstore; TMDL
+  tetap diprioritaskan bila tersedia.
 - Model hasil restore belum diproses — refresh manual setelah restore.
 - Referensi dataset pada report mengikuti definisi aslinya (tidak otomatis
   rebind).
 
-## Generate TSD (langkah 2)
+## Generate TSD
 
-Dokumen TSD (Technical Specification Design) dibuat dari workbook metadata memakai template Confluence di `..\template-tsd`. Di web, langkah ini ada di halaman **Extraction & TSD** dan terbuka setelah ekstraksi atau bila workbook report sudah tersedia. Template disalin apa adanya ke `templates\tsd.template.html`; perubahan template dilakukan di repo `template-tsd` lebih dulu.
+Dokumen TSD (Technical Specification Design) dibuat dari workbook metadata memakai template Confluence di `..\template-tsd`. Di web, bagian ini ada di halaman **Extraction & TSD**: tombol **Run extraction + TSD** mengerjakan ekstraksi, screenshot, dan render sekaligus; panel **Document options** menyediakan opsi lanjutan dan tombol **Generate TSD only** untuk render ulang. Template disalin apa adanya ke `templates\tsd.template.html`; perubahan template dilakukan di repo `template-tsd` lebih dulu.
 
 ```powershell
 python extract_tsd.py                        # workbook di outputs\ -> TSD_<nama>.html
@@ -429,8 +437,9 @@ python extract_tsd.py --screenshots --workspace-id <ws> --report-id <id> --no-au
 ```
 
 - Sumber data: `Report_Metadata.xlsx` (wajib) dan `Semantic_Model_Metadata.xlsx` (opsional). Tanpa workbook model, bagian model memakai empty state dan tidak ada data karangan.
+- **Source Column Name** dan **Table Source Name** di 2.2.1.x memakai hasil parser M, bukan nama objek Power BI. Untuk tabel incremental, query diambil dari `TMSCHEMA_REFRESH_POLICIES.SourceExpression` bila `QueryDefinition` kosong; contoh `STNK Request Date` tetap menampilkan `stnkrequestdate` dan `Table Source Name` menampilkan `dbo.ocrkk`. Workbook lama juga tetap benar karena TSD membaca ulang `05_Partitions.source_expression`.
 - Konteks manual disimpan sebagai sidecar JSON (default `<nama output>.json`) berisi **override saja**, sehingga generate ulang tidak menghapus tulisan manual. Override per halaman/visual memakai `page_id`/`visual_id`. Override `field_details`/`interactions` juga bisa ditambahkan di bawah visual bila perlu mengoreksi hasil ekstraksi.
-- Field **Dokumen** (workspace, folder, subjudul, prepared for, navigation menu), **Penandatangan** (author/authorizer), dan **Narasi** (overview/insight) diisi lewat sidecar JSON — tombol **Edit JSON...** atau file `<nama output>.json` (kunci `document.*` dan `report.*`). Formulir web hanya memuat **Nama report** (di grup Opsi render), opsi render, screenshot, dan output, sehingga isian JSON tidak pernah tertimpa nilai kosong saat Generate.
+- Field **Dokumen** (workspace, folder, subjudul, prepared for, navigation menu), **Penandatangan** (author/authorizer), dan **Narasi** (overview/insight) diisi lewat sidecar JSON — tombol **Edit JSON...** atau file `<nama output>.json` (kunci `document.*` dan `report.*`). Formulir web memuat **Nama report** di panel **Document options**, opsi render, screenshot, dan output, sehingga isian JSON tidak pernah tertimpa nilai kosong saat Generate.
 - Nama file TSD bawaan untuk report dari Power BI Service memakai akhiran 8 karakter report ID: `TSD_<nama report>_<id8>.html` (sidecar JSON memakai basename yang sama). Ini mencegah dua report bernama sama saling menimpa HTML/sidecar. Local `.pbix` tetap `TSD_<nama report>.html`, dan nama output yang Anda ketik sendiri tidak diubah.
 - `--draft` (default) menandai field kosong sebagai `TODO`; `--final` menyembunyikannya. `--expand-all` membuka semua panel expand.
 - Kolom **Custom Column Logic** hanya terisi untuk calculated column (formula DAX) dan kolom buatan Power Query (`Table.AddColumn`, duplikat kolom, gabungan kolom, agregasi `Table.Group`). Kolom yang hanya di-rename atau di-expand dari sumber dibiarkan kosong.
@@ -447,7 +456,7 @@ python extract_tsd.py --screenshots --workspace-id <ws> --report-id <id> --no-au
 - Output berupa satu file HTML mandiri (CSS inline, tanpa JavaScript, line ending CRLF) yang siap ditempel ke Confluence.
 - Screenshot page/visual di 2.2.7.1 dan mobile layout di 2.2.7.2 diambil otomatis dari Power BI Service dengan `--screenshots` (workspace/report ID + kredensial `TENANT_ID`/`CLIENT_ID`/`CLIENT_SECRET`, identitas RLS `RLS_USERNAME`/`RLS_ROLES`). Data mengikuti role RLS yang dipilih. Mobile layout hanya diambil untuk halaman yang punya phone layout; matikan dengan `--no-mobile-screenshots`. Halaman tanpa phone layout tidak dibuatkan gambar dan 2.2.7.2 menampilkan catatan.
 - Objek dekoratif (`shape`, `image`, `textbox`, `actionButton`, `basicShape`, `pageNavigator`, `bookmarkNavigator`) tidak dibuatkan baris visual sendiri karena tetap terlihat di screenshot halaman. Slicer tetap tampil. Untuk report contoh hasilnya 101 baris visual (dari 137 baris `08_Visual_Summary`). Gunakan `--include-decorative-visuals` (CLI) atau centang **Sertakan shape/image/tombol** (web) bila ingin semua baris.
-- Capture memakai embed token + Chromium headless (Playwright): page/visual dienumerasi lewat embedded client, lalu di-screenshot per page dan per visual. Bila Chromium belum ada, capture pertama mengunduh otomatis (sekitar 150 MB) lewat driver Playwright; matikan dengan `--no-auto-install-browser`. Mobile layout memakai embed kedua dengan `layoutType=MobilePortrait`; viewport mengikuti `page.mobileSize` (fallback 375x667). Viewport desktop mengikuti ukuran halaman terbesar dari `01_Pages` agar tidak ada letterbox putih. Hasil disimpan di `TSD_assets\<nama report>_<8 karakter report ID>\` (`manifest.json`, `capture.json`, `pages\`, `visuals\`, `mobile\`, PNG) dan di-inline ke HTML sebagai `data:image/png;base64` supaya dokumen tetap satu file. Tipe dekoratif tidak ikut disimpan sebagai PNG.
+- Capture memakai embed token + Chromium headless (Playwright): page/visual dienumerasi lewat embedded client, lalu di-screenshot per page dan per visual. Bila Chromium belum ada, capture pertama mengunduh otomatis (sekitar 150 MB) lewat driver Playwright; matikan dengan `--no-auto-install-browser`. Mobile layout memakai embed kedua dengan `layoutType=MobilePortrait`; viewport mengikuti `page.mobileSize` (fallback 375x667). Viewport desktop mengikuti ukuran halaman terbesar dari `01_Pages` agar tidak ada letterbox putih. Hasil disimpan di `outputs\TSD_assets\<nama report>_<8 karakter report ID>\` (`manifest.json`, `capture.json`, `pages\`, `visuals\`, `mobile\`, PNG) dan di-inline ke HTML sebagai `data:image/png;base64` supaya dokumen tetap satu file. Tipe dekoratif tidak ikut disimpan sebagai PNG.
 - Pairing visual ke elemen DOM memakai **hint posisi absolut** dari `08_Visual_Summary.position_x_abs`/`position_y_abs` (posisi visual + seluruh group induk, diisi saat ekstraksi report). Offset canvas diestimasi dari hint yang ukurannya cocok, jadi slicer/matrix di dalam group tetap terpasang walau layout embed memakai koordinat relatif. Bila workbook belum punya kolom itu (hasil ekstraksi lama), capture memakai pencocokan label/ukuran dengan batas posisi dan fallback **ukuran unik**; tidak ada fallback urutan baca, dan elemen berlabel/dekoratif tidak dipinjam.
 - Capture web/CLI ikut mengecualikan objek dekoratif secara default (sama dengan filter TSD); centang **Sertakan shape/image/tombol** atau `--include-decorative-visuals` untuk menyertakannya.
 - Generate ulang memakai cache selama workspace/report/cakupan sama. Cache lama dari versi pairing sebelumnya otomatis dianggap tidak cocok (`captureVersion`, kini 5 karena pairing memakai hint posisi absolut), jadi capture ulang berjalan sekali setelah upgrade. `--refresh-screenshots` memaksa capture baru. `--screenshot-scope pages|visuals|both` mengatur isi dan `--screenshot-scale 1|2` resolusi (default 1 agar file ringkas). `--no-mobile-screenshots` mematikan capture mobile.

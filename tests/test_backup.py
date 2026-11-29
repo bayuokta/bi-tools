@@ -140,17 +140,18 @@ class RunBackupTests(unittest.TestCase):
         self.folder = self.root / "backups"
 
     def test_model_and_report_are_zipped_then_manifest_written(self) -> None:
-        class FakeWorker:
-            def export(self, target: str) -> dict:
-                root = Path(target)
-                (root / "definition").mkdir(parents=True, exist_ok=True)
-                (root / "definition" / "model.tmdl").write_text("model", encoding="utf-8")
-                (root / "model.bim").write_text("{}", encoding="utf-8")
-                return {"files": 2, "bytes": 10}
-
         class FakeClient:
             def __init__(self, *args: object, **kwargs: object) -> None:
                 pass
+
+            def get_semantic_model_definition(self, workspace_id, model_id):
+                return ReportDefinition(
+                    report_format="TMDL",
+                    parts=(
+                        DefinitionPart("definition/model.tmdl", b"model Model"),
+                        DefinitionPart("definition.pbism", b"{}"),
+                    ),
+                )
 
             def get_report_definition(self, service: object) -> ReportDefinition:
                 return ReportDefinition(
@@ -174,9 +175,7 @@ class RunBackupTests(unittest.TestCase):
             folder=self.folder,
             prefix="Backup",
         )
-        with patch("core.backup.get_tom_worker", return_value=FakeWorker()), patch(
-            "core.backup.FabricReportClient", FakeClient
-        ):
+        with patch("core.backup.FabricReportClient", FakeClient):
             result = run_backup(options, PRINCIPAL)
 
         self.assertEqual(result.ok_count, 2)
@@ -191,10 +190,12 @@ class RunBackupTests(unittest.TestCase):
         self.assertEqual(manifest["workspace"]["name"], "Data Platform")
         self.assertEqual(manifest["totals"]["ok"], 2)
         with zipfile.ZipFile(result.run_dir / "semantic_model_Sales_aaaaaaaa.zip") as z:
-            self.assertIn("definition/model.tmdl", z.namelist())
-            self.assertIn("model.bim", z.namelist())
+            names = z.namelist()
+        self.assertIn("definition/model.tmdl", names)
+        self.assertIn("definition.pbism", names)
+        self.assertNotIn("model.bim", names)
 
-    def test_model_uses_fabric_definition_and_keeps_model_bim(self) -> None:
+    def test_model_uses_fabric_definition_only(self) -> None:
         class FakeClient:
             def __init__(self, *args: object, **kwargs: object) -> None:
                 pass
@@ -212,23 +213,13 @@ class RunBackupTests(unittest.TestCase):
             def close(self) -> None:
                 pass
 
-        class FakeWorker:
-            def export(self, target: str) -> dict:
-                root = Path(target)
-                (root / "definition").mkdir(parents=True, exist_ok=True)
-                (root / "definition" / "model.tmdl").write_text("tom", encoding="utf-8")
-                (root / "model.bim").write_text("{}", encoding="utf-8")
-                return {"files": 2, "bytes": 2}
-
         options = BackupOptions(
             workspace_id=WORKSPACE,
             workspace_name="Data",
             items=(item("model", MODEL, "Sales"),),
             folder=self.folder,
         )
-        with patch("core.backup.get_tom_worker", return_value=FakeWorker()), patch(
-            "core.backup.FabricReportClient", FakeClient
-        ):
+        with patch("core.backup.FabricReportClient", FakeClient):
             result = run_backup(options, PRINCIPAL)
         entry = result.payload()["items"][0]
         self.assertEqual(entry["source"], "fabric")
@@ -237,27 +228,19 @@ class RunBackupTests(unittest.TestCase):
         self.assertIn("definition/model.tmdl", names)
         self.assertIn("definition.pbism", names)
         self.assertIn(".platform", names)
-        self.assertIn("model.bim", names)
+        self.assertNotIn("model.bim", names)
         self.assertNotIn("_tom/definition/model.tmdl", names)
 
-    def test_model_falls_back_to_tom(self) -> None:
+    def test_model_definition_failure_marks_item_failed(self) -> None:
         class FakeClient:
             def __init__(self, *args: object, **kwargs: object) -> None:
                 pass
 
             def get_semantic_model_definition(self, workspace_id, model_id):
-                raise ExtractionError("Fabric semantic model definition tidak tersedia")
+                raise ExtractionError("Fabric definition is not available")
 
             def close(self) -> None:
                 pass
-
-        class FakeWorker:
-            def export(self, target: str) -> dict:
-                root = Path(target)
-                (root / "definition").mkdir(parents=True, exist_ok=True)
-                (root / "definition" / "model.tmdl").write_text("tom", encoding="utf-8")
-                (root / "model.bim").write_text("{}", encoding="utf-8")
-                return {"files": 2, "bytes": 2}
 
         options = BackupOptions(
             workspace_id=WORKSPACE,
@@ -265,24 +248,19 @@ class RunBackupTests(unittest.TestCase):
             items=(item("model", MODEL, "Sales"),),
             folder=self.folder,
         )
-        with patch("core.backup.get_tom_worker", return_value=FakeWorker()), patch(
-            "core.backup.FabricReportClient", FakeClient
-        ):
+        with patch("core.backup.FabricReportClient", FakeClient):
             result = run_backup(options, PRINCIPAL)
         entry = result.payload()["items"][0]
-        self.assertEqual(entry["source"], "tom")
-        with zipfile.ZipFile(result.run_dir / entry["file"]) as archive:
-            self.assertTrue(any(name.startswith("definition/") for name in archive.namelist()))
-            self.assertIn("definition.pbism", archive.namelist())
+        self.assertEqual(entry["status"], "failed")
+        self.assertIn("Fabric", entry["message"])
 
     def test_failed_item_does_not_stop_others(self) -> None:
-        class FakeWorker:
-            def export(self, target: str) -> dict:
-                raise ExtractionError("XMLA read tidak tersedia")
-
         class FakeClient:
             def __init__(self, *args: object, **kwargs: object) -> None:
                 pass
+
+            def get_semantic_model_definition(self, workspace_id, model_id):
+                raise ExtractionError("Fabric model definition is not available")
 
             def get_report_definition(self, service: object) -> ReportDefinition:
                 return ReportDefinition(
@@ -302,22 +280,16 @@ class RunBackupTests(unittest.TestCase):
             ),
             folder=self.folder,
         )
-        with patch("core.backup.get_tom_worker", return_value=FakeWorker()), patch(
-            "core.backup.FabricReportClient", FakeClient
-        ):
+        with patch("core.backup.FabricReportClient", FakeClient):
             result = run_backup(options, PRINCIPAL)
 
         statuses = {row["kind"]: row["status"] for row in result.payload()["items"]}
         self.assertEqual(statuses, {"model": "failed", "report": "ok"})
-        self.assertIn("XMLA", result.payload()["items"][0]["message"])
+        self.assertIn("Fabric", result.payload()["items"][0]["message"])
 
     def test_cancel_marks_remaining_items_skipped(self) -> None:
         event = threading.Event()
         event.set()
-
-        class FakeWorker:
-            def export(self, target: str) -> dict:
-                raise AssertionError("tidak boleh dipanggil saat dibatalkan")
 
         options = BackupOptions(
             workspace_id=WORKSPACE,
@@ -325,8 +297,7 @@ class RunBackupTests(unittest.TestCase):
             items=(item("model", MODEL, "Sales"),),
             folder=self.folder,
         )
-        with patch("core.backup.get_tom_worker", return_value=FakeWorker()):
-            result = run_backup(options, PRINCIPAL, cancel=event)
+        result = run_backup(options, PRINCIPAL, cancel=event)
         self.assertEqual(result.items[0].status, "skipped")
 
     def test_history_reads_manifest(self) -> None:

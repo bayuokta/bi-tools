@@ -72,7 +72,7 @@ perubahan `server\app.py` atau `packaging\bi_tools.spec`.
 - `bootstrap()`: memuat system/settings/catalog/outputs/instances/workspaces,
   state TSD, analisa, partisi, dan lineage.
 - `showView(name)`: menampilkan `#view-<name>`, mengatur `aria-current`,
-  `applyMetaSteps()`, lalu memuat state lineage/partisi/compare/backup bila perlu.
+  `applyWorkflowPhases()`, lalu memuat state lineage/partisi/compare/backup bila perlu.
 
 ## Peta `app.js` (core, preferensi, event wiring)
 
@@ -80,10 +80,11 @@ Cari dengan `grep "function <nama>("`.
 
 ### Kerangka dan preferensi
 
-`showView`, `tsdUnlocked`, `applyMetaSteps`, `setMetaStep`, `setSource`,
+`showView`, `applyWorkflowPhases`, `scrollToPhase`, `setSource`,
 `applyTheme`,
 `applyMotion`, `applySidebar`, `showSettingsTab`, `savePreference`,
-`loadSystem`, `loadSettings`, `renderSettings`, `loadCatalogStatus`,
+`loadSystem`, `loadSettings`, `renderSettings`, `loadUpdateCheck`,
+`renderUpdateState`, `loadCatalogStatus`,
 `renderCatalogStatus`, `loadOutputs`, `renderOutputs`, `openOutput`,
 `revealOutputFolder`.
 
@@ -103,16 +104,25 @@ Ekstraksi: `loadInstances`, `renderModelAvailability`, `loadWorkspaces`,
 `loadModelContents`, `loadReportContents`, `applyReportDefaults`, `refreshPbix`,
 `batchReports`, `batchSelectedIds`, `batchDatasetIds`, `renderBatchHint`,
 `renderBatchReports`, `setBatchMode`, `buildMetadataPayload`,
-`renderExtractResult`, `runExtraction`.
+`renderExtractResult`, `startExtractProgress`, `runExtraction`, `runAll`,
+`renderPipelineResult`, `screenshotTarget`, `renderScreenshotTarget`,
+`canRunAll`, `hasReportWorkbook`, `renderRunAction`, `autoFillReportName`.
 
 TSD: `tsdPayload`, `markChecklist`, `renderTsdState`, `loadTsdState`,
 `inspectTsd`, `scheduleTsdInspect`, `startTsdProgress`, `renderTsdResult`,
-`runTsd`, `loadTsdReports`, `captureTsdScreenshots`, `clearTsdCache`,
-`openTsdDocument`, `openTsdFolder`, `loadTsdManual`, `saveTsdManualFile`,
-`tsdManualPath`, `openJsonDialog`, `saveJsonDialog`.
+`runTsd`, `captureTsdScreenshots`, `clearTsdCache`, `openTsdDocument`,
+`openTsdFolder`, `loadTsdManual`, `saveTsdManualFile`, `tsdManualPath`,
+`openJsonDialog`, `saveJsonDialog`.
 
-Modul ini memanggil helper UI di `app.js` lewat `app.*` (`applyMetaSteps`,
-`loadOutputs`, `parentDir`, `setMetaStep`, `startJob`, `toast`, dll.).
+`runExtraction()` membuat workbook saja; `runAll()` menjalankan
+`POST /api/tsd/run-all` (extraction + TSD + screenshot) untuk satu report dan
+otomatis jatuh ke `runExtraction()` untuk batch/model-only. Tombol
+`#runExtract` memanggil `runAll`; `#runTsd` hanya untuk render ulang. Screenshot
+tidak punya picker sendiri: `tsdPayload()` menurunkan `workspace_id`/`report_id`
+dari combo `reportWorkspace`/`serviceReport` lewat `screenshotTarget()`.
+
+Modul ini memanggil helper UI di `app.js` lewat `app.*` (`applyWorkflowPhases`,
+`loadOutputs`, `parentDir`, `startJob`, `toast`, dll.).
 
 ## Peta `js\views\partitions-lineage.js`
 
@@ -257,7 +267,8 @@ dengan `grep`, lalu baca jendela kecil.
 Satu objek `state` dimutasi in-place. Kelompok penting:
 
 - Preferensi/kerangka: `view`, `theme`, `language`, `motion`, `sidebarCollapsed`,
-  `source`, `ready`, `applying`, `settings`, `system`, `outputs`, `logs`.
+  `source`, `ready`, `applying`, `settings`, `system`, `updateInfo`,
+  `updateChecked`, `updateLoading`, `outputs`, `logs`.
 - Job: `jobId`, `jobStream`, `jobPending`, `jobLogCount`, `lastJob`.
 - Ekstraksi: `instances`, `workspaces`, `reports`, `datasets`, `pbix`,
   `endpoint`, `batchMode`, `batchSelected`, `extractReady`.
@@ -282,8 +293,9 @@ Satu objek `state` dimutasi in-place. Kelompok penting:
 
 - View: `#view-ekstraksi`, `#view-analisa`, `#view-partisi`,
   `#view-pengaturan`, `#view-lineage`; navigasi `data-view`.
-- Alur TSD: `#metaSteps`, `#tsdLock`, `#goTsd`, `#doneToTsd`,
-  `#backToExtract`.
+- Alur TSD: `#metaSteps` (fase `extract`/`shots`/`document`), `#tsdLock`,
+  `#runExtractLabel`, dan `#shotTarget`. Tidak ada `#view-tsd`,
+  `#goTsd`, `#doneToTsd`, atau `#backToExtract`.
 - Combo: `<select>` asli disembunyikan (`.combo-native`), tombol
   `.combo-button`, popup bersama `#comboPopup` + `#comboSearch` + `#comboList`.
 - Analisa: tabel `#analyzeTable`, tab `data-tab`, baris membawa

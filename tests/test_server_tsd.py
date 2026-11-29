@@ -17,6 +17,7 @@ warnings.filterwarnings(
 from fastapi.testclient import TestClient  # noqa: E402
 
 from core.errors import ExtractionError  # noqa: E402
+from core.paths import outputs_dir  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.presenters import tsd as presenter  # noqa: E402
 from server.settings_store import SettingsStore  # noqa: E402
@@ -24,6 +25,22 @@ from tests.helpers import use_user  # noqa: E402
 
 WORKSPACE = "11111111-2222-3333-4444-555555555555"
 REPORT = "66666666-7777-8888-9999-000000000000"
+DATASET = "77777777-8888-9999-aaaa-bbbbbbbbbbbb"
+
+
+class FakeRlsClient:
+    def __init__(self, dataset):
+        self.dataset = dataset
+        self.closed = False
+
+    def get_report(self, workspace_id, report_id):
+        return {"datasetId": DATASET, "datasetWorkspaceId": workspace_id}
+
+    def get_dataset(self, workspace_id, dataset_id):
+        return dict(self.dataset)
+
+    def close(self):
+        self.closed = True
 
 
 def wait_until(predicate, timeout: float = 5.0) -> bool:
@@ -75,6 +92,7 @@ class TsdPresenterTests(unittest.TestCase):
         self.assertEqual(
             paths["assets_dir"].name, "Report_Uji_66666666"
         )
+        self.assertEqual(paths["assets_dir"].parent.parent, outputs_dir())
 
     def test_normalize_scopes_and_rls(self) -> None:
         data = presenter.normalize(
@@ -93,6 +111,31 @@ class TsdPresenterTests(unittest.TestCase):
         self.assertEqual(data["shot_scale"], 2.0)
         self.assertEqual(data["rls_roles"], "HO,Region")
         self.assertTrue(data["screenshots"])
+
+    def test_rls_username_falls_back_to_signed_in_account(self) -> None:
+        self.store.set_rls("", "")
+        data = presenter.defaults(self.store)
+        self.assertEqual(data["rls_username"], "tester@example.com")
+
+    def test_dataset_rls_status_reads_dataset_flags(self) -> None:
+        client = FakeRlsClient(
+            {
+                "isEffectiveIdentityRequired": True,
+                "isEffectiveIdentityRolesRequired": True,
+            }
+        )
+        with patch.object(presenter, "PowerBIClient", return_value=client):
+            status = presenter.dataset_rls_status(self.store, WORKSPACE, REPORT)
+        self.assertTrue(status["known"])
+        self.assertEqual(status["dataset_id"], DATASET)
+        self.assertEqual(status["dataset_workspace_id"], WORKSPACE)
+        self.assertTrue(status["identity_required"])
+        self.assertTrue(status["roles_required"])
+        self.assertTrue(client.closed)
+
+    def test_dataset_rls_status_rejects_empty_ids(self) -> None:
+        with self.assertRaises(ExtractionError):
+            presenter.dataset_rls_status(self.store, "", "")
 
     def test_build_request_requires_report(self) -> None:
         with self.assertRaises(ExtractionError) as ctx:
@@ -291,6 +334,36 @@ class TsdEndpointTests(unittest.TestCase):
         body = response.json()
         self.assertTrue(body["status"]["report"]["exists"])
         self.assertEqual(body["paths"]["out_name"], "TSD_Report Uji.html")
+
+    def test_rls_status_endpoint(self) -> None:
+        with patch.object(
+            presenter,
+            "dataset_rls_status",
+            return_value={"known": True, "roles_required": False},
+        ):
+            response = self.client.get(
+                "/api/tsd/rls",
+                params={"workspace_id": WORKSPACE, "report_id": REPORT},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["known"])
+
+    def test_rls_status_endpoint_reports_unknown_on_error(self) -> None:
+        with patch.object(
+            presenter,
+            "dataset_rls_status",
+            side_effect=ExtractionError("RLS status could not be read"),
+        ):
+            response = self.client.get(
+                "/api/tsd/rls",
+                params={"workspace_id": WORKSPACE, "report_id": REPORT},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["known"])
+
+    def test_rls_status_endpoint_requires_ids(self) -> None:
+        response = self.client.get("/api/tsd/rls")
+        self.assertEqual(response.status_code, 400)
 
     def test_run_rejects_missing_report(self) -> None:
         response = self.client.post(

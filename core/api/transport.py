@@ -18,7 +18,7 @@ Token tidak pernah ditulis ke pesan error maupun log.
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Iterator, Protocol
+from typing import Any, Callable, Iterator, Mapping, Protocol
 
 import requests
 
@@ -108,7 +108,7 @@ class Transport:
 
     def __init__(
         self,
-        token_provider: TokenProvider,
+        token_provider: TokenProvider | None = None,
         base_url: str = "",
         *,
         session: Any | None = None,
@@ -117,6 +117,7 @@ class Transport:
         timeout: float = DEFAULT_TIMEOUT,
         retry_status: tuple[int, ...] = (429, 500, 502, 503, 504),
         max_retry_after: float = DEFAULT_MAX_RETRY_AFTER,
+        default_headers: Mapping[str, str] | None = None,
         log: Log = _silent,
     ) -> None:
         self._token_provider = token_provider
@@ -125,6 +126,7 @@ class Transport:
         self.max_retries = max(1, int(max_retries))
         self.retry_status = tuple(int(code) for code in retry_status)
         self.max_retry_after = float(max_retry_after)
+        self._default_headers = dict(default_headers or {})
         self._session = session or requests.Session()
         self._owned_session = session is None
         self._sleep = sleep
@@ -150,7 +152,12 @@ class Transport:
         return f"{self.base_url}/{str(path_or_url).lstrip('/')}"
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._token_provider.get_token()}"}
+        headers = dict(self._default_headers)
+        if self._token_provider is not None:
+            token = self._token_provider.get_token()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+        return headers
 
     def _backoff(self, attempt: int) -> float:
         return float(min(MAX_BACKOFF_SECONDS, 2**attempt))

@@ -400,6 +400,9 @@ def result_summary(result: Any, out_dir: Path) -> dict[str, Any]:
     return {
         "source": getattr(source, "label", "") or "Power BI Service",
         "kind": getattr(source, "kind", ""),
+        "workspace_id": str(getattr(source, "workspace_id", "") or ""),
+        "report_id": str(getattr(source, "report_id", "") or ""),
+        "pbix": str(getattr(source, "path", "") or ""),
         "report": result.report,
         "model": result.model,
         "model_error": result.model_error,

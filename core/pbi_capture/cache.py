@@ -1,4 +1,7 @@
-"""Simpan dan muat cache screenshot di ``TSD_assets\\<nama report>``.
+"""Simpan dan muat cache screenshot di ``<base>\\TSD_assets\\<nama report>``.
+
+Untuk TSD/web, ``<base>`` adalah folder ``outputs`` sehingga cache selalu berada
+di ``outputs\\TSD_assets\\<nama report>_<id8>``.
 
 Cache membuat generate TSD berikutnya tidak perlu membuka browser lagi.
 Isi folder: ``pages\\*.png``, ``visuals\\<halaman>\\*.png``, ``manifest.json``

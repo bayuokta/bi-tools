@@ -213,6 +213,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display:flex; flex-direction:column; gap:8px;
 }
 .side-meta{ font-size:11px; color:var(--text-3); padding-left:2px; }
+.update-badge{
+  display:flex; align-items:center; gap:6px; width:100%; padding:7px 8px;
+  border:1px solid var(--accent); border-radius:var(--r-md);
+  background:var(--accent-soft); color:var(--accent-text);
+  font:inherit; font-size:11.5px; font-weight:600; text-align:left; cursor:pointer;
+}
+.update-badge:hover{ filter:brightness(1.08); }
+.update-badge .od-icon{ --od-icon-size:14px; flex:none; }
 
 html.sidebar-collapsed{ --sidebar-w:64px; }
 html.sidebar-collapsed .side-brand{ justify-content:center; padding:12px 8px; }
@@ -562,7 +570,7 @@ tr.skeleton td{ padding:11px 12px; }
 .progress > i{ display:block; height:100%; width:0; background:var(--accent); transition:width 200ms ease; }
 
 /* Alur metadata: Ekstraksi (langkah 1) + Generate TSD (langkah 2) */
-.meta-steps{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; padding:0; list-style:none; }
+.meta-steps{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; padding:0; list-style:none; }
 .meta-step{ display:flex; align-items:center; gap:11px; width:100%; padding:10px 14px; text-align:left; cursor:pointer; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); color:var(--text); font:inherit; }
 .meta-step:hover{ border-color:var(--border-strong); background:var(--surface-2); }
 .meta-step:focus-visible{ outline:2px solid var(--accent-text); outline-offset:2px; }
@@ -1617,3 +1625,9 @@ table.data--compare tr.is-current td:first-child{ box-shadow:inset 2px 0 0 var(-
 }
 .combo-popup-foot .helper{ margin-left:auto; }
 .file-list--padded{ padding:4px 8px; }
+.form-advanced{ margin-top:12px; border-top:1px solid var(--border); padding-top:10px; }
+.form-advanced > summary{ cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-2); }
+.form-advanced > summary:hover{ color:var(--text); }
+.form-advanced[open] > summary{ margin-bottom:10px; }
+.combo-button:disabled{ opacity:.55; cursor:not-allowed; }
+@media (max-width:900px){ .meta-steps{ grid-template-columns:1fr; } }

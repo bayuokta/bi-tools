@@ -16,6 +16,7 @@ from core.pbi_capture import (
     load_screenshot_set,
 )
 from core.pbi_capture.assets import SCOPES
+from core.pbi_capture.client import PowerBIClient
 from core.pbi_capture.credentials import split_roles
 from core.requests import CaptureRequest, TsdRequest
 from core.report import MODEL_WORKBOOK_NAME, OUT_FILE
@@ -79,6 +80,7 @@ def defaults(store: SettingsStore) -> dict[str, Any]:
     """Nilai awal formulir TSD dari preferensi 0.3.x/0.4.x."""
     out_dir = store.get_str(keys.SETTINGS_TSD_OUT_DIR_KEY) or str(outputs_dir())
     username, roles = store.rls()
+    account = str(getattr(store.auth(), "account", "") or "").strip()
     scope = store.get_str(keys.SETTINGS_TSD_SHOT_SCOPE_KEY, "both")
     if scope not in SCOPES:
         scope = "both"
@@ -97,10 +99,11 @@ def defaults(store: SettingsStore) -> dict[str, Any]:
         "generated_at": "",
         "draft": store.get_bool(keys.SETTINGS_TSD_DRAFT_KEY, True),
         "expand_all": store.get_bool(keys.SETTINGS_TSD_EXPAND_KEY, False),
-        "screenshots": store.get_bool(keys.SETTINGS_TSD_SHOTS_KEY, False),
+        "screenshots": store.get_bool(keys.SETTINGS_TSD_SHOTS_KEY, True),
         "workspace_id": "",
         "rls_username": store.get_str(keys.SETTINGS_TSD_RLS_USER_KEY)
-        or username,
+        or username
+        or account,
         "rls_roles": store.get_str(keys.SETTINGS_TSD_RLS_ROLES_KEY)
         or ",".join(roles),
         "shot_scope": scope,
@@ -156,7 +159,7 @@ def paths_for(data: Mapping[str, Any]) -> dict[str, Any]:
         if manual_path
         else out_file.with_suffix(".json")
     )
-    assets = cache_dir(out_file.parent, report_name or "Report", report_id)
+    assets = cache_dir(outputs_dir(), report_name or "Report", report_id)
     return {
         "out_dir": out_dir,
         "out_name": out_name,
@@ -181,6 +184,50 @@ def _token_provider(store: SettingsStore) -> DeferredTokenProvider:
     return DeferredTokenProvider(
         lambda: powerbi_provider(EntraTokens(store.auth()))
     )
+
+
+def dataset_rls_status(
+    store: SettingsStore, workspace_id: str, report_id: str
+) -> dict[str, Any]:
+    """Baca flag RLS dataset untuk report Service (2 panggilan REST, tanpa embed)."""
+    workspace = str(workspace_id or "").strip()
+    report = str(report_id or "").strip()
+    if not workspace or not report:
+        raise ExtractionError(
+            "Choose a Power BI Service workspace and report first."
+        )
+    client = PowerBIClient(_token_provider(store))
+    try:
+        data = client.get_report(workspace, report)
+        if not data:
+            raise ExtractionError(
+                f"Report {report} was not found in the workspace."
+            )
+        dataset_id = str(data.get("datasetId") or "").strip()
+        dataset_workspace = str(
+            data.get("datasetWorkspaceId") or workspace
+        ).strip()
+        if not dataset_id:
+            raise ExtractionError("The report response has no datasetId.")
+        dataset = client.get_dataset(dataset_workspace, dataset_id) or {}
+        identity_required = bool(dataset.get("isEffectiveIdentityRequired"))
+        roles_required = bool(dataset.get("isEffectiveIdentityRolesRequired"))
+        return {
+            "known": True,
+            "workspace_id": workspace,
+            "report_id": report,
+            "dataset_id": dataset_id,
+            "dataset_workspace_id": dataset_workspace,
+            "identity_required": identity_required,
+            "roles_required": roles_required,
+        }
+    except ExtractionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - dipetakan ke 400 oleh endpoint
+        raise ExtractionError(f"RLS status could not be read: {exc}") from exc
+    finally:
+        client.close()
+
 
 
 def build_capture_options(
@@ -367,13 +414,32 @@ def build_state(
     }
 
 
+def validate_options(
+    store: SettingsStore,
+    payload: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Validasi opsi TSD yang tidak membutuhkan workbook (job gabungan)."""
+    data = normalize(store, payload)
+    paths_for(data)
+    template_text = str(data.get("template_path") or "").strip()
+    template = Path(template_text).expanduser() if template_text else TEMPLATE_PATH
+    if not template.exists():
+        raise ExtractionError(f"TSD template not found: {template}")
+    return data
+
+
 def run_job(
     store: SettingsStore, payload: Mapping[str, Any], log: Any, cancel: Any
 ) -> dict[str, Any]:
     data = normalize(store, payload)
     request, capture, paths = build_request(store, data)
     paths["out_dir"].mkdir(parents=True, exist_ok=True)
-    result = run_tsd(**request.to_run_kwargs(), capture=capture, log=log)
+    result = run_tsd(
+        **request.to_run_kwargs(),
+        capture=capture,
+        screenshots_optional=True,
+        log=log,
+    )
     save_preferences(store, data)
     summary = {
         key: (str(value) if isinstance(value, Path) else value)

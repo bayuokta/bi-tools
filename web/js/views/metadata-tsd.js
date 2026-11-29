@@ -1,7 +1,7 @@
 import { app } from "../core/app_api.js";
 import { getSelectItem, getSelectValue, refreshCombo, setSelectOptions, setSelectValue } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
-import { fmtInt } from "../core/format.js";
+import { fmtInt, fileMeta } from "../core/format.js";
 import { state } from "../core/state.js";
 
   export function loadInstances() {
@@ -51,7 +51,6 @@ import { state } from "../core/state.js";
       });
       setSelectOptions("modelWorkspace", options, "Choose a model workspace…");
       setSelectOptions("reportWorkspace", options, "Choose a report workspace…");
-      setSelectOptions("shotWorkspace", options, "Choose a workspace…");
       state.workspaceHint = data.hint || "";
       $("#workspaceHint").textContent = (state.workspaceHint) ||
         "Type a workspace name to filter, or open the list.";
@@ -101,10 +100,12 @@ import { state } from "../core/state.js";
       $("#reportHint").textContent = state.reports.length
         ? "Paginated (RDL) reports are marked and cannot be extracted."
         : "This report workspace has no extractable reports.";
+      renderRunAction();
       return data;
     }).catch(function (error) {
       $("#reportHint").textContent = (error.message);
       app.addLog((error.message), "error");
+      renderRunAction();
     });
   }
 
@@ -114,6 +115,7 @@ import { state } from "../core/state.js";
         "Paginated (RDL) reports are not supported; choose a regular Power BI report.";
       return;
     }
+    autoFillReportName(report.name || "");
     var dataset = null;
     state.datasets.forEach(function (item) {
       if (String(item.id) === String(report.dataset_id)) dataset = item;
@@ -130,6 +132,307 @@ import { state } from "../core/state.js";
     }
   }
 
+  function setComboDisabled(id, disabled) {
+    var select = $("#" + id);
+    if (!select) return;
+    select.disabled = disabled;
+    var host = select.closest(".select");
+    var trigger = host ? host.querySelector(".combo-button") : null;
+    if (trigger) trigger.disabled = disabled;
+  }
+
+  function screenshotTarget() {
+    if (state.source !== "service") {
+      return {
+        available: false,
+        workspace: "",
+        reportId: "",
+        name: "",
+        label: "Desktop sources cannot be captured. Switch to Service to include screenshots."
+      };
+    }
+    var workspace = getSelectValue("reportWorkspace");
+    var item = getSelectItem("serviceReport");
+    var data = item ? (item.data || {}) : {};
+    if (!workspace || !item) {
+      return {
+        available: false,
+        workspace: workspace || "",
+        reportId: "",
+        name: data.name || "",
+        label: "Choose a report workspace and report in Source & scope."
+      };
+    }
+    if (state.batchMode) {
+      return {
+        available: false,
+        workspace: workspace,
+        reportId: "",
+        name: data.name || "",
+        label: "Screenshots are not available for batch extraction."
+      };
+    }
+    if ($("#scope").value === "model") {
+      return {
+        available: false,
+        workspace: workspace,
+        reportId: "",
+        name: data.name || "",
+        label: "Screenshots are not available for semantic model only."
+      };
+    }
+    return {
+      available: true,
+      workspace: workspace,
+      reportId: item.value,
+      name: data.name || "",
+      label: item.label || data.name || item.value
+    };
+  }
+
+  export function renderScreenshotTarget() {
+    var target = screenshotTarget();
+    var available = target.available;
+    var helper = $("#shotTarget");
+    if (helper) {
+      helper.innerHTML = available
+        ? "Target: <strong>" + escapeHtml(target.label) + "</strong> from Source &amp; scope."
+        : escapeHtml(target.label);
+    }
+    var enabled = $("#shotEnabled");
+    if (enabled) {
+      if (!available) enabled.checked = false;
+      else enabled.checked = state.shotTouched
+        ? Boolean(state.shotPreferred)
+        : true;
+      enabled.disabled = !available;
+    }
+    ["shotRlsUser", "shotRlsRoles", "shotMobile", "shotDebug",
+      "shotDecorative", "shotAutoInstall"].forEach(function (id) {
+      var field = $("#" + id);
+      if (field) field.disabled = !available;
+    });
+    setComboDisabled("shotScope", !available);
+    setComboDisabled("shotScale", !available);
+    var capture = $("#captureScreenshots");
+    if (capture) capture.disabled = !available;
+    var active = available && enabled && enabled.checked;
+    app.setChip(
+      $("#shotChip"),
+      active ? "ok" : "idle",
+      active ? "Active" : (available ? "Inactive" : "Service only")
+    );
+    maybeLoadDatasetRls();
+  }
+
+  function rlsTargetKey() {
+    if (state.source !== "service") return "";
+    var workspace = getSelectValue("reportWorkspace");
+    var report = getSelectValue("serviceReport");
+    if (!workspace || !report) return "";
+    if (state.batchMode) return "";
+    if ($("#scope").value === "model") return "";
+    return workspace + "|" + report;
+  }
+
+  function signedInAccount() {
+    var settings = state.settings || {};
+    var auth = settings.auth || {};
+    return String(auth.account || "").trim();
+  }
+
+  export function renderRlsState() {
+    var key = rlsTargetKey();
+    var fields = $("#shotRlsFields");
+    var check = $("#shotDatasetRls");
+    var status = $("#shotRlsStatus");
+    var chip = $("#shotRlsChip");
+    if (!key) {
+      if (fields) fields.hidden = true;
+      if (check) {
+        check.checked = false;
+        check.disabled = true;
+      }
+      if (status) {
+        status.textContent = "Choose a Power BI Service report to check RLS.";
+      }
+      app.setChip(chip, "idle", "Service only");
+      return;
+    }
+    var info = state.tsdRls;
+    if (state.tsdRlsLoading) {
+      if (check) check.disabled = true;
+      if (fields) fields.hidden = !(check && check.checked);
+      app.setChip(chip, "info", "Checking…");
+      if (status) status.textContent = "Checking whether this dataset uses RLS…";
+      return;
+    }
+    if (!info || !info.known) {
+      if (check) {
+        check.disabled = false;
+        check.checked = true;
+      }
+      if (fields) fields.hidden = false;
+      var rolesField = $("#shotRlsRolesField");
+      if (rolesField) rolesField.hidden = false;
+      if (check && check.checked) {
+        var account = signedInAccount();
+        if (account && !$("#shotRlsUser").value.trim()) {
+          $("#shotRlsUser").value = account;
+        }
+      }
+      app.setChip(chip, "warn", "Unknown");
+      if (status) {
+        status.textContent = info && info.message
+          ? "RLS status could not be read: " + info.message
+          : "RLS status could not be read; fill the fields manually and capture will detect again.";
+      }
+      return;
+    }
+    var required = Boolean(info.identity_required || info.roles_required);
+    if (!required) {
+      if (check) {
+        check.checked = false;
+        check.disabled = true;
+      }
+      if (fields) fields.hidden = true;
+      app.setChip(chip, "idle", "No RLS");
+      if (status) {
+        status.textContent =
+          "This dataset does not use RLS. RLS username and roles are hidden.";
+      }
+      return;
+    }
+    if (check) {
+      check.disabled = false;
+      if (!state.tsdRlsManual) check.checked = true;
+    }
+    if (fields) fields.hidden = !(check && check.checked);
+    var rolesField = $("#shotRlsRolesField");
+    if (rolesField) rolesField.hidden = !info.roles_required;
+    if (check && check.checked) {
+      var account = signedInAccount();
+      if (account && !$("#shotRlsUser").value.trim()) {
+        $("#shotRlsUser").value = account;
+      }
+    }
+    if (check && !check.checked) {
+      app.setChip(chip, "warn", "RLS required");
+      if (status) {
+        status.textContent =
+          "This dataset uses RLS; capture will still require RLS even if the fields are hidden.";
+      }
+      return;
+    }
+    app.setChip(
+      chip,
+      "ok",
+      info.roles_required ? "RLS required" : "Identity required"
+    );
+    if (status) {
+      status.textContent = info.roles_required
+        ? "This dataset uses RLS. Enter the RLS username and roles."
+        : "This dataset requires an effective identity but no roles.";
+    }
+  }
+
+  function maybeLoadDatasetRls() {
+    var key = rlsTargetKey();
+    if (key === state.tsdRlsKey) {
+      renderRlsState();
+      return;
+    }
+    state.tsdRlsKey = key;
+    state.tsdRlsManual = false;
+    state.tsdRls = key && state.tsdRlsCache[key]
+      ? state.tsdRlsCache[key]
+      : null;
+    if (!key) {
+      state.tsdRlsLoading = false;
+      renderRlsState();
+      return;
+    }
+    loadDatasetRls();
+  }
+
+  export function loadDatasetRls() {
+    var key = rlsTargetKey();
+    if (!key || !app.apiReady()) {
+      state.tsdRlsLoading = false;
+      renderRlsState();
+      return Promise.resolve(null);
+    }
+    if (state.tsdRlsCache[key]) {
+      state.tsdRls = state.tsdRlsCache[key];
+      state.tsdRlsLoading = false;
+      renderRlsState();
+      return Promise.resolve(state.tsdRls);
+    }
+    var parts = key.split("|");
+    state.tsdRlsLoading = true;
+    renderRlsState();
+    return app.api().get(
+      "/api/tsd/rls?workspace_id=" + encodeURIComponent(parts[0]) +
+      "&report_id=" + encodeURIComponent(parts[1])
+    ).then(function (data) {
+      var value = data || {};
+      value.known = true;
+      state.tsdRlsCache[key] = value;
+      if (state.tsdRlsKey === key) state.tsdRls = value;
+      return value;
+    }).catch(function (error) {
+      if (state.tsdRlsKey === key) {
+        state.tsdRls = { known: false, message: error.message };
+      }
+      return state.tsdRls;
+    }).then(function (value) {
+      if (state.tsdRlsKey === key) {
+        state.tsdRlsLoading = false;
+        renderRlsState();
+      }
+      return value;
+    });
+  }
+
+  function canRunAll() {
+    if (state.batchMode) return false;
+    if ($("#scope").value === "model") return false;
+    if (state.source === "service") {
+      return Boolean(getSelectValue("reportWorkspace")) &&
+        Boolean(getSelectValue("serviceReport"));
+    }
+    return Boolean($("#pbixPath").value.trim());
+  }
+
+  function hasReportWorkbook() {
+    if (state.extractReady) return true;
+    var checklist = (state.tsd && state.tsd.checklist) || {};
+    return Boolean(checklist.report);
+  }
+
+  export function renderRunAction() {
+    var canTsd = canRunAll();
+    var label = $("#runExtractLabel");
+    if (label) label.textContent = canTsd ? "Run extraction + TSD" : "Run extraction";
+    if ($("#runExtract")) {
+      $("#runExtract").disabled = state.batchMode &&
+        (batchSelectedIds().length < 2 || batchDatasetIds().length > 1);
+    }
+    if ($("#runTsd")) $("#runTsd").hidden = !hasReportWorkbook();
+    renderScreenshotTarget();
+    app.applyWorkflowPhases();
+  }
+
+  function autoFillReportName(name) {
+    var field = $("#reportName");
+    if (!field || !name) return;
+    if (!field.value.trim() || field.dataset.auto === "1") {
+      field.value = name;
+      field.dataset.auto = "1";
+    }
+  }
+
+
   export function refreshPbix() {
     var path = $("#pbixPath").value.trim();
     if (!app.apiReady()) return;
@@ -138,6 +441,7 @@ import { state } from "../core/state.js";
       $("#pbixKind").textContent = "Choose the source .pbix file.";
       $("#pbixKind").title = "";
       renderModelAvailability();
+      renderRunAction();
       return;
     }
     $("#pbixKind").textContent = "Reading file…";
@@ -146,11 +450,15 @@ import { state } from "../core/state.js";
       $("#pbixKind").textContent = data.label;
       $("#pbixKind").title = data.detail || "";
       $("#pbixPath").title = data.path || "";
+      var name = String(data.path || path).split(/[\\/]/).pop().replace(/\.pbix$/i, "");
+      autoFillReportName(name);
       renderModelAvailability();
+      renderRunAction();
     }).catch(function (error) {
       state.pbix = null;
       $("#pbixKind").textContent = (error.message);
       renderModelAvailability();
+      renderRunAction();
     });
   }
 
@@ -186,10 +494,7 @@ import { state } from "../core/state.js";
       hint = fmtInt(selected.length) + " " + "reports selected";
     }
     if ($("#batchHint")) $("#batchHint").textContent = hint;
-    if ($("#runExtract")) {
-      $("#runExtract").disabled =
-        state.batchMode && (selected.length < 2 || datasets.length > 1);
-    }
+    renderRunAction();
   }
 
   function renderBatchReports() {
@@ -303,8 +608,8 @@ import { state } from "../core/state.js";
     } else if (report) {
       stepParts.push((report.pages || 0) + " pages");
     }
-    $("#stepStateExtract").textContent = "Done · " + stepParts.join(" · ");
-    app.setMetaStep("extract", false);
+    $("#phaseStateExtract").textContent = "Done · " + stepParts.join(" · ");
+    app.applyWorkflowPhases();
     $("#summaryEmpty").hidden = true;
     $("#summaryBody").hidden = false;
     $("#sumTables").textContent = model ? model.tables : "—";
@@ -323,8 +628,27 @@ import { state } from "../core/state.js";
         : "-");
     $("#sumRelations").textContent = model ? model.relationships : "—";
     if (result.model_error) app.addLog("Note: " + result.model_error, "warn");
-    // Workbook paths now exist; refresh TSD checklist and unlock step 2.
+    renderRunAction();
+    // Workbook paths now exist; refresh the checklist and document state.
     inspectTsd();
+  }
+
+  function startExtractProgress(label) {
+    state.tsdFailed = false;
+    $("#extractDone").hidden = true;
+    $("#extractRun").hidden = false;
+    $("#extractBar").style.width = "6%";
+    $("#extractRunPct").textContent = "";
+    $("#extractRunLabel").textContent = label || "Preparing workflow…";
+    $("#phaseStateExtract").textContent = "Running…";
+    app.setChip($("#outputState"), "warn", "Running");
+    if (state.extractTimer) window.clearInterval(state.extractTimer);
+    var progress = 6;
+    state.extractTimer = window.setInterval(function () {
+      progress = Math.min(92, progress + (progress < 50 ? 6 : 2));
+      $("#extractBar").style.width = progress + "%";
+      $("#extractRunPct").textContent = progress + "%";
+    }, 800);
   }
 
   export function runExtraction() {
@@ -341,19 +665,7 @@ import { state } from "../core/state.js";
       }
     }
     var payload = buildMetadataPayload();
-    $("#extractDone").hidden = true;
-    $("#extractRun").hidden = false;
-    $("#extractBar").style.width = "6%";
-    $("#extractRunPct").textContent = "";
-    $("#extractRunLabel").textContent = "Preparing extraction…";
-    $("#stepStateExtract").textContent = "Running…";
-    app.setChip($("#outputState"), "warn", "Running");
-    var progress = 6;
-    state.extractTimer = window.setInterval(function () {
-      progress = Math.min(92, progress + (progress < 50 ? 6 : 2));
-      $("#extractBar").style.width = progress + "%";
-      $("#extractRunPct").textContent = progress + "%";
-    }, 800);
+    startExtractProgress("Preparing extraction…");
     app.startJob({
       kind: "metadata",
       path: "/api/metadata/run",
@@ -369,24 +681,72 @@ import { state } from "../core/state.js";
     });
   }
 
+  export function runAll() {
+    if (!app.apiReady()) return;
+    if (state.batchMode || !canRunAll()) {
+      runExtraction();
+      return;
+    }
+    startExtractProgress("Preparing extraction + TSD…");
+    app.startJob({
+      kind: "pipeline",
+      path: "/api/tsd/run-all",
+      body: {
+        metadata: buildMetadataPayload(),
+        tsd: tsdPayload()
+      },
+      label: "Extraction + TSD",
+      button: $("#runExtract"),
+      onDone: function (snapshot) {
+        $("#extractBar").style.width = "100%";
+        $("#extractRunPct").textContent = "100%";
+        renderPipelineResult(snapshot.result || {});
+        app.loadOutputs();
+      }
+    });
+  }
+
+  function renderPipelineResult(result) {
+    if (result.metadata) renderExtractResult(result.metadata);
+    if (result.tsd) renderTsdResult(result.tsd);
+    if (result.tsd_error) {
+      state.tsdFailed = true;
+      app.addLog("TSD generation failed: " + result.tsd_error, "error");
+      app.toast("TSD generation failed: " + result.tsd_error);
+      $("#phaseStateDoc").textContent = "Failed";
+    } else if (result.tsd) {
+      state.tsdFailed = false;
+      $("#extractDoneText").textContent = result.tsd.screenshot_error
+        ? "Workbooks and TSD are ready; screenshots were skipped."
+        : "Workbooks and the TSD document are ready.";
+    } else {
+      $("#extractDoneText").textContent =
+        "Workbooks are ready. TSD was not generated.";
+    }
+    renderRunAction();
+    app.applyWorkflowPhases();
+  }
+
   // -- Generate TSD -------------------------------------------------------
   function tsdPayload() {
+    var target = screenshotTarget();
+    var useRls = Boolean($("#shotDatasetRls") && $("#shotDatasetRls").checked);
     return {
       report_workbook: $("#reportWorkbook").value.trim(),
       model_workbook: $("#modelWorkbook").value.trim(),
       template_path: $("#template").value.trim(),
       manual_path: state.tsdManualCustom ? $("#contextJson").value.trim() : "",
-      out_dir: $("#tsdOutFolder").value.trim(),
+      out_dir: $("#outFolder").value.trim() || $("#tsdOutFolder").value.trim(),
       out_name: $("#tsdFileName").value.trim(),
-      report_name: $("#reportName").value.trim(),
-      report_id: getSelectValue("shotReport"),
+      report_name: $("#reportName").value.trim() || target.name,
+      report_id: target.reportId,
       generated_at: $("#docDate").value,
       draft: $("#tsdDraft").checked,
       expand_all: $("#tsdExpandAll").checked,
-      screenshots: $("#shotEnabled").checked,
-      workspace_id: getSelectValue("shotWorkspace"),
-      rls_username: $("#shotRlsUser").value.trim(),
-      rls_roles: $("#shotRlsRoles").value.trim(),
+      screenshots: Boolean($("#shotEnabled").checked) && target.available,
+      workspace_id: target.workspace,
+      rls_username: useRls ? $("#shotRlsUser").value.trim() : "",
+      rls_roles: useRls ? $("#shotRlsRoles").value.trim() : "",
       shot_scope: getSelectValue("shotScope") || "both",
       shot_scale: Number(getSelectValue("shotScale") || 1),
       shot_mobile: $("#shotMobile").checked,
@@ -424,7 +784,9 @@ import { state } from "../core/state.js";
       $("#docDate").value = form.generated_at || "";
       $("#tsdDraft").checked = Boolean(form.draft);
       $("#tsdExpandAll").checked = Boolean(form.expand_all);
-      $("#shotEnabled").checked = Boolean(form.screenshots);
+      state.shotPreferred = form.screenshots !== false;
+      state.shotTouched = true;
+      $("#shotEnabled").checked = state.shotPreferred;
       $("#shotRlsUser").value = form.rls_username || "";
       $("#shotRlsRoles").value = form.rls_roles || "";
       setSelectValue("shotScope", form.shot_scope || "both");
@@ -446,6 +808,8 @@ import { state } from "../core/state.js";
       (status.model && status.model.text) || "Unused";
     $("#tsdOutputState").textContent =
       (status.output && status.output.text) || "No TSD document yet.";
+    $("#metaTsd").textContent = fileMeta(status.output);
+    $("#openTsd").disabled = !(status.output && status.output.exists);
 
     var cache = status.cache || {};
     $("#shotCacheStatus").textContent = cache.exists
@@ -462,11 +826,11 @@ import { state } from "../core/state.js";
     var checklist = data.checklist || {};
     markChecklist(
       "checkReport", "checkReportText", "Report workbook",
-      Boolean(checklist.report), "tersedia", "not selected"
+      Boolean(checklist.report), "available", "not selected"
     );
     markChecklist(
       "checkModel", "checkModelText", "Model workbook",
-      Boolean(checklist.model), "tersedia", "opsional"
+      Boolean(checklist.model), "available", "optional"
     );
     markChecklist(
       "checkTemplate", "checkTemplateText", "Template",
@@ -474,7 +838,7 @@ import { state } from "../core/state.js";
     );
     markChecklist(
       "checkContext", "checkContextText", "Manual context",
-      Boolean(checklist.manual), "tersedia", "opsional"
+      Boolean(checklist.manual), "available", "optional"
     );
 
     var output = status.output || {};
@@ -482,7 +846,7 @@ import { state } from "../core/state.js";
       state.tsdOutputPath = paths.out_file || output.path || state.tsdOutputPath;
       $("#tsdPreviewEmpty").hidden = true;
       $("#tsdPreview").hidden = false;
-      $("#openTsdFile").disabled = false;
+      $("#openTsd").disabled = false;
       if (!state.tsdLastResult) {
         $("#tsdTodoNote").textContent =
           "The last document is available. Run Generate TSD to refresh the statistics.";
@@ -490,10 +854,10 @@ import { state } from "../core/state.js";
     } else if (!state.tsdLastResult) {
       $("#tsdPreviewEmpty").hidden = false;
       $("#tsdPreview").hidden = true;
-      $("#openTsdFile").disabled = true;
+      $("#openTsd").disabled = true;
       state.tsdOutputPath = paths.out_file || "";
     }
-    app.applyMetaSteps();
+    renderRunAction();
   }
 
   export function loadTsdState() {
@@ -524,7 +888,8 @@ import { state } from "../core/state.js";
 
   function startTsdProgress(label) {
     state.tsdRunning = true;
-    $("#stepStateTsd").textContent = "Running…";
+    state.tsdFailed = false;
+    $("#phaseStateDoc").textContent = "Running…";
     $("#tsdRun").hidden = false;
     $("#tsdBar").style.width = "8%";
     $("#tsdRunPct").textContent = "";
@@ -536,6 +901,7 @@ import { state } from "../core/state.js";
       $("#tsdBar").style.width = progress + "%";
       $("#tsdRunPct").textContent = progress + "%";
     }, 800);
+    app.applyWorkflowPhases();
   }
 
   function renderTsdResult(result) {
@@ -561,19 +927,32 @@ import { state } from "../core/state.js";
         (result.screenshot_visuals || 0) + " visuals · " +
         (result.screenshot_mobile || 0) + " mobile";
     }
+    if (result.screenshot_error) {
+      $("#shotCacheStatus").textContent =
+        "Screenshot capture failed: " + result.screenshot_error;
+      app.setChip($("#shotChip"), "warn", "Capture failed");
+      app.addLog("Screenshot capture skipped: " + result.screenshot_error, "warn");
+    }
     state.tsdOutputPath = result.output || state.tsdOutputPath;
     $("#tsdPreviewEmpty").hidden = true;
     $("#tsdPreview").hidden = false;
-    $("#openTsdFile").disabled = false;
+    $("#metaTsd").textContent = "Created";
+    $("#openTsd").disabled = false;
     $("#tsdBar").style.width = "100%";
     $("#tsdRunPct").textContent = "100%";
     state.tsdRunning = false;
-    $("#stepStateTsd").textContent = "Document ready";
-    app.toast("TSD dibuat: " + pages + " pages / " + visuals + " visuals");
+    state.tsdFailed = false;
+    $("#phaseStateDoc").textContent = "Document ready";
+    app.toast("TSD created: " + pages + " pages / " + visuals + " visuals");
+    app.applyWorkflowPhases();
   }
 
   export function runTsd() {
     if (!app.apiReady()) return;
+    if (!hasReportWorkbook()) {
+      app.toast("Run the extraction first or choose a report workbook");
+      return;
+    }
     startTsdProgress("Preparing the TSD document…");
     app.startJob({
       kind: "tsd",
@@ -587,32 +966,15 @@ import { state } from "../core/state.js";
     });
   }
 
-  export function loadTsdReports() {
-    var workspaceId = getSelectValue("shotWorkspace");
-    if (!workspaceId || !app.apiReady()) {
-      setSelectOptions("shotReport", [], "Choose a report…");
-      return Promise.resolve();
-    }
-    return app.api().get(
-      "/api/metadata/workspaces/" + encodeURIComponent(workspaceId) +
-      "/contents?datasets=false&reports=true"
-    ).then(function (data) {
-      state.tsdReports = data.reports || [];
-      setSelectOptions("shotReport", state.tsdReports.map(function (item) {
-        return { value: item.id, label: item.label, data: item };
-      }), "Choose a report…");
-      return data;
-    }).catch(app.reportError);
-  }
-
   export function captureTsdScreenshots() {
     if (!app.apiReady()) return;
-    if (!$("#shotEnabled").checked) {
-      app.toast("Check 'Capture screenshots' first");
+    var target = screenshotTarget();
+    if (!target.available) {
+      app.toast(target.label);
       return;
     }
-    if (!getSelectValue("shotWorkspace") || !getSelectValue("shotReport")) {
-      app.toast("Choose a workspace and report for screenshots");
+    if (!$("#shotEnabled").checked) {
+      app.toast("Check 'Capture screenshots' first");
       return;
     }
     startTsdProgress("Capturing report screenshots…");
@@ -659,7 +1021,9 @@ import { state } from "../core/state.js";
   export function openTsdFolder() {
     var path = state.tsdOutputPath ||
       (state.tsd && state.tsd.paths && state.tsd.paths.out_file) || "";
-    var folder = path ? app.parentDir(path) : $("#tsdOutFolder").value.trim();
+    var folder = path
+      ? app.parentDir(path)
+      : ($("#outFolder").value.trim() || $("#tsdOutFolder").value.trim());
     if (!folder) {
       app.toast("Output folder not set");
       return;

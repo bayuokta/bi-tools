@@ -94,6 +94,7 @@ class WebSmokeTests(unittest.TestCase):
 
         store = SettingsStore(root / "settings.json", registry_reader=lambda: {})
         store.reset_session()
+        store.set("ui/check_updates", False)
         store.set_lineage_db(root / "data" / "missing.db")
 
         cls.port = free_port()
@@ -295,15 +296,202 @@ class WebSmokeTests(unittest.TestCase):
         page = self.open_page()
         self.show_view(page, "ekstraksi")
         self.assertTrue(page.is_visible("#metaSteps"))
-        # Langkah 2 terkunci tanpa workbook report, tetapi bisa terbuka bila
-        # Report_Metadata.xlsx sudah ada di folder kerja. Keduanya sah.
-        unlocked = not page.eval_on_selector("#view-tsd", "el => el.hidden")
-        if unlocked:
-            self.assertTrue(page.is_visible("#view-tsd"))
-            self.assertFalse(page.is_visible("#tsdLock"))
-        else:
-            self.assertTrue(page.is_visible("#tsdLock"))
-            self.assertFalse(page.is_visible("#view-tsd"))
+        self.assertEqual(page.locator("#metaSteps [data-meta-step]").count(), 3)
+        self.assertTrue(page.is_visible("#runExtract"))
+        self.assertTrue(page.is_visible("#runExtractLabel"))
+        self.assertTrue(page.is_visible("#shotPanel"))
+        # The screenshot target follows Source & scope; there is no separate picker.
+        self.assertEqual(page.locator("#shotWorkspace").count(), 0)
+        self.assertEqual(page.locator("#shotReport").count(), 0)
+        page.click("#srcBtnDesktop")
+        self.assertTrue(page.is_disabled("#shotEnabled"))
+        self.assertIn("Desktop", page.inner_text("#shotTarget"))
+
+    def test_run_all_inherits_source_and_report(self) -> None:
+        page = self.open_page()
+        self.show_view(page, "ekstraksi")
+        page.evaluate(
+            """async () => {
+                const combo = await import('/js/core/combo.js');
+                const stateModule = await import('/js/core/state.js');
+                const appApi = await import('/js/core/app_api.js');
+                const view = await import('/js/views/metadata-tsd.js');
+                document.querySelector('#srcBtnService').click();
+                combo.setSelectOptions(
+                  'reportWorkspace',
+                  [{ value: 'ws', label: 'Workspace', data: { id: 'ws', name: 'Workspace' } }],
+                  'Choose a report workspace…'
+                );
+                combo.setSelectValue('reportWorkspace', 'ws');
+                combo.setSelectOptions(
+                  'serviceReport',
+                  [{ value: 'r1', label: 'Report (r1)', data: {
+                    id: 'r1', name: 'Report', dataset_id: 'd1'
+                  } }],
+                  'Choose a report…'
+                );
+                combo.setSelectValue('serviceReport', 'r1');
+                document.querySelector('#scope').value = 'report';
+                document.querySelector('#outFolder').value = 'C:/out';
+                stateModule.state.shotTouched = true;
+                stateModule.state.shotPreferred = true;
+                view.renderRunAction();
+                window.__pipelineJobs = [];
+                appApi.app.startJob = (options) => {
+                  window.__pipelineJobs.push(options);
+                };
+                view.runAll();
+            }"""
+        )
+        job = page.evaluate("() => window.__pipelineJobs[0]")
+        self.assertEqual(job["kind"], "pipeline")
+        self.assertEqual(job["path"], "/api/tsd/run-all")
+        self.assertEqual(job["body"]["metadata"]["report_id"], "r1")
+        self.assertEqual(job["body"]["metadata"]["report_workspace_id"], "ws")
+        self.assertEqual(job["body"]["tsd"]["report_id"], "r1")
+        self.assertEqual(job["body"]["tsd"]["workspace_id"], "ws")
+        self.assertTrue(job["body"]["tsd"]["screenshots"])
+        self.assertEqual(job["body"]["tsd"]["out_dir"], "C:/out")
+
+    def test_pipeline_result_renders_document_summary(self) -> None:
+        page = self.open_page()
+        self.show_view(page, "ekstraksi")
+        page.evaluate(
+            """async () => {
+                const appApi = await import('/js/core/app_api.js');
+                const combo = await import('/js/core/combo.js');
+                const view = await import('/js/views/metadata-tsd.js');
+                document.querySelector('#srcBtnService').click();
+                combo.setSelectOptions(
+                  'reportWorkspace',
+                  [{ value: 'ws', label: 'Workspace', data: { id: 'ws', name: 'Workspace' } }],
+                  'Choose a report workspace…'
+                );
+                combo.setSelectValue('reportWorkspace', 'ws');
+                combo.setSelectOptions(
+                  'serviceReport',
+                  [{ value: 'r1', label: 'Report (r1)', data: {
+                    id: 'r1', name: 'Report', dataset_id: 'd1'
+                  } }],
+                  'Choose a report…'
+                );
+                combo.setSelectValue('serviceReport', 'r1');
+                document.querySelector('#scope').value = 'report';
+                let captured = null;
+                appApi.app.startJob = (options) => {
+                  captured = options;
+                };
+                view.runAll();
+                captured.onDone({ result: {
+                  metadata: {
+                    report_out: 'C:/out/Report_Metadata.xlsx',
+                    model_out: '',
+                    report: { pages: 2 },
+                    model: null,
+                    batch: []
+                  },
+                  tsd: {
+                    pages: 2,
+                    visuals: 3,
+                    tables: 4,
+                    measures: 5,
+                    todos: 0,
+                    output: 'C:/out/TSD_Report.html',
+                    screenshot_root: null
+                  },
+                  tsd_error: ''
+                } });
+            }"""
+        )
+        self.assertEqual(page.inner_text("#phaseStateDoc"), "Document ready")
+        self.assertIn("TSD document", page.inner_text("#extractDoneText"))
+        self.assertEqual(page.inner_text("#tsdStatPages"), "2")
+        self.assertTrue(page.is_visible("#tsdPreview"))
+        logs = page.evaluate(
+            """async () => (await import('/js/core/state.js')).state.logs
+                .map((entry) => entry.text)"""
+        )
+        self.assertFalse(
+            [line for line in logs if "Cannot set properties" in line],
+            logs,
+        )
+
+    def test_extraction_page_has_no_runtime_log_errors(self) -> None:
+        page = self.open_page()
+        self.show_view(page, "ekstraksi")
+        page.wait_for_timeout(600)
+        logs = page.evaluate(
+            """async () => (await import('/js/core/state.js')).state.logs
+                .map((entry) => entry.text)"""
+        )
+        self.assertFalse(
+            [line for line in logs if "Cannot set properties" in line],
+            logs,
+        )
+        self.assertTrue(page.is_visible("#tsdOutputState"))
+
+    def test_rls_fields_follow_dataset_status(self) -> None:
+        page = self.open_page()
+        self.show_view(page, "ekstraksi")
+        page.evaluate(
+            """async () => {
+                const combo = await import('/js/core/combo.js');
+                const stateModule = await import('/js/core/state.js');
+                const view = await import('/js/views/metadata-tsd.js');
+                document.querySelector('#srcBtnService').click();
+                combo.setSelectOptions(
+                  'reportWorkspace',
+                  [{ value: 'ws', label: 'Workspace', data: { id: 'ws', name: 'Workspace' } }],
+                  'Choose a report workspace…'
+                );
+                combo.setSelectValue('reportWorkspace', 'ws');
+                combo.setSelectOptions(
+                  'serviceReport',
+                  [{ value: 'r1', label: 'Report (r1)', data: {
+                    id: 'r1', name: 'Report', dataset_id: 'd1'
+                  } }],
+                  'Choose a report…'
+                );
+                combo.setSelectValue('serviceReport', 'r1');
+                document.querySelector('#scope').value = 'report';
+                stateModule.state.settings = stateModule.state.settings || {};
+                stateModule.state.settings.auth = { account: 'tester@example.com' };
+                stateModule.state.tsdRlsKey = 'ws|r1';
+                stateModule.state.tsdRlsLoading = false;
+                stateModule.state.tsdRlsManual = false;
+                stateModule.state.tsdRls = {
+                  known: true, identity_required: true, roles_required: true
+                };
+                view.renderRlsState();
+            }"""
+        )
+        self.assertTrue(page.is_visible("#shotRlsFields"))
+        self.assertTrue(page.is_checked("#shotDatasetRls"))
+        self.assertEqual(page.input_value("#shotRlsUser"), "tester@example.com")
+
+        page.evaluate(
+            """async () => {
+                const stateModule = await import('/js/core/state.js');
+                const view = await import('/js/views/metadata-tsd.js');
+                stateModule.state.tsdRls = {
+                  known: true, identity_required: false, roles_required: false
+                };
+                view.renderRlsState();
+            }"""
+        )
+        self.assertFalse(page.is_visible("#shotRlsFields"))
+        self.assertFalse(page.is_checked("#shotDatasetRls"))
+
+        page.evaluate(
+            """async () => {
+                const stateModule = await import('/js/core/state.js');
+                const view = await import('/js/views/metadata-tsd.js');
+                stateModule.state.tsdRls = { known: false, message: 'no access' };
+                view.renderRlsState();
+            }"""
+        )
+        self.assertTrue(page.is_visible("#shotRlsFields"))
+        self.assertIn("no access", page.inner_text("#shotRlsStatus"))
 
     def test_interface_is_english_only(self) -> None:
         page = self.open_page()

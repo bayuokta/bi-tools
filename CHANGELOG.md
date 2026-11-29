@@ -7,10 +7,43 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
-## Belum dirilis
+## 2026-11-29 - Rilis 0.10.0
 
 ### Perubahan
 
+- **Extraction & TSD** menjadi satu halaman dengan satu tombol utama:
+  `Run extraction + TSD` menjalankan ekstraksi workbook, screenshot (Service),
+  dan render TSD dalam satu job (`POST /api/tsd/run-all`). Indikator fase
+  menggantikan stepper dua langkah; section `#view-tsd`, `goTsd`, `doneToTsd`,
+  dan `backToExtract` dihapus.
+- Picker screenshot terpisah dihapus: workspace/report screenshot mengikuti
+  **Source & scope**. Screenshot hanya aktif untuk sumber Service dengan satu
+  report; batch dan semantic-model-only menjalankan extraction saja.
+- Output metadata dan TSD memakai satu folder; path workbook dan nama file ada di
+  panel **Document options** (bagian advanced). Capture yang gagal tidak lagi
+  menggagalkan TSD: HTML tetap dibuat dengan warning `screenshot_error`.
+- Cache screenshot dipindah ke `outputs\TSD_assets\<nama report>_<id8>` dan
+  tidak lagi mengikuti folder HTML TSD, supaya semua cache berada di satu
+  tempat. Cache lama di folder HTML tetap bisa dibaca bila `captureVersion`
+  cocok; generate berikutnya memakai lokasi baru.
+- Capture screenshot sekarang mendeteksi kebutuhan RLS dataset
+  (`isEffectiveIdentityRequired`/`isEffectiveIdentityRolesRequired`) dan tidak
+  mengirim `identities` untuk dataset non-RLS. UI menyembunyikan field RLS
+  username/roles bila dataset tidak memakai RLS, dan username default diambil
+  dari akun 365 yang sedang login.
+- Backup semantic model sekarang hanya memakai Fabric `getDefinition` (TMDL +
+  `definition.pbism`) dan tidak lagi membutuhkan TOM/ADOMD atau membuat
+  `model.bim`. ZIP lama yang masih berisi `model.bim` tetap dapat di-restore.
+- Pemeriksaan pembaruan aplikasi lewat GitHub `releases/latest`: badge
+  **Update x.y.z** di sidebar, toast sekali per versi, tombol **Check now**, dan
+  preferensi **Check for updates on startup**. Draft/prerelease diabaikan; klik
+  badge membuka halaman rilis, tanpa unduhan/instalasi otomatis.
+- Lineage kolom tabel incremental sekarang memakai
+  `TMSCHEMA_REFRESH_POLICIES.SourceExpression` bila `QueryDefinition` partisi
+  kosong, sehingga `03_Columns.source_column` dan `m_source_object` berisi nama
+  asli dari M. TSD 2.2.1.x memakai `m_source_object` untuk **Table Source Name**
+  (mis. `dbo.ocrkk`) dan tetap benar untuk workbook lama lewat fallback
+  `05_Partitions.source_expression`.
 - Antarmuka menjadi **English-only**: `web/locales.js`, `web/js/core/i18n.js`,
   pemanggilan `t()`/`tr()`, atribut `data-i18n*`, pemilih bahasa, dan preferensi
   `ui/language` dihapus. Teks UI, log job, pesan error/validasi, dan bantuan CLI

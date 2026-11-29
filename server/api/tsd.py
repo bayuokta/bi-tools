@@ -6,11 +6,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.errors import ExtractionError
 
-from ..presenters import tsd as presenter
+from ..presenters import pipeline, tsd as presenter
 from . import settings_of, submit_job
 
 router = APIRouter(prefix="/api/tsd", tags=["tsd"])
@@ -21,14 +21,57 @@ class ManualSaveIn(BaseModel):
     data: Any = None
 
 
+class RunAllIn(BaseModel):
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    tsd: dict[str, Any] = Field(default_factory=dict)
+
+
+
 @router.get("/state")
 def state(request: Request) -> dict[str, Any]:
     return presenter.build_state(settings_of(request))
 
 
+@router.get("/rls")
+def rls(
+    request: Request,
+    workspace_id: str = Query(default=""),
+    report_id: str = Query(default=""),
+) -> dict[str, Any]:
+    if not str(workspace_id or "").strip() or not str(report_id or "").strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Choose a Power BI Service workspace and report first.",
+        )
+    try:
+        return presenter.dataset_rls_status(
+            settings_of(request), workspace_id, report_id
+        )
+    except ExtractionError as exc:
+        # Status check yang gagal (belum login/akses) bukan error job; UI
+        # menampilkan field RLS dengan warning dan capture mendeteksi ulang.
+        return {"known": False, "message": str(exc)}
+
+
 @router.post("/state")
 def inspect(request: Request, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     return presenter.build_state(settings_of(request), payload or {})
+
+
+@router.post("/run-all", status_code=202)
+def run_all(request: Request, payload: RunAllIn) -> dict[str, Any]:
+    store = settings_of(request)
+    data = payload.model_dump()
+    try:
+        pipeline.validate(store, data)
+    except ExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return submit_job(
+        request,
+        "pipeline",
+        "Extraction + TSD",
+        lambda log, cancel: pipeline.run_job(store, data, log, cancel),
+    )
 
 
 @router.post("/run", status_code=202)

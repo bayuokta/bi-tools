@@ -108,7 +108,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--screenshot-dir",
         help=(
             "Screenshot cache folder (default: "
-            "TSD_assets\\<report name> in the output folder)."
+            "outputs\\TSD_assets\\<report name>_<id8>)."
         ),
     )
     service.add_argument(

@@ -112,6 +112,10 @@
         </button>
       </nav>
       <div class="side-foot">
+        <button class="update-badge" id="updateBadge" type="button" hidden>
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span id="updateBadgeText">Update available</span>
+        </button>
         <div class="side-meta" id="appVersion">Version …</div>
       </div>
     </aside>
@@ -124,32 +128,45 @@
             <div>
               <div class="view-eyebrow">Workflow · metadata</div>
               <h1 class="view-title" id="titleEkstraksi" tabindex="-1">Extraction &amp; TSD</h1>
-              <p class="view-sub">One workflow: choose the source and scope, extract metadata to workbooks, then render the TSD document from the results.</p>
+              <p class="view-sub">Choose the source once. One run extracts the workbooks, captures screenshots when available, and renders the TSD document.</p>
             </div>
             <div class="view-actions">
+              <button class="btn" id="runTsd" type="button" hidden="">
+                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-file"></use></svg>
+                <span>Generate TSD only</span>
+              </button>
               <button class="btn btn-primary" id="runExtract" type="button">
                 <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><use href="#i-play"></use></svg>
-                <span>Run extraction</span>
+                <span id="runExtractLabel">Run extraction + TSD</span>
               </button>
             </div>
           </div>
 
-          <ol class="meta-steps" id="metaSteps" aria-label="Metadata workflow steps">
+          <ol class="meta-steps" id="metaSteps" aria-label="Workflow phases">
             <li>
               <button class="meta-step is-active" type="button" data-meta-step="extract" aria-current="step">
                 <span class="meta-step-num" aria-hidden="true">1</span>
                 <span class="meta-step-text">
                   <span class="meta-step-title">Metadata extraction</span>
-                  <span class="meta-step-state" id="stepStateExtract">Not run yet</span>
+                  <span class="meta-step-state" id="phaseStateExtract">Not run yet</span>
                 </span>
               </button>
             </li>
             <li>
-              <button class="meta-step is-locked" type="button" data-meta-step="tsd" aria-disabled="true">
+              <button class="meta-step" type="button" data-meta-step="shots">
                 <span class="meta-step-num" aria-hidden="true">2</span>
                 <span class="meta-step-text">
-                  <span class="meta-step-title">Generate TSD</span>
-                  <span class="meta-step-state" id="stepStateTsd">Waiting for extraction</span>
+                  <span class="meta-step-title">Screenshots</span>
+                  <span class="meta-step-state" id="phaseStateShots">Service only</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button class="meta-step" type="button" data-meta-step="document">
+                <span class="meta-step-num" aria-hidden="true">3</span>
+                <span class="meta-step-text">
+                  <span class="meta-step-title">Document</span>
+                  <span class="meta-step-state" id="phaseStateDoc">Not generated yet</span>
                 </span>
               </button>
             </li>
@@ -157,7 +174,7 @@
 
           <div class="layout-split">
             <div class="od-stack" style="--od-gap:16px">
-              <div class="panel">
+              <div class="panel" id="sourcePanel">
                 <div class="panel-head">
                   <span class="panel-title">Source &amp; scope</span>
                   <div class="spacer"></div>
@@ -270,6 +287,7 @@
                     <input class="input mono" id="outFolder" type="text" readonly="" placeholder="Metadata output folder">
                     <button class="btn btn-sm" type="button" id="pickFolder">Choose…</button>
                   </div>
+                  <input id="tsdOutFolder" type="hidden" value="">
                   <div class="file-list">
                     <div class="file-row">
                       <span class="file-icon" aria-hidden="true"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><use href="#i-file-spreadsheet"></use></svg></span>
@@ -296,136 +314,61 @@
                       <button class="btn btn-sm" id="openTsd" type="button" disabled="">Open</button>
                     </div>
                   </div>
+                  <p class="helper" id="tsdOutputState">No TSD document yet.</p>
                   <div class="row-actions">
                     <button class="btn btn-sm" id="openFolder" type="button" disabled="">
                       <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><use href="#i-folder"></use></svg>
                       <span>Open folder</span>
                     </button>
-                    <button class="btn btn-sm" id="goTsd" type="button">Continue to Generate TSD</button>
-                    <span class="helper">Generate TSD uses the workbooks above.</span>
+                    <span class="helper">Workbooks and the TSD document use this folder.</span>
                   </div>
                 </div>
               </div>
 
-              <div class="run-card" id="extractRun" hidden="">
-                <div class="run-label"><span id="extractRunLabel">Preparing extraction…</span><span id="extractRunPct">0%</span></div>
-                <div class="progress"><i id="extractBar"></i></div>
-              </div>
-
-              <div class="panel" id="extractDone" hidden="">
-                <div class="panel-body" style="flex-direction:row;align-items:center;gap:12px">
-                  <span class="empty-icon" style="color:var(--ok);border-color:var(--ok-soft);background:var(--ok-soft)" aria-hidden="true">
-                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"></use></svg>
+              <div class="panel meta-lock" id="tsdLock" hidden="">
+                <div class="panel-body meta-lock-body">
+                  <span class="meta-lock-icon" aria-hidden="true">
+                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-lock"></use></svg>
                   </span>
                   <div>
-                    <div style="font-weight:600">Extraction complete</div>
-                    <div class="helper" id="extractDoneText">Workbooks saved to the output folder.</div>
-                  </div>
-                  <div style="margin-left:auto">
-                    <button class="btn btn-sm btn-primary" id="doneToTsd" type="button">Continue to Generate TSD</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="od-stack" style="--od-gap:16px">
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Catalog &amp; sync</span></div>
-                <div class="panel-body">
-                  <div class="stat-list">
-                    <div class="stat-row"><span class="stat-key">Local catalog</span><span class="stat-val" id="catalogCount">-</span></div>
-                    <div class="stat-row"><span class="stat-key">Last sync</span><span class="stat-val" id="catalogSync">-</span></div>
+                    <div class="meta-lock-title">Generate TSD runs per single report</div>
+                    <p class="helper">Choose a single report with Report or Report + semantic model scope. Batch and model-only extraction create workbooks only.</p>
                   </div>
                 </div>
               </div>
 
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Result summary</span></div>
-                <div class="panel-body">
-                  <div class="empty" id="summaryEmpty" style="padding:10px 4px">
-                    <span class="empty-icon" aria-hidden="true">
-                      <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chart-column"></use></svg>
-                    </span>
-                    <div class="empty-title">No results yet</div>
-                    <p class="empty-text">Run an extraction to see table, column, and measure counts.</p>
-                  </div>
-                  <div class="stat-list" id="summaryBody" hidden="">
-                    <div class="stat-row"><span class="stat-key">Tables</span><span class="stat-val" id="sumTables">0</span></div>
-                    <div class="stat-row"><span class="stat-key">Columns</span><span class="stat-val" id="sumColumns">0</span></div>
-                    <div class="stat-row"><span class="stat-key">Measure</span><span class="stat-val" id="sumMeasures">0</span></div>
-                    <div class="stat-row"><span class="stat-key">Report pages</span><span class="stat-val" id="sumPages">0</span></div>
-                    <div class="stat-row"><span class="stat-key">Relationships</span><span class="stat-val" id="sumRelations">0</span></div>
-                  </div>
+              <div class="panel" id="documentPanel">
+                <div class="panel-head">
+                  <span class="panel-title">Document options</span>
+                  <div class="spacer"></div>
+                  <span class="chip chip-idle">Optional</span>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel meta-lock" id="tsdLock">
-            <div class="panel-body meta-lock-body">
-              <span class="meta-lock-icon" aria-hidden="true">
-                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-lock"></use></svg>
-              </span>
-              <div>
-                <div class="meta-lock-title">Step 2 · Generate TSD is waiting for extraction</div>
-                <p class="helper">Run the metadata extraction first. The resulting workbooks are used as the source for the TSD document in the next step.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="view view--step" id="view-tsd" aria-labelledby="titleTsd" hidden="">
-          <div class="step-head">
-            <span class="step-head-num" aria-hidden="true">2</span>
-            <div class="step-head-text">
-              <div class="view-eyebrow">Step 2 · document</div>
-              <h2 class="step-head-title" id="titleTsd" tabindex="-1">Generate TSD</h2>
-              <p class="view-sub">Combine the metadata workbooks, template, and manual context into a delivery-ready TSD document.</p>
-            </div>
-            <div class="view-actions">
-              <button class="btn btn-sm" id="backToExtract" type="button">Back to step 1</button>
-              <button class="btn btn-primary" id="runTsd" type="button">
-                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-file"></use></svg>
-                Generate TSD
-              </button>
-            </div>
-          </div>
-
-          <div class="layout-split">
-            <div class="od-stack" style="--od-gap:16px">
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Metadata source</span></div>
                 <div class="panel-body">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="reportName">Report name</label>
+                      <input class="input" id="reportName" type="text" placeholder="Report name for the document title">
+                    </div>
+                    <div class="field">
+                      <label for="docDate">Document date</label>
+                      <input class="input" id="docDate" type="date">
+                    </div>
+                  </div>
                   <div class="form-row">
-                    <label for="reportWorkbook">Report workbook</label>
-                    <input class="input mono" id="reportWorkbook" type="text" readonly="" placeholder="Choose Report_Metadata.xlsx">
-                    <button class="btn btn-sm" type="button" id="pickReportWorkbook">Choose…</button>
+                    <label for="tsdFileName">File name</label>
+                    <input class="input mono" id="tsdFileName" type="text" placeholder="Automatic from the report name">
                   </div>
-                  <p class="helper form-note" id="reportWorkbookStatus">No workbook selected yet.</p>
-                  <div class="form-row">
-                    <label for="modelWorkbook">Model workbook</label>
-                    <input class="input mono" id="modelWorkbook" type="text" readonly="" placeholder="Choose Semantic_Model_Metadata.xlsx (optional)">
-                    <button class="btn btn-sm" type="button" id="pickModelWorkbook">Choose…</button>
-                  </div>
-                  <p class="helper form-note" id="modelWorkbookStatus">The model section shows an empty state when omitted.</p>
                   <div class="form-row">
                     <label for="template">Template</label>
                     <input class="input mono" id="template" type="text" value="templates/tsd.template.html" readonly="">
                     <button class="btn btn-sm" type="button" id="pickTemplate">Choose…</button>
                   </div>
-                  <p class="helper form-note">Template version from the template-tsd repo.</p>
-                </div>
-              </div>
-
-              <div class="panel">
-                <div class="panel-head">
-                  <span class="panel-title">Manual context</span>
-                  <div class="spacer"></div>
-                  <span class="chip chip-idle">Optional</span>
-                </div>
-                <div class="panel-body">
+                  <div class="check-row" style="padding-left:160px">
+                    <label class="check"><input type="checkbox" id="tsdDraft" checked=""> <span>Draft mode (empty fields become TODO)</span></label>
+                    <label class="check"><input type="checkbox" id="tsdExpandAll"> <span>Expand all panels</span></label>
+                  </div>
                   <div class="form-row">
-                    <label for="contextJson">JSON file</label>
+                    <label for="contextJson">Manual context</label>
                     <input class="input mono" id="contextJson" type="text" readonly="" placeholder="TSD_&lt;report name&gt;.json (automatic)">
                     <button class="btn btn-sm" type="button" id="pickContext">Choose…</button>
                   </div>
@@ -435,59 +378,44 @@
                     <button class="btn btn-sm" id="editContext" type="button">Edit JSON…</button>
                     <span class="helper" id="contextStatus">Not created yet · uses the output name automatically.</span>
                   </div>
+                  <details class="form-advanced">
+                    <summary>Document source (advanced)</summary>
+                    <div class="form-row">
+                      <label for="reportWorkbook">Report workbook</label>
+                      <input class="input mono" id="reportWorkbook" type="text" readonly="" placeholder="Choose Report_Metadata.xlsx">
+                      <button class="btn btn-sm" type="button" id="pickReportWorkbook">Choose…</button>
+                    </div>
+                    <p class="helper form-note" id="reportWorkbookStatus">No workbook selected yet.</p>
+                    <div class="form-row">
+                      <label for="modelWorkbook">Model workbook</label>
+                      <input class="input mono" id="modelWorkbook" type="text" readonly="" placeholder="Choose Semantic_Model_Metadata.xlsx (optional)">
+                      <button class="btn btn-sm" type="button" id="pickModelWorkbook">Choose…</button>
+                    </div>
+                    <p class="helper form-note" id="modelWorkbookStatus">The model section shows an empty state when omitted.</p>
+                  </details>
                 </div>
               </div>
 
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Render options</span></div>
-                <div class="panel-body">
-                  <div class="form-row">
-                    <label for="reportName">Report name</label>
-                    <input class="input" id="reportName" type="text" placeholder="Report name for the document title">
-                  </div>
-                  <div class="form-row">
-                    <label for="docDate">Document date</label>
-                    <input class="input" id="docDate" type="date">
-                  </div>
-                  <div class="check-row" style="padding-left:160px">
-                    <label class="check"><input type="checkbox" id="tsdDraft" checked=""> <span>Draft mode (empty fields become TODO)</span></label>
-                    <label class="check"><input type="checkbox" id="tsdExpandAll"> <span>Expand all panels</span></label>
-                  </div>
-                </div>
-              </div>
-
-              <div class="panel">
+              <div class="panel" id="shotPanel">
                 <div class="panel-head">
-                  <span class="panel-title">Screenshot (Power BI Service)</span>
+                  <span class="panel-title">Screenshots (Power BI Service)</span>
                   <div class="spacer"></div>
-                  <span class="chip chip-ok" id="shotChip"><span class="dot"></span><span>Active</span></span>
+                  <span class="chip chip-idle" id="shotChip"><span class="dot"></span><span>Inactive</span></span>
                 </div>
                 <div class="panel-body">
-                  <label class="check"><input type="checkbox" id="shotEnabled" checked> <span>Capture page, visual, and mobile screenshots from Power BI Service</span></label>
-                  <div class="form-row">
-                    <label for="shotWorkspace">Workspace</label>
-                    <div class="select">
-                      <select id="shotWorkspace">
-                        <option value="">Choose a workspace…</option>
-                      </select>
-                    </div>
-                    <button class="btn btn-sm" id="reloadShotWorkspace" type="button">Reload list</button>
+                  <label class="check"><input type="checkbox" id="shotEnabled"> <span>Capture page, visual, and mobile screenshots from Power BI Service</span></label>
+                  <p class="helper" id="shotTarget">Choose a report in Source &amp; scope to enable screenshots.</p>
+                  <div class="row-inline" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+                    <label class="check"><input type="checkbox" id="shotDatasetRls" checked> <span>Dataset uses RLS</span></label>
+                    <span class="chip chip-idle" id="shotRlsChip"><span class="dot"></span><span>Checking…</span></span>
                   </div>
-                  <div class="form-row">
-                    <label for="shotReport">Report</label>
-                    <div class="select">
-                      <select id="shotReport">
-                        <option value="">Choose a report…</option>
-                      </select>
-                    </div>
-                    <button class="btn btn-sm" id="reloadShotReport" type="button">Reload reports</button>
-                  </div>
-                  <div class="form-grid">
+                  <p class="helper" id="shotRlsStatus">Checking RLS status…</p>
+                  <div class="form-grid" id="shotRlsFields">
                     <div class="field">
                       <label for="shotRlsUser">RLS username</label>
-                      <input class="input mono" id="shotRlsUser" type="text" placeholder="Uses the default RLS in Settings">
+                      <input class="input mono" id="shotRlsUser" type="text" placeholder="Uses the signed-in account">
                     </div>
-                    <div class="field">
+                    <div class="field" id="shotRlsRolesField">
                       <label for="shotRlsRoles">RLS roles</label>
                       <input class="input mono" id="shotRlsRoles" type="text" placeholder="HO,Region">
                     </div>
@@ -524,43 +452,70 @@
                     <div>
                       <div class="shot-cache-title">Cache</div>
                       <p class="helper" id="shotCacheStatus">No cache yet; screenshots are captured during generation.</p>
-                      <div class="shot-cache-path" id="shotCachePath">TSD_assets\&lt;report name&gt;_&lt;id8&gt;</div>
+                      <div class="shot-cache-path" id="shotCachePath">outputs\TSD_assets\&lt;report name&gt;_&lt;id8&gt;</div>
                     </div>
                     <div class="row-actions">
-                      <button class="btn btn-sm" id="captureScreenshots" type="button">Capture screenshots</button>
+                      <button class="btn btn-sm" id="captureScreenshots" type="button">Capture now</button>
                       <button class="btn btn-sm" id="clearShotCache" type="button" disabled>Clear cache</button>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Output</span></div>
-                <div class="panel-body">
-                  <div class="form-row">
-                    <label for="tsdOutFolder">Folder</label>
-                    <input class="input mono" id="tsdOutFolder" type="text" readonly="" placeholder="TSD output folder">
-                    <button class="btn btn-sm" id="chooseTsdFolder" type="button">Choose…</button>
-                  </div>
-                  <div class="form-row">
-                    <label for="tsdFileName">File name</label>
-                    <input class="input mono" id="tsdFileName" type="text" placeholder="Automatic from the report name">
-                  </div>
-                  <p class="helper" id="tsdOutputState">No TSD document yet.</p>
-                  <div class="row-actions">
-                    <button class="btn btn-sm" id="openTsdFile" type="button" disabled>Open HTML</button>
-                    <button class="btn btn-sm" id="openTsdFolder" type="button">Open folder</button>
-                  </div>
-                </div>
+              <div class="run-card" id="extractRun" hidden="">
+                <div class="run-label"><span id="extractRunLabel">Preparing workflow…</span><span id="extractRunPct">0%</span></div>
+                <div class="progress"><i id="extractBar"></i></div>
               </div>
 
               <div class="run-card" id="tsdRun" hidden="">
                 <div class="run-label"><span id="tsdRunLabel">Preparing the document…</span><span id="tsdRunPct">0%</span></div>
                 <div class="progress"><i id="tsdBar"></i></div>
               </div>
+
+              <div class="panel" id="extractDone" hidden="">
+                <div class="panel-body" style="flex-direction:row;align-items:center;gap:12px">
+                  <span class="empty-icon" style="color:var(--ok);border-color:var(--ok-soft);background:var(--ok-soft)" aria-hidden="true">
+                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"></use></svg>
+                  </span>
+                  <div>
+                    <div style="font-weight:600">Workflow complete</div>
+                    <div class="helper" id="extractDoneText">Workbooks and the TSD document are ready.</div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="od-stack" style="--od-gap:16px">
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">Catalog &amp; sync</span></div>
+                <div class="panel-body">
+                  <div class="stat-list">
+                    <div class="stat-row"><span class="stat-key">Local catalog</span><span class="stat-val" id="catalogCount">-</span></div>
+                    <div class="stat-row"><span class="stat-key">Last sync</span><span class="stat-val" id="catalogSync">-</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">Result summary</span></div>
+                <div class="panel-body">
+                  <div class="empty" id="summaryEmpty" style="padding:10px 4px">
+                    <span class="empty-icon" aria-hidden="true">
+                      <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chart-column"></use></svg>
+                    </span>
+                    <div class="empty-title">No results yet</div>
+                    <p class="empty-text">Run the workflow to see table, column, measure, and page counts.</p>
+                  </div>
+                  <div class="stat-list" id="summaryBody" hidden="">
+                    <div class="stat-row"><span class="stat-key">Tables</span><span class="stat-val" id="sumTables">0</span></div>
+                    <div class="stat-row"><span class="stat-key">Columns</span><span class="stat-val" id="sumColumns">0</span></div>
+                    <div class="stat-row"><span class="stat-key">Measure</span><span class="stat-val" id="sumMeasures">0</span></div>
+                    <div class="stat-row"><span class="stat-key">Report pages</span><span class="stat-val" id="sumPages">0</span></div>
+                    <div class="stat-row"><span class="stat-key">Relationships</span><span class="stat-val" id="sumRelations">0</span></div>
+                  </div>
+                </div>
+              </div>
+
               <div class="panel">
                 <div class="panel-head"><span class="panel-title">Document preview</span></div>
                 <div class="panel-body">
@@ -569,7 +524,7 @@
                       <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-file-text"></use></svg>
                     </span>
                     <div class="empty-title">Not generated yet</div>
-                    <p class="empty-text">The TSD document is built from the workbooks on the left.</p>
+                    <p class="empty-text">The TSD document is built from the extracted workbooks.</p>
                   </div>
                   <div id="tsdPreview" hidden="">
                     <div class="stat-list">
@@ -1311,7 +1266,7 @@
                   <div class="panel-body" style="gap:9px">
                     <div class="note">
                       <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"></use></svg>
-                      <span>Backup needs XMLA read access (TMDL) and Fabric API access (report definition). Restore needs workspace write access.</span>
+                      <span>Backup uses Fabric API only (TMDL definitions); XMLA/TOM is not required. Restore needs workspace write access.</span>
                     </div>
                     <p class="helper">Backup stores definitions only: data, refresh schedules, permissions, credentials, and sensitivity labels are not included.</p>
                   </div>
@@ -1555,7 +1510,12 @@
               <div class="panel-body">
                 <label class="check"><input type="checkbox" id="motionToggle" checked=""> <span>Enable interface animations</span></label>
                 <label class="check"><input type="checkbox" id="showConsole" checked=""> <span>Show the console log while a job runs</span></label>
-                <p class="helper">Theme is saved between sessions.</p>
+                <label class="check"><input type="checkbox" id="checkUpdatesToggle" checked=""> <span>Check for updates on startup</span></label>
+                <div class="row-actions">
+                  <button class="btn btn-sm" id="checkUpdatesNow" type="button">Check now</button>
+                  <span class="helper" id="updateStatus">Not checked yet.</span>
+                </div>
+                <p class="helper">Theme is saved between sessions. Update checks use the public GitHub release page; nothing is installed automatically.</p>
               </div>
             </div>
           </div>

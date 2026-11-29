@@ -242,9 +242,21 @@ class WebLayerTests(unittest.TestCase):
             'id="tsdPreview"',
             'id="reportWorkbook"',
             'id="contextJson"',
+            'id="shotTarget"',
             'class="shot-cache"',
         ):
             self.assertIn(marker, text, f"desain TSD kehilangan {marker}")
+        self.assertNotIn('id="shotWorkspace"', text)
+        self.assertNotIn('id="shotReport"', text)
+
+    def test_web_metadata_tsd_dom_ids_exist(self) -> None:
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "web" / "js" / "views" / "metadata-tsd.js").read_text(
+            encoding="utf-8"
+        )
+        ids = set(re.findall(r"\$\(\s*[\"']#([A-Za-z0-9_-]+)[\"']\s*\)", js))
+        missing = sorted(name for name in ids if f'id="{name}"' not in html)
+        self.assertEqual(missing, [], f"id DOM hilang: {missing}")
 
     def test_web_analysis_table_and_report_structure(self) -> None:
         js = web_script_text()
@@ -346,16 +358,24 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn('data-view="tsd"', html)
         self.assertIn('id="metaSteps"', html)
         self.assertIn('data-meta-step="extract"', html)
-        self.assertIn('data-meta-step="tsd"', html)
+        self.assertIn('data-meta-step="shots"', html)
+        self.assertIn('data-meta-step="document"', html)
         self.assertIn('id="tsdLock"', html)
-        self.assertIn('id="backToExtract"', html)
-        self.assertIn("view view--step", html)
-        self.assertIn("function setMetaStep(", js)
-        self.assertIn("function applyMetaSteps(", js)
-        self.assertIn("function tsdUnlocked(", js)
+        self.assertIn('id="runExtractLabel"', html)
+        self.assertIn('id="shotTarget"', html)
+        self.assertNotIn('id="view-tsd"', html)
+        self.assertNotIn('id="backToExtract"', html)
+        self.assertNotIn("view view--step", html)
+        self.assertIn("function applyWorkflowPhases(", js)
+        self.assertIn("function scrollToPhase(", js)
+        self.assertIn("function runAll(", js)
+        self.assertIn("function renderRunAction(", js)
+        self.assertIn("/api/tsd/run-all", js)
+        self.assertNotIn("function setMetaStep(", js)
+        self.assertNotIn("function tsdUnlocked(", js)
         self.assertNotIn('showView("tsd")', js)
         self.assertIn(".meta-steps{", css)
-        self.assertIn(".step-head{", css)
+        self.assertIn(".meta-step{", css)
 
     def test_web_sidebar_and_partisi_page(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
@@ -384,6 +404,21 @@ class WebLayerTests(unittest.TestCase):
         for name in ("tom_client.py", "partition_service.py"):
             text = (ROOT / "core" / name).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"(?m)^\s*(print\(|input\()")
+
+    def test_backup_is_fabric_only_without_tom(self) -> None:
+        text = (ROOT / "core" / "backup.py").read_text(encoding="utf-8")
+        self.assertNotIn("tom_worker_client", text)
+        self.assertNotIn("xmla_client", text)
+        self.assertNotIn("model.bim", text)
+
+    def test_web_update_notification_badge_and_settings(self) -> None:
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        js = web_script_text()
+        self.assertIn('id="updateBadge"', html)
+        self.assertIn('id="checkUpdatesToggle"', html)
+        self.assertIn('id="checkUpdatesNow"', html)
+        self.assertIn("/api/system/update", js)
+        self.assertIn('"pbi-update-toast-seen"', js)
 
     def test_web_analysis_starts_only_from_buttons(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")

@@ -82,9 +82,12 @@ class EmbedTokenProvider:
             raise EmbedError("The report response has no datasetId.")
 
         dataset = self._client.get_dataset(dataset_ws, dataset_id) or {}
+        identity_required = bool(dataset.get("isEffectiveIdentityRequired"))
         roles_required = bool(dataset.get("isEffectiveIdentityRolesRequired"))
         self._log(
-            f"Dataset {dataset_id}: RLS roles {'required' if roles_required else 'not required'}."
+            f"Dataset {dataset_id}: effective identity "
+            f"{'required' if identity_required else 'not required'}; "
+            f"RLS roles {'required' if roles_required else 'not required'}."
         )
 
         datasets = [{"id": dataset_id, "xmlaPermissions": "ReadOnly"}]
@@ -119,14 +122,23 @@ class EmbedTokenProvider:
                 f"Identitas RLS: {self.rls_username} "
                 f"({', '.join(self.rls_roles)})."
             )
-        elif self.rls_username:
+        elif identity_required:
+            if not self.rls_username:
+                raise EmbedError(
+                    "The dataset requires an effective identity, but the RLS "
+                    "username is not set."
+                )
+            identity_datasets = [item["id"] for item in datasets]
             body["identities"] = [
                 {
                     "username": self.rls_username,
-                    "roles": self.rls_roles,
-                    "datasets": [],
+                    "roles": [],
+                    "datasets": identity_datasets,
                 }
             ]
+            self._log(
+                f"Effective identity: {self.rls_username} (no RLS roles)."
+            )
 
         embed_token = self._client.generate_embed_token(body)
         self._log(f"Embed token received ({len(embed_token)} karakter).")

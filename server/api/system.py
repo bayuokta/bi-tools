@@ -1,17 +1,37 @@
-"""Endpoint sistem: health, ringkasan runtime, dan berhenti server."""
+"""Endpoint sistem: health, ringkasan runtime, update, dan berhenti server."""
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any
 
 from fastapi import APIRouter, Request
 
 from core.paths import data_dir, outputs_dir
+from core.update_check import UpdateInfo, check_for_update
 from core.version import APP_NAME, __version__
 
 from ..config import web_dir
 
 router = APIRouter(tags=["system"])
+
+UPDATE_TTL_SECONDS = 15 * 60
+_UPDATE_LOCK = threading.Lock()
+_UPDATE_CACHE: tuple[float, UpdateInfo] | None = None
+
+
+def _update_info(force: bool = False) -> UpdateInfo:
+    global _UPDATE_CACHE
+    now = time.monotonic()
+    with _UPDATE_LOCK:
+        cached = _UPDATE_CACHE
+    if not force and cached is not None and now - cached[0] < UPDATE_TTL_SECONDS:
+        return cached[1]
+    info = check_for_update()
+    with _UPDATE_LOCK:
+        _UPDATE_CACHE = (time.monotonic(), info)
+    return info
 
 
 @router.get("/api/health")
@@ -34,6 +54,12 @@ def system_state(request: Request) -> dict[str, Any]:
         "web_dir": str(web_dir()),
         "shutdown_available": callable(getattr(request.app.state, "shutdown", None)),
     }
+
+
+@router.get("/api/system/update")
+def update(force: bool = False) -> dict[str, Any]:
+    """Status rilis terbaru; force=true melewati cache 15 menit."""
+    return _update_info(force).payload()
 
 
 @router.post("/api/system/shutdown")

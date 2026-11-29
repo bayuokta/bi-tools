@@ -97,17 +97,17 @@ import {
   loadModelContents,
   loadReportContents,
   loadTsdManual,
-  loadTsdReports,
   loadTsdState,
   loadWorkspaces,
   openJsonDialog,
   openTsdDocument,
-  openTsdFolder,
   refreshPbix,
   renderBatchHint,
   renderModelAvailability,
+  renderRlsState,
+  renderRunAction,
   renderTsdState,
-  runExtraction,
+  runAll,
   runTsd,
   saveJsonDialog,
   saveTsdManualFile,
@@ -207,7 +207,6 @@ var NEWLINE = String.fromCharCode(10);
     if (!name || !$("#view-" + name)) return;
     state.view = name;
     $$(".view").forEach(function (section) {
-      if (section.id === "view-tsd") return;
       section.hidden = section.id !== "view-" + name;
     });
     $$(".nav-item").forEach(function (button) {
@@ -220,7 +219,7 @@ var NEWLINE = String.fromCharCode(10);
     $("#viewScroll").scrollTop = 0;
     var heading = $("#view-" + name + " .view-title");
     if (heading) heading.focus({ preventScroll: true });
-    applyMetaSteps();
+    applyWorkflowPhases();
     if (name === "lineage" && state.lineageHasDb && !state.lineageData) {
       lineageLoadState();
     }
@@ -235,56 +234,55 @@ var NEWLINE = String.fromCharCode(10);
     }
   }
 
-  function tsdUnlocked() {
-    if (state.extractReady) return true;
-    var checklist = (state.tsd && state.tsd.checklist) || {};
-    return Boolean(checklist.report);
+  function tsdAvailable() {
+    var scope = $("#scope") ? $("#scope").value : "both";
+    return !state.batchMode && scope !== "model";
   }
 
-  function applyMetaSteps() {
-    var unlocked = tsdUnlocked();
-    var tsdButton = $('#metaSteps [data-meta-step="tsd"]');
-    if (tsdButton) {
-      tsdButton.classList.toggle("is-locked", !unlocked);
-      if (unlocked) tsdButton.removeAttribute("aria-disabled");
-      else tsdButton.setAttribute("aria-disabled", "true");
+  function applyWorkflowPhases() {
+    var hasReport = Boolean(state.extractReady) ||
+      Boolean(state.tsd && state.tsd.checklist && state.tsd.checklist.report);
+    var hasResult = Boolean(state.tsdLastResult);
+    var shotsField = $("#shotEnabled");
+    var shotsActive = Boolean(shotsField && shotsField.checked && !shotsField.disabled);
+    var shotsState = $("#phaseStateShots");
+    if (shotsState) {
+      if (shotsActive) {
+        shotsState.textContent = hasResult && state.tsdLastResult.screenshot_root
+          ? "Captured"
+          : (state.tsdRunning ? "Capturing…" : "Will run");
+      } else {
+        shotsState.textContent = tsdAvailable() ? "Not selected" : "Service only";
+      }
     }
+    var docState = $("#phaseStateDoc");
+    if (docState && !state.tsdRunning) {
+      if (hasResult) docState.textContent = "Document ready";
+      else if (state.tsdFailed) docState.textContent = "Failed";
+      else if (hasReport) docState.textContent = "Ready";
+      else docState.textContent = "Waiting for extraction";
+    }
+    var lock = $("#tsdLock");
+    if (lock) lock.hidden = tsdAvailable() || hasReport;
     $$("#metaSteps [data-meta-step]").forEach(function (button) {
       var active = button.dataset.metaStep === state.metaStep;
       button.classList.toggle("is-active", active);
       if (active) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
     });
-    var lock = $("#tsdLock");
-    if (lock) lock.hidden = unlocked;
-    var tsdView = $("#view-tsd");
-    if (tsdView) tsdView.hidden = !(state.view === "ekstraksi" && unlocked);
-    var tsdState = $("#stepStateTsd");
-    if (tsdState && !state.tsdRunning) {
-      if (!unlocked) tsdState.textContent = "Waiting for extraction";
-      else if (state.tsdLastResult) tsdState.textContent = "Document ready";
-      else tsdState.textContent = "Ready";
-    }
   }
 
-  function setMetaStep(name, scroll) {
-    if (name === "tsd" && !tsdUnlocked()) {
-      toast("Run the metadata extraction first");
-      return;
-    }
+  function scrollToPhase(name) {
     state.metaStep = name;
-    applyMetaSteps();
-    if (scroll === false) return;
-    var target = name === "tsd" ? $("#view-tsd") : $("#view-ekstraksi");
+    applyWorkflowPhases();
+    var target = name === "extract"
+      ? $("#sourcePanel")
+      : (name === "shots" ? $("#shotPanel") : $("#documentPanel"));
     if (target && target.scrollIntoView) {
       target.scrollIntoView({
         behavior: state.motion ? "smooth" : "auto",
         block: "start"
       });
-    }
-    if (name === "tsd") {
-      var heading = $("#titleTsd");
-      if (heading) heading.focus({ preventScroll: true });
     }
   }
 
@@ -338,6 +336,7 @@ var NEWLINE = String.fromCharCode(10);
       $("#scope").value = source === "service" ? scopes.scope_service : scopes.scope_local;
       refreshCombo($("#scope"));
     }
+    renderRunAction();
   }
 
 
@@ -411,6 +410,71 @@ var NEWLINE = String.fromCharCode(10);
     });
   }
 
+  function renderUpdateState(data) {
+    state.updateInfo = data || null;
+    var badge = $("#updateBadge");
+    var text = $("#updateBadgeText");
+    var status = $("#updateStatus");
+    var available = Boolean(data && data.available && data.url);
+    if (badge) {
+      badge.hidden = !available;
+      badge.title = available
+        ? "Open the BI Tools " + data.latest + " release page"
+        : "";
+    }
+    if (text) {
+      text.textContent = available ? "Update " + data.latest : "Update available";
+    }
+    if (status) {
+      if (data && data.error) {
+        status.textContent = "Update check failed: " + data.error;
+      } else if (data && data.available) {
+        status.textContent =
+          "Latest " + data.latest + " \u00b7 checked " +
+          (data.checked_at || "-");
+      } else if (data) {
+        status.textContent =
+          "Up to date \u00b7 checked " + (data.checked_at || "-");
+      }
+    }
+    if (available) {
+      var seen = store.get("pbi-update-toast-seen", "");
+      if (seen !== data.latest) {
+        store.set("pbi-update-toast-seen", data.latest);
+        toast("BI Tools " + data.latest + " is available");
+      }
+    }
+  }
+
+  function loadUpdateCheck(force) {
+    if (!apiReady()) return Promise.resolve(null);
+    var ui = (state.settings && state.settings.ui) || {};
+    if (!force && ui.check_updates === false) {
+      if ($("#updateStatus")) {
+        $("#updateStatus").textContent = "Automatic update check is off.";
+      }
+      return Promise.resolve(null);
+    }
+    if (state.updateLoading) return Promise.resolve(state.updateInfo);
+    state.updateLoading = true;
+    var path = "/api/system/update" + (force ? "?force=true" : "");
+    return api().get(path).then(function (data) {
+      state.updateChecked = true;
+      renderUpdateState(data || {});
+      return data;
+    }).catch(function (error) {
+      state.updateChecked = true;
+      renderUpdateState({
+        current: (state.system && state.system.version) || "",
+        error: error.message
+      });
+      return null;
+    }).then(function (value) {
+      state.updateLoading = false;
+      return value;
+    });
+  }
+
   function loadSettings() {
     if (!apiReady()) return;
     api().get("/api/settings").then(function (data) {
@@ -457,10 +521,16 @@ var NEWLINE = String.fromCharCode(10);
     }
     $("#connResult").textContent = (data.auth.status);
     $("#showConsole").checked = data.ui.show_console;
+    if ($("#checkUpdatesToggle")) {
+      $("#checkUpdatesToggle").checked = data.ui.check_updates !== false;
+    }
     if (data.ui.theme !== state.theme) applyTheme(data.ui.theme, false);
     if (data.ui.motion !== state.motion) applyMotion(data.ui.motion, false);
     setSource(data.extraction.active_tab === "service" ? "service" : "desktop");
     state.applying = false;
+    if (!state.updateChecked && data.ui.check_updates !== false) {
+      loadUpdateCheck(false);
+    }
   }
 
   function renderCatalogStatus(data) {
@@ -531,13 +601,13 @@ var NEWLINE = String.fromCharCode(10);
       window.clearInterval(state.extractTimer);
       state.extractTimer = null;
     }
-    if (options.kind === "metadata") {
+    if (options.kind === "metadata" || options.kind === "pipeline") {
       if (status === "error") {
         setChip($("#outputState"), "error", "Failed");
-        $("#stepStateExtract").textContent = "Not run yet";
+        $("#phaseStateExtract").textContent = "Not run yet";
       } else if (status === "cancelled") {
         setChip($("#outputState"), "idle", "Cancelled");
-        $("#stepStateExtract").textContent = "Not run yet";
+        $("#phaseStateExtract").textContent = "Not run yet";
       }
       window.setTimeout(function () { $("#extractRun").hidden = true; }, 900);
     }
@@ -549,7 +619,8 @@ var NEWLINE = String.fromCharCode(10);
     if (options.kind === "partitions-inventory" || options.kind === "partitions-refresh") {
       state.partitionRunning = false;
     }
-    if (options.kind === "tsd" || options.kind === "tsd_capture") {
+    if (options.kind === "tsd" || options.kind === "tsd_capture" ||
+        options.kind === "pipeline") {
       if (state.tsdTimer) {
         window.clearInterval(state.tsdTimer);
         state.tsdTimer = null;
@@ -574,6 +645,7 @@ var NEWLINE = String.fromCharCode(10);
       loadCatalogStatus();
       loadSettings();
     }
+    applyWorkflowPhases();
   }
 
   function pollJob(jobId, options) {
@@ -851,6 +923,7 @@ var NEWLINE = String.fromCharCode(10);
       if (!this.value) {
         setSelectOptions("serviceReport", [], "Choose a report…");
         $("#reportHint").textContent = "";
+        renderRunAction();
         return;
       }
       loadReportContents();
@@ -866,6 +939,8 @@ var NEWLINE = String.fromCharCode(10);
     $("#serviceReport").addEventListener("change", function () {
       var item = getSelectItem("serviceReport");
       if (item && item.data) applyReportDefaults(item.data);
+      renderRunAction();
+      scheduleTsdInspect();
     });
 
     $("#batchRow").hidden = true;
@@ -879,15 +954,12 @@ var NEWLINE = String.fromCharCode(10);
       state.batchSelected[id] = target.checked;
       renderBatchHint();
     });
-    $("#runExtract").addEventListener("click", runExtraction);
+    $("#runExtract").addEventListener("click", runAll);
     $("#runTsd").addEventListener("click", runTsd);
 
-    $("#goTsd").addEventListener("click", function () { setMetaStep("tsd"); });
-    $("#doneToTsd").addEventListener("click", function () { setMetaStep("tsd"); });
-    $("#backToExtract").addEventListener("click", function () { setMetaStep("extract"); });
     $$("#metaSteps [data-meta-step]").forEach(function (button) {
       button.addEventListener("click", function () {
-        setMetaStep(button.dataset.metaStep);
+        scrollToPhase(button.dataset.metaStep);
       });
     });
 
@@ -899,7 +971,9 @@ var NEWLINE = String.fromCharCode(10);
     $("#pickFolder").addEventListener("click", function () {
       openFolderPicker($("#outFolder").value, function (folder) {
         savePreference("extraction", { out_dir: folder }).then(function () {
+          $("#outFolder").value = folder;
           loadOutputs();
+          inspectTsd();
           toast("Output folder saved");
         });
       });
@@ -938,40 +1012,25 @@ var NEWLINE = String.fromCharCode(10);
     });
     $("#captureScreenshots").addEventListener("click", captureTsdScreenshots);
     $("#clearShotCache").addEventListener("click", clearTsdCache);
-    $("#chooseTsdFolder").addEventListener("click", function () {
-      openFolderPicker($("#tsdOutFolder").value, function (folder) {
-        $("#tsdOutFolder").value = folder;
-        inspectTsd();
-      });
-    });
-    $("#openTsdFile").addEventListener("click", openTsdDocument);
-    $("#openTsdFolder").addEventListener("click", openTsdFolder);
-    $("#reloadShotWorkspace").addEventListener("click", function () {
-      loadWorkspaces().then(function () { toast("Workspace catalog loaded"); });
-    });
-    $("#reloadShotReport").addEventListener("click", function () {
-      if (!getSelectValue("shotWorkspace")) {
-        toast("Choose a screenshot workspace first");
-        return;
-      }
-      loadTsdReports().then(function () { toast("Report list loaded"); });
-    });
+    $("#openTsd").addEventListener("click", openTsdDocument);
     $("#shotEnabled").addEventListener("change", function (event) {
-      setChip(
-        $("#shotChip"),
-        event.target.checked ? "ok" : "idle",
-        event.target.checked ? "Active" : "Inactive"
-      );
+      state.shotTouched = true;
+      state.shotPreferred = event.target.checked;
+      renderRunAction();
       scheduleTsdInspect();
     });
-
-    $("#shotWorkspace").addEventListener("change", function () {
-      setSelectOptions("shotReport", [], "Choose a report…");
-      loadTsdReports().then(function () { scheduleTsdInspect(); });
-    });
-    $("#shotReport").addEventListener("change", function () {
-      scheduleTsdInspect();
-    });
+    if ($("#shotDatasetRls")) {
+      $("#shotDatasetRls").addEventListener("change", function () {
+        state.tsdRlsManual = true;
+        renderRlsState();
+        scheduleTsdInspect();
+      });
+    }
+    if ($("#reportName")) {
+      $("#reportName").addEventListener("input", function () {
+        this.dataset.auto = "0";
+      });
+    }
 
     [
       ["#reportName", "change"],
@@ -2169,8 +2228,26 @@ var NEWLINE = String.fromCharCode(10);
     $("#showConsole").addEventListener("change", function (event) {
       savePreference("ui", { show_console: event.target.checked });
     });
+    if ($("#checkUpdatesToggle")) {
+      $("#checkUpdatesToggle").addEventListener("change", function (event) {
+        savePreference("ui", { check_updates: event.target.checked });
+        if (event.target.checked) loadUpdateCheck(true);
+      });
+    }
+    if ($("#checkUpdatesNow")) {
+      $("#checkUpdatesNow").addEventListener("click", function () {
+        loadUpdateCheck(true);
+      });
+    }
+    if ($("#updateBadge")) {
+      $("#updateBadge").addEventListener("click", function () {
+        var info = state.updateInfo;
+        if (info && info.url) window.open(info.url, "_blank", "noopener");
+      });
+    }
     $("#scope").addEventListener("change", function (event) {
       renderModelAvailability();
+      renderRunAction();
       var payload = {};
       if (state.source === "service") payload.scope_service = event.target.value;
       else payload.scope_local = event.target.value;
@@ -2246,10 +2323,9 @@ Object.assign(app, {
   showView: showView,
   startJob: startJob,
   toast: toast,
-  applyMetaSteps: applyMetaSteps,
+  applyWorkflowPhases: applyWorkflowPhases,
   loadOutputs: loadOutputs,
   parentDir: parentDir,
-  setMetaStep: setMetaStep,
   openFolderPicker: openFolderPicker
 });
 

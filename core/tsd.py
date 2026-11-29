@@ -22,6 +22,7 @@ from markupsafe import Markup, escape
 
 from .errors import ExtractionError
 from .m_lineage import build_lineage
+from .paths import outputs_dir
 from .pbix import ROOT
 from .pbi_capture.assets import (
     DECORATIVE_VISUAL_TYPES,
@@ -797,36 +798,46 @@ def _compact_expression(value: Any) -> str:
     return "".join(result).strip()
 
 
-def _m_column_logic(
+def _m_lineage_maps(
     frame: pd.DataFrame | None, table: str
-) -> dict[str, str]:
-    """Logika M per kolom hasil Table.AddColumn/Duplicate/Combine/Group."""
+) -> tuple[dict[str, str], dict[str, str], str]:
+    """Logic, source column asli, dan source object dari query M tabel."""
     expression = ""
     for row in _match(frame, table=table):
         if _row_text(row, "source_type") not in {"m", "policyRange"}:
             continue
-        candidate = _text(row.get("source", ""))
+        candidate = _text(row.get("source", "")) or _text(
+            row.get("source_expression", "")
+        )
         if len(candidate) > len(expression):
             expression = candidate
     if not expression:
-        return {}
+        return {}, {}, ""
     try:
         lineage = build_lineage(expression)
     except Exception:  # dokumen TSD tidak boleh gagal karena parser M
-        return {}
-    return {
+        return {}, {}, ""
+    logic = {
         name: column.logic
         for name, column in lineage.columns.items()
         if column.logic
     }
+    sources = {
+        name: column.source_column
+        for name, column in lineage.columns.items()
+        if column.source_column
+    }
+    return logic, sources, lineage.source_object or ""
 
 
 def _columns_data(
     frame: pd.DataFrame | None,
     table: str,
     m_logic: Mapping[str, str] | None = None,
+    m_sources: Mapping[str, str] | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     logic_map = m_logic or {}
+    source_map = m_sources or {}
     columns: list[str] = []
     details: list[dict[str, Any]] = []
     for row in _match(frame, table=table):
@@ -840,9 +851,19 @@ def _columns_data(
             if calculated
             else logic_map.get(column, "")
         )
+        source = _row_text(row, "source_column")
+        mapped = source_map.get(column, "")
+        if not calculated and mapped and (
+            not source or source.casefold() == column.casefold()
+        ):
+            # Workbook lama menyimpan nama hasil rename di source_column; parser M
+            # menyimpan nama asli dari query.
+            source = mapped
+        if not source:
+            source = column
         details.append(
             {
-                "source_column": _row_text(row, "source_column") or column,
+                "source_column": source,
                 "column_name": column,
                 "data_type": _row_text(row, "data_type"),
                 "custom_logic": _compact_expression(logic),
@@ -1162,6 +1183,15 @@ def _source_row(frame: pd.DataFrame | None, table: str) -> Mapping[str, Any] | N
     return matches[0] if matches else None
 
 
+def _table_source_object(frame: pd.DataFrame | None, table: str) -> str:
+    """Nama tabel asli dari hasil parser M (mis. ``dbo.ocrkk``)."""
+    for row in _match(frame, table=table):
+        value = _row_text(row, "m_source_object")
+        if value and value.casefold() not in {"inline", "unknown"}:
+            return value
+    return ""
+
+
 def _tables(
     frames: Mapping[str, pd.DataFrame],
 ) -> dict[str, list[dict[str, Any]]]:
@@ -1192,19 +1222,27 @@ def _tables(
         if not connector or connector.startswith("("):
             connector = _infer_connector(expression) or connector
         bucket, source_type = _connector_kind(connector)
+        m_logic, m_sources, m_object = _m_lineage_maps(partitions, table)
         column_names, details = _columns_data(
-            columns, table, _m_column_logic(partitions, table)
+            columns, table, m_logic, m_sources
         )
         host = ""
         if source is not None:
             server = _row_text(source, "server")
             database = _row_text(source, "database")
             host = server or database
+        source_name = ""
+        if bucket == "database":
+            source_name = m_object
+            if not source_name or source_name.casefold() in {"inline", "unknown"}:
+                source_name = _table_source_object(columns, table)
+        if not source_name and source is not None:
+            source_name = _row_text(source, "table")
         entry: dict[str, Any] = {
             "table_name": table,
             "source_type": source_type,
             "source_application": connector,
-            "source_name": _row_text(source, "table") if source is not None else "",
+            "source_name": source_name,
             "source_host": host,
             "gateway": "",
             "retention": "",
@@ -1796,6 +1834,7 @@ def run_tsd(
     save_manual: bool = True,
     capture: "CaptureOptions | None" = None,
     include_decorative_visuals: bool = False,
+    screenshots_optional: bool = False,
     log: Log = _silent,
 ) -> dict[str, Any]:
     """Bangun konteks, render HTML, dan simpan sidecar manual bila diminta."""
@@ -1842,6 +1881,7 @@ def run_tsd(
     log(f"Template         : {Path(template_path) if template_path else TEMPLATE_PATH}")
 
     screenshots: ScreenshotSet | None = None
+    screenshot_error = ""
     if capture is not None:
         from .pbi_capture.cache import cache_dir
         from .pbi_capture.runner import load_or_capture
@@ -1849,7 +1889,7 @@ def run_tsd(
         assets_root = (
             Path(capture.output_root)
             if capture.output_root
-            else cache_dir(path.parent, name or "Report", capture.report_id)
+            else cache_dir(outputs_dir(), name or "Report", capture.report_id)
         )
         options = replace(capture, output_root=assets_root, hints_workbook=report_path)
         if not include_decorative_visuals:
@@ -1870,7 +1910,13 @@ def run_tsd(
                 )
                 log(f"Viewport capture  : {width}x{height} (report page size)")
         log(f"Screenshot assets: {assets_root}")
-        screenshots = load_or_capture(options, log=log)
+        try:
+            screenshots = load_or_capture(options, log=log)
+        except Exception as exc:  # noqa: BLE001 - capture bersifat opsional
+            if not screenshots_optional:
+                raise
+            screenshot_error = str(exc) or exc.__class__.__name__
+            log(f"WARNING: screenshot capture skipped: {screenshot_error}")
 
     context = build_context(
         report_path,
@@ -1930,6 +1976,7 @@ def run_tsd(
         "screenshot_missing": shot_stats.get("missing_pages", 0)
         + shot_stats.get("missing_visuals", 0),
         "screenshot_root": screenshots.root if screenshots is not None else None,
+        "screenshot_error": screenshot_error,
     }
     log("")
     log(f"TSD created       : {output}")

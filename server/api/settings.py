@@ -27,6 +27,7 @@ class UiIn(BaseModel):
     theme: str | None = None
     motion: bool | None = None
     show_console: bool | None = None
+    check_updates: bool | None = None
 
 
 class ExtractionIn(BaseModel):
@@ -104,6 +105,7 @@ def save_ui(payload: UiIn, request: Request) -> dict[str, Any]:
         payload.theme,
         payload.motion,
         payload.show_console,
+        payload.check_updates,
     )
 
 

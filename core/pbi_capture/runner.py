@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..errors import ExtractionError
-from ..pbix import ROOT
+from ..paths import outputs_dir
 from .assets import SCOPES, ScreenshotSet, new_manifest, slug
 from .cache import load_screenshot_set, write_capture
 from .capture import MOBILE_DEFAULT_HEIGHT, MOBILE_DEFAULT_WIDTH, ReportCapturer
@@ -98,7 +98,7 @@ class CaptureOptions:
 
 def default_root(options: CaptureOptions) -> Path:
     """Folder cache bawaan bila pemanggil tidak menentukan ``output_root``."""
-    return ROOT / "TSD_assets" / slug(options.report_id or "capture")
+    return outputs_dir() / "TSD_assets" / slug(options.report_id or "capture")
 
 
 def _wants_pages(scope: str) -> bool:
@@ -122,7 +122,7 @@ def capture_report(options: CaptureOptions, log: Log = _silent) -> ScreenshotSet
         max_retries=options.max_retries,
         log=log,
     )
-    log("Creating embed token (RLS)...")
+    log("Creating embed token...")
     embed_token = provider.get_embed_token(
         options.workspace_id, options.report_id, options.extra_dataset_ids
     )

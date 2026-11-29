@@ -7,6 +7,7 @@ import time
 import unittest
 import warnings
 from pathlib import Path
+from unittest.mock import patch
 
 warnings.filterwarnings(
     "ignore", message="Using `httpx` with `starlette.testclient` is deprecated"
@@ -15,6 +16,7 @@ warnings.filterwarnings(
 from fastapi.testclient import TestClient  # noqa: E402
 
 from core.report import MODEL_WORKBOOK_NAME, OUT_FILE
+from core.update_check import UpdateInfo
 from server import settings as keys
 from server.app import create_app
 from server.settings_store import SettingsStore
@@ -67,6 +69,27 @@ class ApiTestCase(unittest.TestCase):
         health = self.client.get("/api/health")
         self.assertEqual(health.status_code, 200)
         self.assertNotEqual(health.headers.get("cache-control"), "no-store")
+
+    def test_update_endpoint(self) -> None:
+        info = UpdateInfo(
+            current="0.9.0",
+            latest="0.10.0",
+            available=True,
+            url="https://github.com/bayuokta/bi-tools/releases/tag/v0.10.0",
+            checked_at="2026-11-29T00:00:00+00:00",
+        )
+        with patch("server.api.system._update_info", return_value=info):
+            body = self.client.get("/api/system/update").json()
+        self.assertTrue(body["available"])
+        self.assertEqual(body["latest"], "0.10.0")
+        self.assertIn("/releases/tag/v0.10.0", body["url"])
+
+    def test_update_setting(self) -> None:
+        response = self.client.put(
+            "/api/settings/ui", json={"check_updates": False}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["ui"]["check_updates"])
 
     def test_save_paths_rejects_relative(self) -> None:
         response = self.client.put(

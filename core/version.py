@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 
 APP_NAME = "BI Tools"
-__version__ = "0.9.1"
+REPOSITORY = "bayuokta/bi-tools"
+__version__ = "0.10.0"
 
 _VERSION_RE = re.compile(r"^(?P<num>\d+\.\d+\.\d+)(?:-(?P<tag>[0-9A-Za-z.-]+))?$")
 
@@ -45,6 +46,7 @@ def require_release_version() -> str:
 
 __all__ = [
     "APP_NAME",
+    "REPOSITORY",
     "__version__",
     "is_release_version",
     "require_release_version",

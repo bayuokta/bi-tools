@@ -128,8 +128,7 @@ def run_job(
     request = BackupRequest.from_payload(payload)
     principal = store.auth()
     principal.validate()
-    # Nama dari katalog selalu menang: payload UI bisa basi/salah ketik, dan
-    # endpoint XMLA dibangun dari nama workspace.
+    # Nama dari katalog selalu menang: payload UI bisa basi/salah ketik.
     option = workspace_detail(_database(store), request.workspace_id)
     workspace_name = option.name if option and option.name else request.workspace_name
     if not workspace_name:
