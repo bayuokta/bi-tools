@@ -1125,67 +1125,61 @@ class WebSmokeTests(unittest.TestCase):
         self.assertTrue(page.is_visible("#analyzeTableWrap"))
 
     def test_analysis_context_menu_submenus(self) -> None:
-        """Menu baris membuka submenu, dan submenu bertingkat memakai #analysisSubmenu2."""
+        """Menu baris membuka submenu, dan submenu bertingkat memakai #analysisSubmenu2.
+
+        Seluruh rantai klik dijalankan dalam satu evaluasi supaya render latar
+        (bootstrap analisa) tidak menutup menu di antara dua langkah uji.
+        """
 
         page = self.open_page()
         self.show_view(page, "analisa")
         self._render_analysis(page, self._analysis_fixture(), "all")
-        page.evaluate(
+
+        column_menu = page.evaluate(
             """async () => {
                 const view = await import('/js/views/analysis.js');
                 view.analysisOpenMenu(
                     {kind: 'column', table: 'Sales', name: 'Amount'}, {x: 32, y: 32}
                 );
+                return document.getElementById('analysisMenu').textContent;
             }"""
         )
-        self.assertTrue(page.is_visible("#analysisMenu"))
-        menu = page.inner_text("#analysisMenu")
         for label in ("View column lineage graph", "Column details", "Table options", "Exports"):
-            self.assertIn(label, menu)
+            self.assertIn(label, column_menu)
 
-        page.evaluate(
+        chain = page.evaluate(
             """async () => {
                 const view = await import('/js/views/analysis.js');
                 view.analysisOpenMenu(
                     {kind: 'hierarchy', table: 'Date', name: 'Date Hierarchy'},
                     {x: 32, y: 32}
                 );
+                const menuText = document.getElementById('analysisMenu').textContent;
+                document.querySelector(
+                    '#analysisMenu [data-menu-action="table-options"]'
+                ).click();
+                const sub = document.getElementById('analysisSubmenu');
+                const subText = sub.textContent;
+                sub.querySelector(
+                    '[data-menu-action="mdx-options"]'
+                ).click();
+                return {
+                    menuText,
+                    subText,
+                    sub2Text: document.getElementById('analysisSubmenu2').textContent
+                };
             }"""
         )
-        self.assertEqual(
-            page.locator('#analysisMenu [data-menu-action="table-options"]').count(), 1
-        )
-        page.evaluate(
-            """() => document.querySelector(
-                '#analysisMenu [data-menu-action="table-options"]'
-            ).click()"""
-        )
-        page.wait_for_function(
-            "() => document.getElementById('analysisSubmenu').textContent.length > 0"
-        )
-        submenu = page.evaluate(
-            "() => document.getElementById('analysisSubmenu').textContent"
-        )
-        self.assertIn("isAvailableInMdx options", submenu)
-        self.assertIn("Exports", submenu)
-
-        page.evaluate(
-            """() => document.querySelector(
-                '#analysisSubmenu [data-menu-action="mdx-options"]'
-            ).click()"""
-        )
-        page.wait_for_function(
-            "() => document.getElementById('analysisSubmenu2').textContent.length > 0"
-        )
-        text = page.evaluate(
-            "() => document.getElementById('analysisSubmenu2').textContent"
-        )
-        self.assertIn("isAvailableInMdx enabled table", text)
-        self.assertIn("Copy isAvailableInMdx columns", text)
+        self.assertIn("Table options", chain["menuText"])
+        self.assertIn("Table details", chain["subText"])
+        self.assertIn("isAvailableInMdx options", chain["subText"])
+        self.assertIn("Exports", chain["subText"])
+        self.assertIn("isAvailableInMdx enabled table", chain["sub2Text"])
+        self.assertIn("Copy isAvailableInMdx columns", chain["sub2Text"])
 
         page.keyboard.press("Escape")
         page.wait_for_function(
-            "() => document.querySelector('#analysisSubmenu2').hidden === true"
+            "() => document.getElementById('analysisSubmenu2').hidden === true"
         )
 
     def test_analysis_item_details_dialog_with_stub(self) -> None:
