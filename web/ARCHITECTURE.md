@@ -34,7 +34,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\core\jobs.js` | `addLog`, `startJob`, `reportError`, console job, SSE + polling; hook `configureJobs` (`inspectTsd`, reload settings). |
 | `web\js\core\nav.js` | `showView`, `applyWorkflowPhases`, `tsdAvailable`; hook `configureNav` untuk loader halaman. |
 | `web\js\core\files.js` | `loadOutputs`, `openFolderPicker`, `parentDir`; hook `configureFiles` untuk penjelajah folder. |
-| `web\js\views\analysis.js` | Logika halaman Analisa (payload, tabel, menu, detail, lineage, health, best practice, relationships, roles) dan pintu masuk ekspor view. |
+| `web\js\views\analysis.js` | Pintu masuk halaman Analisa + controller (`analysisLoad`, `analysisRun`/`Stop`, `analysisRunMenuAction`, `analysisSet*`); me-re-export ekspor modul `analysis-*`. |
 | `web\js\views\analysis-shared.js` | Konstanta, label, dan helper bersama halaman Analisa (ikon, tab, status, payload, preferensi, sort). Tanpa impor ke modul analisa lain. |
 | `web\js\views\analysis-rows.js` | Pembangun baris/grup tabel semua tab Analisa (All results, Tables, Report results, Relationships, DAX, M, Unloaded, Health, Best practice, Roles). Tanpa merender DOM. |
 | `web\js\views\analysis-menu.js` | Menu konteks tabel Analisa: daftar item, submenu bertingkat, posisi popup, buka/tutup. Tanpa menjalankan aksi. |
@@ -195,97 +195,40 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 - Definisi yang ditampilkan adalah output TOM/TMDL atau TMSL persis; JS tidak menyusun/menebak definisi.
 - Diff pane memakai `.diff-code` tinggi `clamp(320px,45vh,620px)` dan highlight per baris (TMDL atau JSON/TMSL). Baris sejajar: `is-source` hijau, `is-target` merah, `is-spacer` hatch selebar panel dengan border blok (`is-block-start`/`is-block-end`), `diff-token` untuk perubahan intra-baris; semua baris memakai tinggi `1.65em` agar tidak bergeser, dan scroll kedua pane disinkronkan.
 
-## Peta `js\views\analysis.js`
+## Peta `js\views\analysis*.js`
 
-File ini tinggal ~750 baris orkestrasi; tetap **jangan dibaca penuh**. Cari anchor
-dengan `grep`, lalu baca jendela kecil.
+Halaman Analisa dipecah menjadi sembilan modul dengan arah impor satu arah
+(P3.2). `analysis.js` tetap pintu masuk dan me-re-export ekspor modul anak
+sehingga `app.js` stabil, tetapi **jangan membacanya penuh**: cari nama fungsi
+dengan `grep`, lalu baca jendela kecil di modul yang tepat.
 
-Pemecahan bertahap (P3.2) memakai lapisan bawah ke atas: `analysis-shared.js`
-(konstanta/helper) -> `analysis-rows.js` (baris tabel) -> `analysis-menu.js`
-(markup menu) -> `analysis.js` (orkestrasi, tabel, detail, dialog, ekspor).
-`analysis.js` tetap menjadi pintu masuk dan me-re-export ekspor modul anak,
-sehingga `app.js` stabil.
+```
+analysis-shared -> analysis-rows -> analysis-menu -> analysis-graph -> analysis-table
+                                                      \-> analysis-details
+                                                      \-> analysis-export
+analysis-lineage-dialog  (mandiri, hanya impor shared)
+```
 
-- `analysis-shared.js`: konstanta dan helper bersama (ikon, label tab/status,
-  `analysisPayload`, preferensi, `analysisFmtBytes`, `tStatus`,
-  `analysisStatusChip`, pencarian item, `analysisSortItems`, `analysisNote`).
-  Jangan mengimpor modul `analysis-*.js` lain dari file itu agar tidak ada
-  siklus; `tests\test_architecture.py` menjaganya.
-- `analysis-rows.js`: `analysisFlatRows`, `analysisTreeView`, baris per tab
-  (Relationships, DAX, M, Unloaded, Health, Best practice, Roles),
-  `analysisReportPageRows`/`VisualRows`/`FilterRows`, dan lookup
-  `analysisTableInfo`. Hanya boleh mengimpor `js\core\*` dan
-  `analysis-shared.js`. `analysisReportRows` (pohon report yang memuat detail
-  lazy) masih di `analysis.js`.
-- `analysis-menu.js`: `analysisMenuEntries`, `analysisSubmenuEntries`, markup
-  popup, `analysisOpenMenu`/`analysisCloseMenu`, dan `copyTextValue`. Hanya
-  boleh mengimpor `js\core\*`, `analysis-shared.js`, dan `analysis-rows.js`;
-  aksi menu tetap di `analysisRunMenuAction` (`analysis.js`).
-- `analysis-graph.js`: kanvas Relationships (`analysisRenderGraph`,
-  `analysisRelTreeLayout`, `analysisRelRoutePath`, `analysisLane*`,
-  `analysisPairCard`, `analysisGraphSide`, zoom, drag kartu). Hanya boleh
-  mengimpor `js\core\*`, `analysis-shared.js`, dan `analysis-rows.js`.
-- `analysis-table.js`: `analysisHead`/`analysisBody`/`analysisRender`,
-  `analysisApply`, `analysisSetTab`/`analysisSetSort`,
-  `applyAnalysisCellTitles`, pohon `analysisReportRows` +
-  `analysisLoadReportDetail`, dan kartu ringkasan. Boleh mengimpor modul
-  baris, menu, dan kanvas.
-- `analysis-lineage-dialog.js`: seluruh `analysisLineage*` + `analysisLoadLineage`
-  + `analysisExportLineageImage` (60 deklarasi). Hanya boleh mengimpor
-  `js\core\*` dan `analysis-shared.js`; tata letak tetap dari server.
-- `analysis-details.js`: dialog detail kolom/measure/function/hierarchy/tabel,
-  raw metadata, preview nilai, info report/halaman/bookmark/visual,
-  relationship, TMSL model, dan `analysisHealthOpen` (50 deklarasi).
-- `analysis-export.js`: `analysisExport`, `analysisExportLineage`,
-  `analysisExportDependencies`, `analysisExportObject`, `analysisExportUses`,
-  `analysisCopyMermaid`.
-- `analysis.js`: tinggal controller (`analysisLoad`, `analysisLoadDatasets`,
-  `analysisRunMenuAction`, `analysisRun`, `analysisStop`, `analysisSet*`).
+| Modul | Isi utama | Batas impor |
+|---|---|---|
+| `analysis.js` (~750) | Controller: `analysisLoad`, `analysisLoadDatasets`, `analysisRun`, `analysisStop`, `analysisRunMenuAction` (dispatch aksi menu), `analysisSetSubtree`/`analysisSetTableSubtree`/`analysisSetReportRowOpen` | semua modul analisa |
+| `analysis-shared.js` (~900) | Konstanta (`ANALYSIS_TABS`, `ANALYSIS_ICONS`, `MENU_ICONS`, `HEALTH_RULES`, `HEALTH_RULE_HELP`, `LINEAGE_*`, `REL_*`, `DETAIL_GROUPS`); `analysisPayload`, `analysisApplyPrefs`, `analysisSavePrefs`, `analysisNote`, `tStatus`, `analysisStatusChip`/`Cell`, `analysisNameCell`, `analysisFindItem`/`FindReport`, `analysisIsOpen`, `analysisSortItems`, `analysisFmtBytes`, `analysisExportState`, `analysisApplyTabTools` | hanya `js\core\*` |
+| `analysis-rows.js` (~1.480) | `analysisFlatRows`, `analysisTreeGroups`/`TreeView`/`ChildGroups`, `analysisTableSummary`, `analysisTableInfo`, baris per tab: `analysisRelationshipRows`, `analysisDaxRows`, `analysisMRows`, `analysisUnloadedRows`, `analysisHealthRows`, `analysisBestPracticeRows`, `analysisRoleRows`, `analysisReportPageRows`/`VisualRows`/`FilterRows` | `js\core\*`, shared |
+| `analysis-menu.js` (~720) | `analysisMenuEntries`, `analysisSubmenuEntries`, `analysisMenuMarkup`, `analysisOpenMenu`/`CloseMenu`, `analysisOpenSubmenu`/`OpenSubmenu2`, `copyTextValue` | `js\core\*`, shared, rows |
+| `analysis-graph.js` (~410) | `analysisRenderGraph`, `analysisRelTreeLayout`, `analysisRelRoutePath`, `analysisLane*`, `analysisPairCard`, `analysisGraphSide`, `applyAnalysisZoom`, drag kartu (`analysisBeginRelNodeDrag`/`MoveRelNode`/`EndRelNodeDrag`) | `js\core\*`, shared, rows |
+| `analysis-table.js` (~570) | `analysisHead`/`Body`/`Render`, `analysisApply`, `analysisSetTab`, `analysisSetSort`, `applyAnalysisCellTitles`, `analysisReportRows` + `analysisLoadReportDetail` | `js\core\*`, shared, rows, menu, graph |
+| `analysis-lineage-dialog.js` (~1.430) | Seluruh `analysisLineage*` (`analysisLineageOpen`, `analysisLineageRender`, `analysisLineageApplyView`, `analysisLineageReroot`, `analysisLineageDrag*`, `analysisLineageSvgDocument`/`PngData`), `analysisLoadLineage`, `analysisExportLineageImage` | `js\core\*`, shared |
+| `analysis-details.js` (~1.270) | `analysisOpenItemDetails`/`analysisItemTabs`/`analysisRenderItemDetails`, markup `analysisItem*`, `analysisOpenDetails`, `analysisOpenRawMetadata`/`Reload`/`Reset`, `analysisOpenPreview`/`RunPreview`/`ResetPreview`, `analysisOpenReportInfo`/`VisualDetails`/`BookmarkDetails`/`RelationshipDetails`, `analysisOpenModelTmsl`, `analysisHealthOpen` | `js\core\*`, shared, rows, menu, table, lineage-dialog |
+| `analysis-export.js` (~100) | `analysisExport`, `analysisExportLineage`, `analysisExportDependencies`, `analysisExportObject`, `analysisExportUses`, `analysisCopyMermaid` | `js\core\*`, shared, menu, lineage-dialog |
 
-- Konstanta: `ANALYSIS_CHEVRON`, `ANALYSIS_ICONS`, `MENU_ICONS`,
-  `LINEAGE_KIND_LABELS`, `LINEAGE_KIND_ICONS`, `LINEAGE_CATEGORIES`,
-  `LINEAGE_ORIGIN_LABELS`, `DETAIL_GROUPS`, `USAGE_FLAG_LABELS`,
-  `UNSUPPORTED_LABELS`, `ANALYSIS_TABS`, `ANALYSIS_STATUS_ORDER`,
-  `ANALYSIS_STATUS_LABELS`, `HEALTH_RULES`, `HEALTH_RULE_HELP`,
-  `BP_STATUS_LABELS`, `REL_NODE_*`, `REL_LANE_STEPS`.
-- Payload/preferensi: `analysisPayload`, `analysisFmtBytes`, `tStatus`,
-  `analysisStatusChip`, `analysisReportUrl`, `analysisCoverageSuffix`,
-  `analysisTabConfig`, `analysisApplyPrefs`, `analysisSyncReportOptions`,
-  `analysisSavePrefs`, `analysisLoad`, `analysisLoadDatasets`, `analysisNote`,
-  `analysisApply`, `analysisApplyTabTools`, `analysisRun`, `analysisStop`.
-- Menu dan detail: `analysisMenuEntries`, `analysisMenuMarkup`,
-  `analysisSubmenuEntries`, `analysisSubmenuMarkup`, `analysisOpenMenu`,
-  `analysisOpenSubmenu`, `analysisOpenSubmenu2`, `analysisCloseSubmenu`,
-  `analysisCloseSubmenu2`, `analysisCloseMenu`, `analysisRunMenuAction`,
-  `copyTextValue`, `analysisOpenTableDetails`, `analysisOpenModelDetails`,
-  `analysisOpenModelTmsl`, `analysisShowTable`, `analysisExportLineage`,
-  `analysisExportDependencies`, `analysisExportObject`, `analysisExportUses`,
-  `analysisOpenTableMExpression`, `analysisOpenTableArtifacts`,
-  `analysisOpenMdxOptions`.
-- Menu function/hierarchy memakai submenu bertingkat (`#analysisSubmenu`,
-  `#analysisSubmenu2`); `Model details` memanggil job TMSL dari Fabric API,
-  bukan TOM.
-- Lineage dialog: `analysisLineageSvgPalette`, `analysisLineageSvgDocument`,
-  `analysisLineagePngData`, `analysisLineageFetchGraph`,
-  `analysisExportLineageImage`, `analysisLineageMermaid`, `analysisOpenDetails`,
-  `analysisOpenItemDetails`, `analysisLoadLineage`, `analysisLineageRender`,
-  `analysisLineageRenderM`, `analysisLineageCardText`,
-  `analysisLineageNodeMarkup`, `analysisLineageOutlineMarkup`,
-  `analysisLineageEdgePath`, `analysisLineageEdgeRoutes`,
-  `analysisLineageDragTarget`, `analysisLineageMoveItems`,
-  `analysisLineageApplySelection`, `analysisLineageSelect`,
-  `analysisLineageReroot`, `analysisLineageApplySearch`.
-- Tabel dan baris: `analysisTableSummary`, `analysisStatusCell`,
-  `analysisTreeGroups`, `analysisChildGroups`, `analysisFlatRows`,
-  `analysisTreeView`, `analysisFilteredRelationships`,
-  `analysisRelationshipRows`, `analysisReportRows`, `analysisReportPageRows`,
-  `analysisReportVisualRows`, `analysisReportFilterRows`,
-  `analysisReportVisualName`, `analysisReportFieldRows`, `analysisDaxRows`,
-  `analysisMRows`, `analysisHealthRows`, `analysisBestPracticeRows`,
-  `analysisSortItems`, `analysisRoleRows`, `analysisHead`, `analysisBody`,
-  `analysisRender`. `analysisFlatRows` menyertakan `state.analysis.functions`
-  (user-defined function) dengan Type `User-defined function` beserta menu
-  konteks; pemanggil ditampilkan sebagai grup `Used in artifacts`.
+`tests\test_architecture.py` menjaga batas tiap modul: modul anak tidak boleh
+mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
+
+### Catatan perilaku per tab
+
+- `analysisFlatRows` menyertakan `state.analysis.functions` (user-defined
+  function) dengan Type `User-defined function` beserta menu konteks; pemanggil
+  ditampilkan sebagai grup `Used in artifacts`.
 - Tab `Tables` memakai 11 kolom (`Name | Type | Table | Source | Data type |
   Size | Status | # used | Has error | Mode | Partitions`) dan mengurutkan tabel
   ukuran terbesar. Baris anak berasal dari payload `tables[].children`
@@ -303,20 +246,20 @@ sehingga `app.js` stabil.
 - Tab `Relationships` (table view) memakai 10 kolom `Name | ID | Is active |
   Cross filter | Cardinality | Status | Auto created | DAX uses | From column |
   To column`, urut Name secara default. Nilainya berasal dari
-  `core/relationship_export.relationship_row` (`label` ASCII, `relationship_id`
+  `core\relationship_export.relationship_row` (`label` ASCII, `relationship_id`
   GUID, `cardinality`, `auto`, `used`).
 - Ekspor: `analysisExportState`/`analysisExport` mengizinkan tab `all`,
-  `tables`, `report`, dan `relationships`. Label tombol menjadi **Export
-  tables** / **Export reports** / **Export relationships** dan memanggil
+  `tables`, `report`, `relationships`, `dax`, `m`, `unloaded`, `health`,
+  `bestpractice`, dan `roles`. Label tombol mengikuti tab (**Export tables**,
+  **Export reports**, **Export health**, …) dan memanggil
   `POST /api/analysis/export` dengan tab masing-masing.
-- Health/best practice: `analysisHealthRuleLabel`, `analysisHealthRulesMarkup`,
-  `analysisPracticeTitle`, `analysisHealthDetail`, `analysisHealthOpen`,
-  `analysisBestPracticeIcon`, `analysisBestPracticeSeverity`,
-  `analysisBpRulesMarkup`, `analysisOpenBpRules`.
-- Relationships: `analysisRelPairs`, `analysisRelTreeLayout`,
-  `analysisRelRoutePath`, `analysisLaneClear`, `analysisRelRender`,
-  `analysisRelZoomBy`, `analysisRelApplyZoom`, `analysisRelSelect`.
-  Cari varian lain dengan `grep "analysisRel"`.
+- Menu function/hierarchy memakai submenu bertingkat (`#analysisSubmenu`,
+  `#analysisSubmenu2`); `Model details` memanggil job TMSL dari Fabric API,
+  bukan TOM. Rantai menu tabel: `Table options` → `isAvailableInMdx options` /
+  `Model options` / `Exports` (tingkat ketiga di `#analysisSubmenu2`).
+- Dialog lineage memakai id `#analysisLineage*`; tata letak, edge, dan outline
+  datang dari server. JS hanya menggeser koordinat saat drag dan menyusun
+  markup.
 
 ## State (`js/core/state.js`)
 

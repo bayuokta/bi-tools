@@ -7,6 +7,15 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Dokumentasi
+
+- `web\ARCHITECTURE.md` memuat peta baru `js\views\analysis*.js`: diagram
+  lapisan impor, tabel modul -> fungsi kunci -> batas impor, dan catatan
+  perilaku per tab. Daftar fungsi lama yang masih menyebut semuanya ada di
+  `analysis.js` diganti agar pencarian fungsi mengarah ke modul yang benar.
+
 ## 2026-11-29 - Rilis 0.11.1
 
 ### Refactor P2.3 (lanjutan)
