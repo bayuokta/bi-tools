@@ -1183,6 +1183,26 @@ class WebLayerTests(unittest.TestCase):
             '$("#bpRulesInfo").addEventListener("click", analysisOpenBpRules)', js
         )
 
+    def test_analysis_shared_module_has_no_view_dependencies(self) -> None:
+        """Modul bersama Analisa harus tetap lapis bawah tanpa siklus impor."""
+
+        shared = (ROOT / "web" / "js" / "views" / "analysis-shared.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function analysisPayload(", shared)
+        targets = re.findall(r'from\s+"([^"]+)"', shared)
+        self.assertTrue(targets, "analysis-shared.js tidak mengimpor apa pun")
+        for target in targets:
+            self.assertTrue(
+                target.startswith("../core/"),
+                f"analysis-shared.js mengimpor modul view lain: {target}",
+            )
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisPayload(", analysis)
+        self.assertIn('from "./analysis-shared.js"', analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""

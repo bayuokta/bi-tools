@@ -34,7 +34,8 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\core\jobs.js` | `addLog`, `startJob`, `reportError`, console job, SSE + polling; hook `configureJobs` (`inspectTsd`, reload settings). |
 | `web\js\core\nav.js` | `showView`, `applyWorkflowPhases`, `tsdAvailable`; hook `configureNav` untuk loader halaman. |
 | `web\js\core\files.js` | `loadOutputs`, `openFolderPicker`, `parentDir`; hook `configureFiles` untuk penjelajah folder. |
-| `web\js\views\analysis.js` | Seluruh logika halaman Analisa (payload, tabel, menu, detail, lineage, health, best practice, relationships, roles). |
+| `web\js\views\analysis.js` | Logika halaman Analisa (payload, tabel, menu, detail, lineage, health, best practice, relationships, roles) dan pintu masuk ekspor view. |
+| `web\js\views\analysis-shared.js` | Konstanta, label, dan helper bersama halaman Analisa (ikon, tab, status, payload, preferensi, sort). Tanpa impor ke modul analisa lain. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
@@ -126,8 +127,9 @@ otomatis jatuh ke `runExtraction()` untuk batch/model-only. Tombol
 tidak punya picker sendiri: `tsdPayload()` menurunkan `workspace_id`/`report_id`
 dari combo `reportWorkspace`/`serviceReport` lewat `screenshotTarget()`.
 
-Modul ini memanggil helper UI di `app.js` lewat `app.*` (`applyWorkflowPhases`,
-`loadOutputs`, `parentDir`, `startJob`, `toast`, dll.).
+Modul ini memanggil helper UI lintas view lewat impor langsung dari
+`js/core/api.js`, `ui.js`, `jobs.js`, `nav.js`, dan `files.js`; tidak ada lagi
+objek `app` global.
 
 ## Peta `js\views\partitions-lineage.js`
 
@@ -188,8 +190,20 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 
 ## Peta `js\views\analysis.js`
 
-File ini masih besar (~5.000 baris); **jangan dibaca penuh**. Cari anchor
+File ini masih besar (~6.400 baris); **jangan dibaca penuh**. Cari anchor
 dengan `grep`, lalu baca jendela kecil.
+
+Pemecahan bertahap (P3.2): bagian yang tidak bergantung modul analisa lain
+dipindah lebih dulu ke `analysis-shared.js`. `analysis.js` tetap menjadi pintu
+masuk dan me-re-export ekspor modul anak, sehingga `app.js` stabil.
+
+- `analysis-shared.js`: konstanta dan helper bersama (ikon, label tab/status,
+  `analysisPayload`, preferensi, `analysisFmtBytes`, `tStatus`,
+  `analysisStatusChip`, pencarian item, `analysisSortItems`, `analysisNote`).
+  Jangan mengimpor modul `analysis-*.js` lain dari file itu agar tidak ada
+  siklus; `tests\test_architecture.py` menjaganya.
+- `analysis.js`: sisa orkestrasi halaman (muat/apply/run/stop, tabel, menu,
+  detail, dialog lineage, relationships, health, best practice, ekspor).
 
 - Konstanta: `ANALYSIS_CHEVRON`, `ANALYSIS_ICONS`, `MENU_ICONS`,
   `LINEAGE_KIND_LABELS`, `LINEAGE_KIND_ICONS`, `LINEAGE_CATEGORIES`,

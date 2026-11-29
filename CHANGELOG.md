@@ -7,6 +7,17 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Refactor P3.2
+
+- `web\js\views\analysis-shared.js` memuat konstanta, label, dan helper
+  bersama halaman Analisa (ikon, tab, status verdict, `analysisPayload`,
+  preferensi, pencarian item, dan sort) - 54 deklarasi, 896 baris.
+  `analysis.js` menyusut 7.245 -> 6.414 baris dan mengimpor modul itu tanpa
+  siklus; ekspor lama tetap tersedia lewat re-export, jadi `app.js` tidak
+  berubah.
+
 ## 2026-11-29 - Rilis 0.11.0
 
 ### Perbaikan
