@@ -29,7 +29,11 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\core\icons.js` | `icon(name, className, strokeWidth)` yang membangun `<svg><use href="#i-...">`. |
 | `web\vendor\prism\` | Prism 1.29 core + DAX + JSON + LICENSE, vendored lokal (tanpa CDN). |
 | `web\vendor\lucide\` | Lucide 0.468.0 (ISC): `icons.json` + LICENSE untuk sprite ikon; tidak dimuat saat runtime. |
-| `web\js\core\app_api.js` | Jembatan sementara: `app.toast`, `app.startJob`, `app.api`, dll. Diisi `app.js` sebelum `init()`. |
+| `web\js\core\api.js` | `api()`/`apiReady()` untuk `window.BIToolsApi`. |
+| `web\js\core\ui.js` | `toast()`, `setChip()`. |
+| `web\js\core\jobs.js` | `addLog`, `startJob`, `reportError`, console job, SSE + polling; hook `configureJobs` (`inspectTsd`, reload settings). |
+| `web\js\core\nav.js` | `showView`, `applyWorkflowPhases`, `tsdAvailable`; hook `configureNav` untuk loader halaman. |
+| `web\js\core\files.js` | `loadOutputs`, `openFolderPicker`, `parentDir`; hook `configureFiles` untuk penjelajah folder. |
 | `web\js\views\analysis.js` | Seluruh logika halaman Analisa (payload, tabel, menu, detail, lineage, health, best practice, relationships, roles). |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
@@ -96,7 +100,8 @@ Cari dengan `grep "function <nama>("`.
 `openFolderPicker`, `openFilePicker`.
 
 Catatan: `finishJob` memanggil `inspectTsd`, `loadCatalogStatus`, dan
-`loadSettings`; helper lintas modul memakai jembatan `app_api.js`.
+`loadSettings`; helper lintas modul diimpor langsung dari `js/core/api.js`,
+`ui.js`, `jobs.js`, `nav.js`, dan `files.js`.
 
 ## Peta `js\views\metadata-tsd.js`
 
@@ -331,5 +336,6 @@ Satu objek `state` dimutasi in-place. Kelompok penting:
 - Logika bisnis tetap di `core\`/`server\`; JS hanya mengirim payload dan
   merender state.
 - Jangan menambah dependensi CDN; seluruh aplikasi harus jalan offline.
-- `app_api.js` adalah jembatan sementara. Saat helper dipindah ke `core\`,
+- Jembatan `app_api.js` sudah dihapus; view mengimpor helper core langsung.
+  Saat helper dipindah ke `core\`,
   ganti pemanggilan `app.*` di modul view dengan impor langsung.

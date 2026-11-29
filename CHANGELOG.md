@@ -63,6 +63,21 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   XMLA (spawn, thread stdout/stderr, timeout, terminate); subclass hanya
   menyiapkan label/error class dan operasi domain.
 
+### Refactor P3
+
+- Jembatan `web\js\core\app_api.js` dihapus. Helper lintas view dipindah ke
+  modul core dan diimpor langsung: `api.js` (`api`, `apiReady`), `ui.js`
+  (`toast`, `setChip`), `jobs.js` (`addLog`, `startJob`, `reportError`, console
+  job/SSE), `nav.js` (`showView`, `applyWorkflowPhases`, `tsdAvailable`), dan
+  `files.js` (`loadOutputs`, `openFolderPicker`, `parentDir`).
+- Callback lintas fitur memakai hook eksplisit (`configureJobs`,
+  `configureNav`, `configureFiles`) yang didaftarkan `app.js`, sehingga tidak
+  ada objek `app` global yang bisa diisi ulang.
+- Penjaga `tests\test_architecture.py` diganti: menolak `app_api.js`, mewajibkan
+  view mengimpor helper dari `js/core`, dan memastikan `app.js` tidak lagi
+  mendefinisikan helper tersebut. Smoke browser memakai `setJobRunner()` untuk
+  menangkap opsi job tanpa POST/SSE sungguhan.
+
 ## 2026-11-29 - Rilis 0.10.1
 
 ### Perubahan

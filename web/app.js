@@ -23,7 +23,24 @@ import {
   initBackupEvents
 } from "./js/views/backup.js";
 
-import { app } from "./js/core/app_api.js";
+import { api, apiReady } from "./js/core/api.js";
+import {
+  configureFiles,
+  loadOutputs,
+  openFolderPicker,
+  parentDir
+} from "./js/core/files.js";
+import {
+  addLog,
+  configureJobs,
+  pendingFeature,
+  renderLog,
+  reportError,
+  setConsole,
+  startJob
+} from "./js/core/jobs.js";
+import { applyWorkflowPhases, configureNav, showView } from "./js/core/nav.js";
+import { setChip, toast } from "./js/core/ui.js";
 import {
   analysisCloseMenu,
   analysisCloseSubmenu,
@@ -141,21 +158,10 @@ import {
   setLineageZoom
 } from "./js/views/partitions-lineage.js";
 
-var NEWLINE = String.fromCharCode(10);
 
 
   var toastTimer = 0;
-  function toast(message) {
-    var box = $("#toast");
-    $("#toastText").textContent = message;
-    box.classList.add("show");
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(function () {
-      box.classList.remove("show");
-    }, 2600);
-  }
-
-  function applyTheme(mode, announce) {
+function applyTheme(mode, announce) {
     state.theme = mode === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = state.theme;
     store.set("pbi-theme", state.theme);
@@ -203,76 +209,7 @@ var NEWLINE = String.fromCharCode(10);
     }
   }
 
-  function showView(name) {
-    if (!name || !$("#view-" + name)) return;
-    state.view = name;
-    $$(".view").forEach(function (section) {
-      section.hidden = section.id !== "view-" + name;
-    });
-    $$(".nav-item").forEach(function (button) {
-      if (button.dataset.view === name) {
-        button.setAttribute("aria-current", "page");
-      } else {
-        button.removeAttribute("aria-current");
-      }
-    });
-    $("#viewScroll").scrollTop = 0;
-    var heading = $("#view-" + name + " .view-title");
-    if (heading) heading.focus({ preventScroll: true });
-    applyWorkflowPhases();
-    if (name === "lineage" && state.lineageHasDb && !state.lineageData) {
-      lineageLoadState();
-    }
-    if (name === "partisi" && !state.partitionStateLoaded) {
-      partitionLoadState();
-    }
-    if (name === "compare" && !state.compareLoaded) {
-      compareLoadState();
-    }
-    if (name === "backup" && !(state.backup && state.backup.loaded)) {
-      backupLoadState();
-    }
-  }
-
-  function tsdAvailable() {
-    var scope = $("#scope") ? $("#scope").value : "both";
-    return !state.batchMode && scope !== "model";
-  }
-
-  function applyWorkflowPhases() {
-    var hasReport = Boolean(state.extractReady) ||
-      Boolean(state.tsd && state.tsd.checklist && state.tsd.checklist.report);
-    var hasResult = Boolean(state.tsdLastResult);
-    var shotsField = $("#shotEnabled");
-    var shotsActive = Boolean(shotsField && shotsField.checked && !shotsField.disabled);
-    var shotsState = $("#phaseStateShots");
-    if (shotsState) {
-      if (shotsActive) {
-        shotsState.textContent = hasResult && state.tsdLastResult.screenshot_root
-          ? "Captured"
-          : (state.tsdRunning ? "Capturing…" : "Will run");
-      } else {
-        shotsState.textContent = tsdAvailable() ? "Not selected" : "Service only";
-      }
-    }
-    var docState = $("#phaseStateDoc");
-    if (docState && !state.tsdRunning) {
-      if (hasResult) docState.textContent = "Document ready";
-      else if (state.tsdFailed) docState.textContent = "Failed";
-      else if (hasReport) docState.textContent = "Ready";
-      else docState.textContent = "Waiting for extraction";
-    }
-    var lock = $("#tsdLock");
-    if (lock) lock.hidden = tsdAvailable() || hasReport;
-    $$("#metaSteps [data-meta-step]").forEach(function (button) {
-      var active = button.dataset.metaStep === state.metaStep;
-      button.classList.toggle("is-active", active);
-      if (active) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
-    });
-  }
-
-  function scrollToPhase(name) {
+function scrollToPhase(name) {
     state.metaStep = name;
     applyWorkflowPhases();
     var target = name === "extract"
@@ -286,41 +223,7 @@ var NEWLINE = String.fromCharCode(10);
     }
   }
 
-  function addLog(text, level) {
-    var now = new Date();
-    var time = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    state.logs.push({ time: time, text: text, level: level || "info" });
-    renderLog();
-  }
-
-  function renderLog() {
-    var log = $("#consoleLog");
-    log.innerHTML = state.logs.map(function (entry) {
-      return '<span class="log-time">[' + entry.time + "]</span> " +
-        '<span class="log-' + entry.level + '">' + escapeHtml(entry.text) + "</span>";
-    }).join(NEWLINE);
-    var scroller = $("#consoleBody");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
-    var count = state.logs.length;
-    var badge = $("#consoleCount");
-    badge.textContent = String(count);
-    badge.hidden = count === 0;
-    $("#consolePreview").textContent = count ? state.logs[count - 1].text : "No activity in this session yet.";
-  }
-
-  function setConsole(open) {
-    $("#consoleBody").hidden = !open;
-    $("#consoleToggle").setAttribute("aria-expanded", String(open));
-    $("#consoleChevron").style.transform = open ? "rotate(180deg)" : "none";
-    var workspace = $(".workspace");
-    if (workspace) workspace.classList.toggle("console-open", open);
-    if (open) {
-      var scroller = $("#consoleBody");
-      scroller.scrollTop = scroller.scrollHeight;
-    }
-  }
-
-  function setSource(source) {
+function setSource(source) {
     state.source = source;
     $("#paneDesktop").hidden = source !== "desktop";
     $("#paneService").hidden = source !== "service";
@@ -350,41 +253,7 @@ var NEWLINE = String.fromCharCode(10);
   }
 
   // -- integrasi server lokal -------------------------------------------
-  function api() {
-    return window.BIToolsApi;
-  }
-
-  function apiReady() {
-    return Boolean(window.BIToolsApi);
-  }
-
-  function pendingFeature(name) {
-    toast(name + " is planned for a later stage");
-  }
-
-  function reportError(error) {
-    var message = error && error.message ? (error.message) : String(error);
-    addLog(message, "error");
-    toast(message);
-    return message;
-  }
-
-  function logLine(text) {
-    var value = String(text == null ? "" : text);
-    var level = "info";
-    if (/^(ERROR|FAILED)/i.test(value)) level = "error";
-    else if (/^(CATATAN|PERINGATAN|WARN)/i.test(value)) level = "warn";
-    addLog(value, level);
-  }
-
-  function setChip(element, tone, label) {
-    if (!element) return;
-    var map = { ok: "chip-ok", warn: "chip-warn", error: "chip-danger", idle: "chip-idle", info: "chip-info" };
-    element.className = "chip " + (map[tone] || "chip-idle");
-    element.innerHTML = '<span class="dot"></span>' + label;
-  }
-
-  function savePreference(part, payload) {
+function savePreference(part, payload) {
     if (!apiReady()) return Promise.resolve(null);
     return api().put("/api/settings/" + part, payload).then(function (data) {
       renderSettings(data);
@@ -556,24 +425,7 @@ var NEWLINE = String.fromCharCode(10);
     });
   }
 
-  function renderOutputs(data) {
-    state.outputs = data;
-    $("#outFolder").value = data.folder || "";
-    $("#metaReport").textContent = fileMeta(data.report);
-    $("#metaModel").textContent = fileMeta(data.model);
-    $("#openReport").disabled = !(data.report && data.report.exists);
-    $("#openModel").disabled = !(data.model && data.model.exists);
-    $("#openFolder").disabled = !data.exists;
-  }
-
-  function loadOutputs() {
-    if (!apiReady()) return;
-    api().get("/api/files/outputs").then(renderOutputs).catch(function (error) {
-      addLog("Output status could not be read: " + error.message, "warn");
-    });
-  }
-
-  function openOutput(which) {
+function openOutput(which) {
     var entry = state.outputs && state.outputs[which];
     if (!entry || !entry.exists) {
       toast("File not created yet");
@@ -588,159 +440,7 @@ var NEWLINE = String.fromCharCode(10);
     api().post("/api/files/open", { path: folder, mode: "open" }).catch(reportError);
   }
 
-  function clearJobState() {
-    state.jobId = null;
-    state.jobStream = null;
-    state.jobPending = false;
-  }
-
-  function finishJob(options, snapshot) {
-    clearJobState();
-    var status = (snapshot && snapshot.status) || "done";
-    if (state.extractTimer) {
-      window.clearInterval(state.extractTimer);
-      state.extractTimer = null;
-    }
-    if (options.kind === "metadata" || options.kind === "pipeline") {
-      if (status === "error") {
-        setChip($("#outputState"), "error", "Failed");
-        $("#phaseStateExtract").textContent = "Not run yet";
-      } else if (status === "cancelled") {
-        setChip($("#outputState"), "idle", "Cancelled");
-        $("#phaseStateExtract").textContent = "Not run yet";
-      }
-      window.setTimeout(function () { $("#extractRun").hidden = true; }, 900);
-    }
-    if (options.kind === "analysis") {
-      state.analysisRunning = false;
-      $("#stopAnalyze").hidden = true;
-      $("#runAnalyze").disabled = false;
-    }
-    if (options.kind === "partitions-inventory" || options.kind === "partitions-refresh") {
-      state.partitionRunning = false;
-    }
-    if (options.kind === "tsd" || options.kind === "tsd_capture" ||
-        options.kind === "pipeline") {
-      if (state.tsdTimer) {
-        window.clearInterval(state.tsdTimer);
-        state.tsdTimer = null;
-      }
-      if (status !== "done") state.tsdRunning = false;
-      window.setTimeout(function () { $("#tsdRun").hidden = true; }, 900);
-      if (status === "done") inspectTsd();
-    }
-    if (status === "error") {
-      var message = (snapshot && snapshot.error) || "Job failed.";
-      addLog(message, "error");
-      toast(message);
-      if (options.onError) options.onError(snapshot || {}, message);
-    } else if (status === "cancelled") {
-      addLog("Job cancelled.", "warn");
-      toast("Job cancelled");
-      if (options.onError) options.onError(snapshot || {}, "Job cancelled");
-    } else if (options.onDone) {
-      options.onDone(snapshot || {});
-    }
-    if (!options.silent) {
-      loadCatalogStatus();
-      loadSettings();
-    }
-    applyWorkflowPhases();
-  }
-
-  function pollJob(jobId, options) {
-    var timer = 0;
-    function check() {
-      api().get("/api/jobs/" + encodeURIComponent(jobId)).then(function (snapshot) {
-        if (snapshot.status === "running") return;
-        window.clearInterval(timer);
-        clearJobState();
-        if (options.button) options.button.disabled = false;
-        (snapshot.log || []).slice(state.jobLogCount || 0).forEach(logLine);
-        finishJob(options, snapshot);
-      }).catch(function (error) {
-        window.clearInterval(timer);
-        clearJobState();
-        if (options.button) options.button.disabled = false;
-        reportError(error);
-      });
-    }
-    timer = window.setInterval(check, 1500);
-    check();
-  }
-
-  function startJob(options) {
-    if (!apiReady()) {
-      pendingFeature(options.label || "This job");
-      return;
-    }
-    if (state.jobId) {
-      var pending = state.jobId;
-      api().get("/api/jobs/" + encodeURIComponent(pending)).then(function (snapshot) {
-        if (snapshot.status === "running") {
-          if (options.onBusy) options.onBusy();
-          else toast("Another job is still running");
-          return;
-        }
-        if (state.jobStream && state.jobStream.close) state.jobStream.close();
-        clearJobState();
-        if (options.button) options.button.disabled = false;
-        startJob(options);
-      }).catch(function () {
-        // Job dari sesi/server lama: bersihkan state lokal lalu coba lagi.
-        if (state.jobStream && state.jobStream.close) state.jobStream.close();
-        clearJobState();
-        if (options.button) options.button.disabled = false;
-        startJob(options);
-      });
-      return;
-    }
-    if (state.jobPending) {
-      if (options.onBusy) options.onBusy();
-      else toast("Another job is still running");
-      return;
-    }
-    state.jobLogCount = 0;
-    if (!options.silent) setConsole(true);
-    addLog((options.label || "Job") + " started.", "info");
-    if (options.button) options.button.disabled = true;
-    state.jobPending = true;
-    api().post(options.path, options.body || {}).then(function (data) {
-      state.jobPending = false;
-      state.jobId = data.job_id;
-      state.jobStream = api().streamJob(data.job_id, {
-        onLog: function (line) {
-          state.jobLogCount += 1;
-          logLine(line);
-        },
-        onState: function (snapshot) {
-          state.lastJob = snapshot;
-        },
-        onEnd: function (end) {
-          clearJobState();
-          if (options.button) options.button.disabled = false;
-          var snapshot = state.lastJob || { status: end.status };
-          finishJob(options, snapshot);
-        },
-        onError: function (error) {
-          addLog("Live log disconnected (" + error.message + "); switching to polling.", "warn");
-          pollJob(data.job_id, options);
-        }
-      });
-    }).catch(function (error) {
-      if (options.button) options.button.disabled = false;
-      var message = reportError(error);
-      finishJob(options, { status: "error", error: message });
-    });
-  }
-
-  function parentDir(path) {
-    var text = String(path || "");
-    var index = Math.max(text.lastIndexOf("\\"), text.lastIndexOf("/"));
-    return index > 1 ? text.slice(0, index) : "";
-  }
-
-  function browseRow(name, target, isDir, selected) {
+function browseRow(name, target, isDir, selected) {
     return '<button class="browse-item' + (selected ? " is-selected" : "") +
       '" type="button" role="option" data-path="' + escapeHtml(target) +
       '" data-dir="' + (isDir ? "1" : "0") + '">' +
@@ -793,17 +493,7 @@ var NEWLINE = String.fromCharCode(10);
     ).then(renderBrowse).catch(reportError);
   }
 
-  function openFolderPicker(start, onChoose) {
-    state.pickKind = "dir";
-    state.pickExt = "";
-    state.pickFile = null;
-    state.pickCallback = onChoose || null;
-    state.pickDir = "";
-    if (!$("#folderDialog").open) $("#folderDialog").showModal();
-    browseFolder(start || "");
-  }
-
-  function openFilePicker(start, ext, onChoose) {
+function openFilePicker(start, ext, onChoose) {
     state.pickKind = "file";
     state.pickExt = ext || "";
     state.pickFile = null;
@@ -2314,19 +2004,19 @@ var NEWLINE = String.fromCharCode(10);
     analysisRender();
   }
 
-Object.assign(app, {
-  addLog: addLog,
-  api: api,
-  apiReady: apiReady,
-  reportError: reportError,
-  setChip: setChip,
-  showView: showView,
-  startJob: startJob,
-  toast: toast,
-  applyWorkflowPhases: applyWorkflowPhases,
-  loadOutputs: loadOutputs,
-  parentDir: parentDir,
-  openFolderPicker: openFolderPicker
+
+
+configureFiles({ browse: browseFolder });
+configureNav({
+  lineage: lineageLoadState,
+  partitions: partitionLoadState,
+  compare: compareLoadState,
+  backup: backupLoadState
+});
+configureJobs({
+  inspectTsd: inspectTsd,
+  loadCatalogStatus: loadCatalogStatus,
+  loadSettings: loadSettings
 });
 
 init();

@@ -1,12 +1,16 @@
-import { app } from "../core/app_api.js";
 import { getSelectItem, getSelectValue, refreshCombo, setSelectOptions, setSelectValue } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
 import { fmtInt, fileMeta } from "../core/format.js";
 import { state } from "../core/state.js";
+import { api, apiReady } from "../core/api.js";
+import { toast, setChip } from "../core/ui.js";
+import { addLog, startJob, reportError } from "../core/jobs.js";
+import { applyWorkflowPhases } from "../core/nav.js";
+import { loadOutputs, parentDir } from "../core/files.js";
 
   export function loadInstances() {
-    if (!app.apiReady()) return Promise.resolve();
-    return app.api().get("/api/metadata/instances").then(function (data) {
+    if (!apiReady()) return Promise.resolve();
+    return api().get("/api/metadata/instances").then(function (data) {
       state.instances = data.instances || [];
       var select = $("#desktopInstance");
       var html = ['<option value="">' +
@@ -23,7 +27,7 @@ import { state } from "../core/state.js";
       renderModelAvailability();
       return data;
     }).catch(function (error) {
-      app.addLog("The Desktop instance could not be read: " + error.message, "warn");
+      addLog("The Desktop instance could not be read: " + error.message, "warn");
     });
   }
 
@@ -43,8 +47,8 @@ import { state } from "../core/state.js";
   }
 
   export function loadWorkspaces() {
-    if (!app.apiReady()) return Promise.resolve();
-    return app.api().get("/api/metadata/workspaces").then(function (data) {
+    if (!apiReady()) return Promise.resolve();
+    return api().get("/api/metadata/workspaces").then(function (data) {
       state.workspaces = data.workspaces || [];
       var options = state.workspaces.map(function (item) {
         return { value: item.id, label: item.label, data: item };
@@ -56,15 +60,15 @@ import { state } from "../core/state.js";
         "Type a workspace name to filter, or open the list.";
       return data;
     }).catch(function (error) {
-      app.addLog("Workspace catalog could not be read: " + error.message, "error");
+      addLog("Workspace catalog could not be read: " + error.message, "error");
     });
   }
 
   export function loadModelContents() {
     var workspaceId = getSelectValue("modelWorkspace");
-    if (!workspaceId || !app.apiReady()) return Promise.resolve();
+    if (!workspaceId || !apiReady()) return Promise.resolve();
     $("#workspaceHint").textContent = "Loading model workspace datasets…";
-    return app.api().get(
+    return api().get(
       "/api/metadata/workspaces/" + encodeURIComponent(workspaceId) +
       "/contents?datasets=true&reports=false"
     ).then(function (data) {
@@ -79,15 +83,15 @@ import { state } from "../core/state.js";
       return data;
     }).catch(function (error) {
       $("#workspaceHint").textContent = (error.message);
-      app.addLog((error.message), "error");
+      addLog((error.message), "error");
     });
   }
 
   export function loadReportContents() {
     var workspaceId = getSelectValue("reportWorkspace");
-    if (!workspaceId || !app.apiReady()) return Promise.resolve();
+    if (!workspaceId || !apiReady()) return Promise.resolve();
     $("#reportHint").textContent = "Loading report workspace…";
-    return app.api().get(
+    return api().get(
       "/api/metadata/workspaces/" + encodeURIComponent(workspaceId) +
       "/contents?datasets=false&reports=true"
     ).then(function (data) {
@@ -104,7 +108,7 @@ import { state } from "../core/state.js";
       return data;
     }).catch(function (error) {
       $("#reportHint").textContent = (error.message);
-      app.addLog((error.message), "error");
+      addLog((error.message), "error");
       renderRunAction();
     });
   }
@@ -217,7 +221,7 @@ import { state } from "../core/state.js";
     var capture = $("#captureScreenshots");
     if (capture) capture.disabled = !available;
     var active = available && enabled && enabled.checked;
-    app.setChip(
+    setChip(
       $("#shotChip"),
       active ? "ok" : "idle",
       active ? "Active" : (available ? "Inactive" : "Service only")
@@ -256,14 +260,14 @@ import { state } from "../core/state.js";
       if (status) {
         status.textContent = "Choose a Power BI Service report to check RLS.";
       }
-      app.setChip(chip, "idle", "Service only");
+      setChip(chip, "idle", "Service only");
       return;
     }
     var info = state.tsdRls;
     if (state.tsdRlsLoading) {
       if (check) check.disabled = true;
       if (fields) fields.hidden = !(check && check.checked);
-      app.setChip(chip, "info", "Checking…");
+      setChip(chip, "info", "Checking…");
       if (status) status.textContent = "Checking whether this dataset uses RLS…";
       return;
     }
@@ -281,7 +285,7 @@ import { state } from "../core/state.js";
           $("#shotRlsUser").value = account;
         }
       }
-      app.setChip(chip, "warn", "Unknown");
+      setChip(chip, "warn", "Unknown");
       if (status) {
         status.textContent = info && info.message
           ? "RLS status could not be read: " + info.message
@@ -296,7 +300,7 @@ import { state } from "../core/state.js";
         check.disabled = true;
       }
       if (fields) fields.hidden = true;
-      app.setChip(chip, "idle", "No RLS");
+      setChip(chip, "idle", "No RLS");
       if (status) {
         status.textContent =
           "This dataset does not use RLS. RLS username and roles are hidden.";
@@ -317,14 +321,14 @@ import { state } from "../core/state.js";
       }
     }
     if (check && !check.checked) {
-      app.setChip(chip, "warn", "RLS required");
+      setChip(chip, "warn", "RLS required");
       if (status) {
         status.textContent =
           "This dataset uses RLS; capture will still require RLS even if the fields are hidden.";
       }
       return;
     }
-    app.setChip(
+    setChip(
       chip,
       "ok",
       info.roles_required ? "RLS required" : "Identity required"
@@ -357,7 +361,7 @@ import { state } from "../core/state.js";
 
   export function loadDatasetRls() {
     var key = rlsTargetKey();
-    if (!key || !app.apiReady()) {
+    if (!key || !apiReady()) {
       state.tsdRlsLoading = false;
       renderRlsState();
       return Promise.resolve(null);
@@ -371,7 +375,7 @@ import { state } from "../core/state.js";
     var parts = key.split("|");
     state.tsdRlsLoading = true;
     renderRlsState();
-    return app.api().get(
+    return api().get(
       "/api/tsd/rls?workspace_id=" + encodeURIComponent(parts[0]) +
       "&report_id=" + encodeURIComponent(parts[1])
     ).then(function (data) {
@@ -420,7 +424,7 @@ import { state } from "../core/state.js";
     }
     if ($("#runTsd")) $("#runTsd").hidden = !hasReportWorkbook();
     renderScreenshotTarget();
-    app.applyWorkflowPhases();
+    applyWorkflowPhases();
   }
 
   function autoFillReportName(name) {
@@ -435,7 +439,7 @@ import { state } from "../core/state.js";
 
   export function refreshPbix() {
     var path = $("#pbixPath").value.trim();
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (!path) {
       state.pbix = null;
       $("#pbixKind").textContent = "Choose the source .pbix file.";
@@ -445,7 +449,7 @@ import { state } from "../core/state.js";
       return;
     }
     $("#pbixKind").textContent = "Reading file…";
-    app.api().get("/api/metadata/pbix?path=" + encodeURIComponent(path)).then(function (data) {
+    api().get("/api/metadata/pbix?path=" + encodeURIComponent(path)).then(function (data) {
       state.pbix = data;
       $("#pbixKind").textContent = data.label;
       $("#pbixKind").title = data.detail || "";
@@ -584,13 +588,13 @@ import { state } from "../core/state.js";
     var model = result.model || null;
     var batch = result.batch || [];
     if (!report && !model && !batch.length) {
-      app.setChip($("#outputState"), "idle", "No results");
+      setChip($("#outputState"), "idle", "No results");
       return;
     }
     state.extractReady = Boolean(result.report_out) && !batch.length;
     if (result.report_out) $("#reportWorkbook").value = result.report_out;
     if (result.model_out) $("#modelWorkbook").value = result.model_out;
-    app.setChip($("#outputState"), "ok", "Done");
+    setChip($("#outputState"), "ok", "Done");
     $("#extractDone").hidden = false;
     var notes = [];
     if (batch.length) notes.push(batch.length + " reports");
@@ -609,7 +613,7 @@ import { state } from "../core/state.js";
       stepParts.push((report.pages || 0) + " pages");
     }
     $("#phaseStateExtract").textContent = "Done · " + stepParts.join(" · ");
-    app.applyWorkflowPhases();
+    applyWorkflowPhases();
     $("#summaryEmpty").hidden = true;
     $("#summaryBody").hidden = false;
     $("#sumTables").textContent = model ? model.tables : "—";
@@ -627,7 +631,7 @@ import { state } from "../core/state.js";
         }, 0)
         : "-");
     $("#sumRelations").textContent = model ? model.relationships : "—";
-    if (result.model_error) app.addLog("Note: " + result.model_error, "warn");
+    if (result.model_error) addLog("Note: " + result.model_error, "warn");
     renderRunAction();
     // Workbook paths now exist; refresh the checklist and document state.
     inspectTsd();
@@ -641,7 +645,7 @@ import { state } from "../core/state.js";
     $("#extractRunPct").textContent = "";
     $("#extractRunLabel").textContent = label || "Preparing workflow…";
     $("#phaseStateExtract").textContent = "Running…";
-    app.setChip($("#outputState"), "warn", "Running");
+    setChip($("#outputState"), "warn", "Running");
     if (state.extractTimer) window.clearInterval(state.extractTimer);
     var progress = 6;
     state.extractTimer = window.setInterval(function () {
@@ -652,21 +656,21 @@ import { state } from "../core/state.js";
   }
 
   export function runExtraction() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (state.batchMode) {
       var selected = batchSelectedIds();
       if (selected.length < 2) {
-        app.toast("Choose at least two reports for a batch");
+        toast("Choose at least two reports for a batch");
         return;
       }
       if (batchDatasetIds().length > 1) {
-        app.toast("Choose reports from the same dataset only.");
+        toast("Choose reports from the same dataset only.");
         return;
       }
     }
     var payload = buildMetadataPayload();
     startExtractProgress("Preparing extraction…");
-    app.startJob({
+    startJob({
       kind: "metadata",
       path: "/api/metadata/run",
       body: payload,
@@ -676,19 +680,19 @@ import { state } from "../core/state.js";
         $("#extractBar").style.width = "100%";
         $("#extractRunPct").textContent = "100%";
         renderExtractResult(snapshot.result || {});
-        app.loadOutputs();
+        loadOutputs();
       }
     });
   }
 
   export function runAll() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (state.batchMode || !canRunAll()) {
       runExtraction();
       return;
     }
     startExtractProgress("Preparing extraction + TSD…");
-    app.startJob({
+    startJob({
       kind: "pipeline",
       path: "/api/tsd/run-all",
       body: {
@@ -701,7 +705,7 @@ import { state } from "../core/state.js";
         $("#extractBar").style.width = "100%";
         $("#extractRunPct").textContent = "100%";
         renderPipelineResult(snapshot.result || {});
-        app.loadOutputs();
+        loadOutputs();
       }
     });
   }
@@ -711,8 +715,8 @@ import { state } from "../core/state.js";
     if (result.tsd) renderTsdResult(result.tsd);
     if (result.tsd_error) {
       state.tsdFailed = true;
-      app.addLog("TSD generation failed: " + result.tsd_error, "error");
-      app.toast("TSD generation failed: " + result.tsd_error);
+      addLog("TSD generation failed: " + result.tsd_error, "error");
+      toast("TSD generation failed: " + result.tsd_error);
       $("#phaseStateDoc").textContent = "Failed";
     } else if (result.tsd) {
       state.tsdFailed = false;
@@ -724,7 +728,7 @@ import { state } from "../core/state.js";
         "Workbooks are ready. TSD was not generated.";
     }
     renderRunAction();
-    app.applyWorkflowPhases();
+    applyWorkflowPhases();
   }
 
   // -- Generate TSD -------------------------------------------------------
@@ -817,7 +821,7 @@ import { state } from "../core/state.js";
       : "No cache yet; screenshots are captured during generation.";
     $("#shotCachePath").textContent = cache.path || paths.assets_dir || "";
     $("#clearShotCache").disabled = !cache.exists;
-    app.setChip(
+    setChip(
       $("#shotChip"),
       $("#shotEnabled").checked ? "ok" : "idle",
       $("#shotEnabled").checked ? "Active" : "Inactive"
@@ -861,21 +865,21 @@ import { state } from "../core/state.js";
   }
 
   export function loadTsdState() {
-    if (!app.apiReady()) return Promise.resolve();
-    return app.api().get("/api/tsd/state").then(function (data) {
+    if (!apiReady()) return Promise.resolve();
+    return api().get("/api/tsd/state").then(function (data) {
       renderTsdState(data);
       return data;
     }).catch(function (error) {
-      app.addLog("TSD status could not be read: " + error.message, "warn");
+      addLog("TSD status could not be read: " + error.message, "warn");
     });
   }
 
   export function inspectTsd() {
-    if (!app.apiReady()) return Promise.resolve(null);
-    return app.api().post("/api/tsd/state", tsdPayload()).then(function (data) {
+    if (!apiReady()) return Promise.resolve(null);
+    return api().post("/api/tsd/state", tsdPayload()).then(function (data) {
       renderTsdState(data);
       return data;
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   export function scheduleTsdInspect() {
@@ -901,7 +905,7 @@ import { state } from "../core/state.js";
       $("#tsdBar").style.width = progress + "%";
       $("#tsdRunPct").textContent = progress + "%";
     }, 800);
-    app.applyWorkflowPhases();
+    applyWorkflowPhases();
   }
 
   function renderTsdResult(result) {
@@ -930,8 +934,8 @@ import { state } from "../core/state.js";
     if (result.screenshot_error) {
       $("#shotCacheStatus").textContent =
         "Screenshot capture failed: " + result.screenshot_error;
-      app.setChip($("#shotChip"), "warn", "Capture failed");
-      app.addLog("Screenshot capture skipped: " + result.screenshot_error, "warn");
+      setChip($("#shotChip"), "warn", "Capture failed");
+      addLog("Screenshot capture skipped: " + result.screenshot_error, "warn");
     }
     state.tsdOutputPath = result.output || state.tsdOutputPath;
     $("#tsdPreviewEmpty").hidden = true;
@@ -943,18 +947,18 @@ import { state } from "../core/state.js";
     state.tsdRunning = false;
     state.tsdFailed = false;
     $("#phaseStateDoc").textContent = "Document ready";
-    app.toast("TSD created: " + pages + " pages / " + visuals + " visuals");
-    app.applyWorkflowPhases();
+    toast("TSD created: " + pages + " pages / " + visuals + " visuals");
+    applyWorkflowPhases();
   }
 
   export function runTsd() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (!hasReportWorkbook()) {
-      app.toast("Run the extraction first or choose a report workbook");
+      toast("Run the extraction first or choose a report workbook");
       return;
     }
     startTsdProgress("Preparing the TSD document…");
-    app.startJob({
+    startJob({
       kind: "tsd",
       path: "/api/tsd/run",
       body: tsdPayload(),
@@ -967,18 +971,18 @@ import { state } from "../core/state.js";
   }
 
   export function captureTsdScreenshots() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     var target = screenshotTarget();
     if (!target.available) {
-      app.toast(target.label);
+      toast(target.label);
       return;
     }
     if (!$("#shotEnabled").checked) {
-      app.toast("Check 'Capture screenshots' first");
+      toast("Check 'Capture screenshots' first");
       return;
     }
     startTsdProgress("Capturing report screenshots…");
-    app.startJob({
+    startJob({
       kind: "tsd_capture",
       path: "/api/tsd/capture",
       body: tsdPayload(),
@@ -986,7 +990,7 @@ import { state } from "../core/state.js";
       button: $("#captureScreenshots"),
       onDone: function (snapshot) {
         var result = snapshot.result || {};
-        app.toast(
+        toast(
           "Screenshot: " + (result.pages || 0) + " pages / " +
           (result.visuals || 0) + " visuals"
         );
@@ -996,19 +1000,19 @@ import { state } from "../core/state.js";
   }
 
   export function clearTsdCache() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (!window.confirm("Clear the TSD screenshot cache for this report?")) return;
-    app.api().post("/api/tsd/cache/clear", tsdPayload()).then(function (data) {
+    api().post("/api/tsd/cache/clear", tsdPayload()).then(function (data) {
       if (data.state) renderTsdState(data.state);
-      app.toast(data.removed ? "Screenshot cache cleared" : "No cache yet");
-    }).catch(app.reportError);
+      toast(data.removed ? "Screenshot cache cleared" : "No cache yet");
+    }).catch(reportError);
   }
 
   export function openTsdDocument() {
     var path = state.tsdOutputPath ||
       (state.tsd && state.tsd.paths && state.tsd.paths.out_file) || "";
     if (!path) {
-      app.toast("No TSD document yet");
+      toast("No TSD document yet");
       return;
     }
     window.open(
@@ -1022,35 +1026,35 @@ import { state } from "../core/state.js";
     var path = state.tsdOutputPath ||
       (state.tsd && state.tsd.paths && state.tsd.paths.out_file) || "";
     var folder = path
-      ? app.parentDir(path)
+      ? parentDir(path)
       : ($("#outFolder").value.trim() || $("#tsdOutFolder").value.trim());
     if (!folder) {
-      app.toast("Output folder not set");
+      toast("Output folder not set");
       return;
     }
-    app.api().post("/api/files/open", { path: folder, mode: "open" }).catch(app.reportError);
+    api().post("/api/files/open", { path: folder, mode: "open" }).catch(reportError);
   }
 
   export function loadTsdManual(quiet) {
-    if (!app.apiReady()) return Promise.resolve(null);
+    if (!apiReady()) return Promise.resolve(null);
     var path = tsdManualPath();
-    return app.api().get("/api/tsd/manual?path=" + encodeURIComponent(path)).then(function (data) {
+    return api().get("/api/tsd/manual?path=" + encodeURIComponent(path)).then(function (data) {
       state.tsdManual = data.data || {};
       $("#contextJson").value = data.path || path;
       state.tsdManualCustom = true;
       $("#contextStatus").textContent = data.exists
         ? "Sidecar loaded."
         : "No sidecar yet; new content is written when you save.";
-      if (!quiet) app.toast(data.exists ? "Manual context loaded" : "Sidecar not found");
+      if (!quiet) toast(data.exists ? "Manual context loaded" : "Sidecar not found");
       scheduleTsdInspect();
       return data;
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   export function saveTsdManualFile(data, quiet) {
-    if (!app.apiReady()) return Promise.resolve(null);
+    if (!apiReady()) return Promise.resolve(null);
     var path = tsdManualPath();
-    return app.api().put("/api/tsd/manual", {
+    return api().put("/api/tsd/manual", {
       path: path,
       data: data || {}
     }).then(function (result) {
@@ -1058,10 +1062,10 @@ import { state } from "../core/state.js";
       state.tsdManualCustom = true;
       $("#contextJson").value = result.path || path;
       $("#contextStatus").textContent = "Sidecar saved.";
-      if (!quiet) app.toast("Manual context saved");
+      if (!quiet) toast("Manual context saved");
       scheduleTsdInspect();
       return result;
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   function tsdManualPath() {
@@ -1071,7 +1075,7 @@ import { state } from "../core/state.js";
   }
 
   export function openJsonDialog() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     loadTsdManual(true).then(function () {
       $("#jsonDialogPath").textContent = tsdManualPath();
       $("#jsonEditor").value = JSON.stringify(state.tsdManual || {}, null, 2);
@@ -1099,7 +1103,7 @@ import { state } from "../core/state.js";
     saveTsdManualFile(data, true).then(function (result) {
       if (result) {
         $("#jsonDialog").close();
-        app.toast("Manual context saved");
+        toast("Manual context saved");
       }
     });
   }

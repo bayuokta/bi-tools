@@ -1,6 +1,5 @@
 // Halaman Compare model (read-only, definisi TOM/TMDL persis).
 
-import { app } from "../core/app_api.js";
 import {
   getSelectValue,
   setSelectOptions,
@@ -11,6 +10,9 @@ import { fmtInt } from "../core/format.js";
 import { compareLanguage, highlightLine } from "../core/highlight.js";
 import { icon } from "../core/icons.js";
 import { state, store } from "../core/state.js";
+import { api, apiReady } from "../core/api.js";
+import { toast } from "../core/ui.js";
+import { addLog, startJob, reportError } from "../core/jobs.js";
 
 var DEFAULT_OPTIONS = {
   measures: true,
@@ -169,7 +171,7 @@ function loadCompareDatasets(side) {
     setSelectOptions(prefix + "Model", [], "Choose a semantic model…");
     return Promise.resolve();
   }
-  return app.api().get(
+  return api().get(
     "/api/analysis/workspaces/" + encodeURIComponent(workspace) + "/datasets"
   ).then(function (data) {
     var options = (data.datasets || []).map(function (item) {
@@ -178,24 +180,24 @@ function loadCompareDatasets(side) {
     setSelectOptions(prefix + "Model", options, "Choose a semantic model…");
   }).catch(function (error) {
     setSelectOptions(prefix + "Model", [], "Choose a semantic model…");
-    app.reportError(error);
+    reportError(error);
   });
 }
 
 export function compareLoadState() {
-  if (state.compareLoaded || !app.apiReady()) return Promise.resolve();
+  if (state.compareLoaded || !apiReady()) return Promise.resolve();
   state.compareLoaded = true;
-  return app.api().get("/api/compare/state").then(function (data) {
+  return api().get("/api/compare/state").then(function (data) {
     state.compareState = data;
     fillCompareSide("source");
     fillCompareSide("target");
-    if (data.hint && !(data.workspaces || []).length) app.toast(data.hint);
+    if (data.hint && !(data.workspaces || []).length) toast(data.hint);
     setCompareType("source", state.compareSourceType);
     setCompareType("target", state.compareTargetType);
     return Promise.all([loadCompareDatasets("source"), loadCompareDatasets("target")]);
   }).catch(function (error) {
     state.compareLoaded = false;
-    app.reportError(error);
+    reportError(error);
   });
 }
 
@@ -231,13 +233,13 @@ function validateCompareForm(payload) {
   function validSide(side, label) {
     if (side.type === "desktop") {
       if (!side.port || !side.catalog) {
-        app.toast("Choose a Desktop instance for " + label + ".");
+        toast("Choose a Desktop instance for " + label + ".");
         return false;
       }
       return true;
     }
     if (!side.workspace_id || !side.dataset_id) {
-      app.toast("Choose a workspace and semantic model for " + label + ".");
+      toast("Choose a workspace and semantic model for " + label + ".");
       return false;
     }
     return true;
@@ -251,7 +253,7 @@ function validateCompareForm(payload) {
     payload.source.workspace_id === payload.target.workspace_id &&
     payload.source.dataset_id === payload.target.dataset_id
   ) {
-    app.toast("Source and target must be different models.");
+    toast("Source and target must be different models.");
     return false;
   }
   if (
@@ -260,7 +262,7 @@ function validateCompareForm(payload) {
     String(payload.source.port) === String(payload.target.port) &&
     payload.source.catalog === payload.target.catalog
   ) {
-    app.toast("Source and target must be different models.");
+    toast("Source and target must be different models.");
     return false;
   }
   return true;
@@ -279,7 +281,7 @@ export function applyCompareResult(result) {
     state.compareActive = first ? first.id : null;
   }
   if (result && (result.warnings || []).length) {
-    app.addLog(
+    addLog(
       "Measure dependency warnings" + ": " + fmtInt(result.warnings.length),
       "warn"
     );
@@ -288,7 +290,7 @@ export function applyCompareResult(result) {
 }
 
 export function runCompare() {
-  if (state.compareRunning || !app.apiReady()) return;
+  if (state.compareRunning || !apiReady()) return;
   var payload = comparePayload();
   if (!validateCompareForm(payload)) return;
   state.compareRunning = true;
@@ -301,7 +303,7 @@ export function runCompare() {
   $("#compareRunPct").textContent = "0%";
   $("#compareRunLabel").textContent = "Preparing comparison…";
   renderCompare();
-  app.startJob({
+  startJob({
     path: "/api/compare/run",
     body: payload,
     label: "Compare model",
@@ -311,7 +313,7 @@ export function runCompare() {
       $("#runCompare").disabled = false;
       $("#compareRun").hidden = true;
       applyCompareResult(snapshot.result || null);
-      if (state.compare) app.toast("Comparison finished");
+      if (state.compare) toast("Comparison finished");
     },
     onError: function () {
       state.compareRunning = false;
@@ -604,28 +606,28 @@ function validateCompare() {
     return item.status !== "same";
   });
   state.compareValidated = true;
-  app.addLog(
+  addLog(
     "Validation complete" + ": " + fmtInt(changes.length) + " " + "changes ready" + ".",
     "ok"
   );
-  app.toast("Validation complete" + " · " + fmtInt(changes.length));
+  toast("Validation complete" + " · " + fmtInt(changes.length));
   syncCompareToolbar();
 }
 
 function exportCompare() {
-  if (!state.compare || !app.apiReady()) return;
-  app.api().post("/api/compare/export", {}).then(function (data) {
-    app.toast("CSV: " + data.path);
-    app.api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
-  }).catch(app.reportError);
+  if (!state.compare || !apiReady()) return;
+  api().post("/api/compare/export", {}).then(function (data) {
+    toast("CSV: " + data.path);
+    api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
+  }).catch(reportError);
 }
 
 function generateCompareScript() {
-  if (!state.compare || !app.apiReady()) return;
-  app.api().post("/api/compare/script", {}).then(function (data) {
-    app.toast("Script: " + data.path);
-    app.api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
-  }).catch(app.reportError);
+  if (!state.compare || !apiReady()) return;
+  api().post("/api/compare/script", {}).then(function (data) {
+    toast("Script: " + data.path);
+    api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
+  }).catch(reportError);
 }
 
 function openOptionsDialog() {
@@ -685,7 +687,7 @@ export function initCompareEvents() {
     state.compareOptions = Object.assign({}, DEFAULT_OPTIONS);
     syncOptionControls();
     saveOptions();
-    app.toast("Comparison options reset");
+    toast("Comparison options reset");
   });
   $("#compareOptionsDialog").addEventListener("click", function (event) {
     if (event.target === event.currentTarget) closeOptionsDialog();
@@ -705,7 +707,7 @@ export function initCompareEvents() {
     setCompareType("target", sourceType);
     loadCompareDatasets("source");
     loadCompareDatasets("target");
-    app.toast("Source and target swapped");
+    toast("Source and target swapped");
   });
   $("#cmpSearch").addEventListener("input", renderCompareTable);
   $("#cmpStatusFilter").addEventListener("change", renderCompareTable);
@@ -736,6 +738,6 @@ export function initCompareEvents() {
   $("#cmpExport").addEventListener("click", exportCompare);
   $("#cmpScript").addEventListener("click", generateCompareScript);
   $("#cmpApply").addEventListener("click", function () {
-    app.toast("Comparison is read-only. Generate the script and apply it manually.");
+    toast("Comparison is read-only. Generate the script and apply it manually.");
   });
 }

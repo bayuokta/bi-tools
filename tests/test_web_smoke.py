@@ -314,7 +314,7 @@ class WebSmokeTests(unittest.TestCase):
             """async () => {
                 const combo = await import('/js/core/combo.js');
                 const stateModule = await import('/js/core/state.js');
-                const appApi = await import('/js/core/app_api.js');
+                const jobs = await import('/js/core/jobs.js');
                 const view = await import('/js/views/metadata-tsd.js');
                 document.querySelector('#srcBtnService').click();
                 combo.setSelectOptions(
@@ -337,9 +337,9 @@ class WebSmokeTests(unittest.TestCase):
                 stateModule.state.shotPreferred = true;
                 view.renderRunAction();
                 window.__pipelineJobs = [];
-                appApi.app.startJob = (options) => {
+                jobs.setJobRunner((options) => {
                   window.__pipelineJobs.push(options);
-                };
+                });
                 view.runAll();
             }"""
         )
@@ -358,7 +358,7 @@ class WebSmokeTests(unittest.TestCase):
         self.show_view(page, "ekstraksi")
         page.evaluate(
             """async () => {
-                const appApi = await import('/js/core/app_api.js');
+                const jobs = await import('/js/core/jobs.js');
                 const combo = await import('/js/core/combo.js');
                 const view = await import('/js/views/metadata-tsd.js');
                 document.querySelector('#srcBtnService').click();
@@ -378,9 +378,9 @@ class WebSmokeTests(unittest.TestCase):
                 combo.setSelectValue('serviceReport', 'r1');
                 document.querySelector('#scope').value = 'report';
                 let captured = null;
-                appApi.app.startJob = (options) => {
+                jobs.setJobRunner((options) => {
                   captured = options;
-                };
+                });
                 view.runAll();
                 captured.onDone({ result: {
                   metadata: {

@@ -1,0 +1,89 @@
+// Navigasi halaman dan indikator fase alur Extraction & TSD.
+// Loader per halaman didaftarkan app.js supaya modul view tidak saling impor.
+
+import { $, $$ } from "./dom.js";
+import { state } from "./state.js";
+
+var NEWLINE = String.fromCharCode(10);
+
+var hooks = {
+  lineage: function () {},
+  partitions: function () {},
+  compare: function () {},
+  backup: function () {}
+};
+
+export function configureNav(next) {
+  hooks = Object.assign({}, hooks, next || {});
+}
+
+export function tsdAvailable() {
+  var scope = $("#scope") ? $("#scope").value : "both";
+  return !state.batchMode && scope !== "model";
+}
+
+export function applyWorkflowPhases() {
+  var hasReport = Boolean(state.extractReady) ||
+    Boolean(state.tsd && state.tsd.checklist && state.tsd.checklist.report);
+  var hasResult = Boolean(state.tsdLastResult);
+  var shotsField = $("#shotEnabled");
+  var shotsActive = Boolean(shotsField && shotsField.checked && !shotsField.disabled);
+  var shotsState = $("#phaseStateShots");
+  if (shotsState) {
+    if (shotsActive) {
+      shotsState.textContent = hasResult && state.tsdLastResult.screenshot_root
+        ? "Captured"
+        : (state.tsdRunning ? "Capturing…" : "Will run");
+    } else {
+      shotsState.textContent = tsdAvailable() ? "Not selected" : "Service only";
+    }
+  }
+  var docState = $("#phaseStateDoc");
+  if (docState && !state.tsdRunning) {
+    if (hasResult) docState.textContent = "Document ready";
+    else if (state.tsdFailed) docState.textContent = "Failed";
+    else if (hasReport) docState.textContent = "Ready";
+    else docState.textContent = "Waiting for extraction";
+  }
+  var lock = $("#tsdLock");
+  if (lock) lock.hidden = tsdAvailable() || hasReport;
+  $$("#metaSteps [data-meta-step]").forEach(function (button) {
+    var active = button.dataset.metaStep === state.metaStep;
+    button.classList.toggle("is-active", active);
+    if (active) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+}
+
+export function showView(name) {
+  if (!name || !$("#view-" + name)) return;
+  state.view = name;
+  $$(".view").forEach(function (section) {
+    section.hidden = section.id !== "view-" + name;
+  });
+  $$(".nav-item").forEach(function (button) {
+    if (button.dataset.view === name) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
+  $("#viewScroll").scrollTop = 0;
+  var heading = $("#view-" + name + " .view-title");
+  if (heading) heading.focus({ preventScroll: true });
+  applyWorkflowPhases();
+  if (name === "lineage" && state.lineageHasDb && !state.lineageData) {
+    hooks.lineage();
+  }
+  if (name === "partisi" && !state.partitionStateLoaded) {
+    hooks.partitions();
+  }
+  if (name === "compare" && !state.compareLoaded) {
+    hooks.compare();
+  }
+  if (name === "backup" && !(state.backup && state.backup.loaded)) {
+    hooks.backup();
+  }
+}
+
+export { NEWLINE };

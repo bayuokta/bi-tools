@@ -1,10 +1,13 @@
-import { app } from "../core/app_api.js";
 import { getSelectValue, setSelectOptions, setSelectValue } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
 import { decimalText, fileMeta, fmtInt, sizeText } from "../core/format.js";
 import { highlightCode } from "../core/highlight.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
+import { api, apiReady } from "../core/api.js";
+import { toast, setChip } from "../core/ui.js";
+import { addLog, startJob, reportError } from "../core/jobs.js";
+import { showView } from "../core/nav.js";
 
   var ANALYSIS_CHEVRON = icon("chevron-right", "od-icon", 2);
   var ANALYSIS_ICONS = {
@@ -363,8 +366,8 @@ import { state } from "../core/state.js";
   }
 
   export function analysisSavePrefs() {
-    if (!app.apiReady()) return Promise.resolve(null);
-    return app.api().post("/api/analysis/preferences", {
+    if (!apiReady()) return Promise.resolve(null);
+    return api().post("/api/analysis/preferences", {
       object_filter: ["all", "columns", "measures", "hierarchies", "functions"].includes(state.analysisObjectFilter)
         ? state.analysisObjectFilter : "all",
       unused_only: $("#unusedOnly").checked,
@@ -382,15 +385,15 @@ import { state } from "../core/state.js";
   }
 
   export function analysisLoad() {
-    if (!app.apiReady()) return Promise.resolve();
-    return app.api().get("/api/analysis/state").then(function (data) {
+    if (!apiReady()) return Promise.resolve();
+    return api().get("/api/analysis/state").then(function (data) {
       var options = (data.workspaces || []).map(function (item) {
         return { value: item.id, label: item.label, data: item };
       });
       setSelectOptions("wsSelect", options, "Choose a workspace…");
       analysisApplyPrefs(data.settings || {});
       var missing = data.credentials_missing || [];
-      app.setChip(
+      setChip(
         $("#spStatus"),
         missing.length ? "warn" : "ok",
         missing.length
@@ -402,21 +405,21 @@ import { state } from "../core/state.js";
       analysisRender();
       return data;
     }).catch(function (error) {
-      app.addLog("Analysis catalog could not be read: " + error.message, "warn");
+      addLog("Analysis catalog could not be read: " + error.message, "warn");
     });
   }
 
   export function analysisLoadDatasets() {
     var workspaceId = getSelectValue("wsSelect");
     state.analysis = null;
-    if (!workspaceId || !app.apiReady()) {
+    if (!workspaceId || !apiReady()) {
       setSelectOptions("modelSelect", [], "Choose a semantic model…");
       analysisRender();
       return Promise.resolve();
     }
     setSelectOptions("modelSelect", [], "Loading datasets…");
     $("#analyzeSummary").textContent = "Loading semantic models…";
-    return app.api().get(
+    return api().get(
       "/api/analysis/workspaces/" + encodeURIComponent(workspaceId) + "/datasets"
     ).then(function (data) {
       setSelectOptions("modelSelect", (data.datasets || []).map(function (item) {
@@ -428,7 +431,7 @@ import { state } from "../core/state.js";
     }).catch(function (error) {
       setSelectOptions("modelSelect", [], "Choose a semantic model…");
       $("#analyzeSummary").textContent = (error.message);
-      app.reportError(error);
+      reportError(error);
     });
   }
 
@@ -495,7 +498,7 @@ import { state } from "../core/state.js";
       $("#metricReportNote").textContent = reportNote;
       $("#metricReportNote").title = result.coverage || "";
     }
-    app.setChip(
+    setChip(
       $("#spStatus"),
       result.coverage_complete ? "ok" : "warn",
       result.coverage_complete
@@ -1787,7 +1790,7 @@ import { state } from "../core/state.js";
       if (action === "model-details") analysisOpenModelDetails();
       else if (action === "model-copy") analysisCopyModelName();
       else if (action === "model-rerun") analysisRun();
-      else app.showView("pengaturan");
+      else showView("pengaturan");
       return;
     }
     if (action === "export-lineage-svg" || action === "export-lineage-png") {
@@ -1819,9 +1822,9 @@ import { state } from "../core/state.js";
   export function copyTextValue(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        app.toast("Copied to clipboard");
+        toast("Copied to clipboard");
       }).catch(function () {
-        app.toast("Copy failed");
+        toast("Copy failed");
       });
       return;
     }
@@ -1835,9 +1838,9 @@ import { state } from "../core/state.js";
       area.select();
       var copied = document.execCommand("copy");
       document.body.removeChild(area);
-      app.toast(copied ? "Copied to clipboard" : "Copy failed");
+      toast(copied ? "Copied to clipboard" : "Copy failed");
     } catch (error) {
-      app.toast("Copy failed");
+      toast("Copy failed");
     }
   }
 
@@ -1933,7 +1936,7 @@ import { state } from "../core/state.js";
   function analysisOpenRelationshipDetails(target) {
     var rel = analysisFindRelationship(target.name);
     if (!rel) {
-      app.toast("Relationship not found");
+      toast("Relationship not found");
       return;
     }
     var cardinality = analysisRelationshipCardinality(rel);
@@ -1973,7 +1976,7 @@ import { state } from "../core/state.js";
   function analysisReportDefinition(target, scope, title) {
     var datasetId = getSelectValue("modelSelect");
     if (!datasetId) {
-      app.toast("Run the analysis first");
+      toast("Run the analysis first");
       return;
     }
     var reportId = target.table || target.name;
@@ -1981,7 +1984,7 @@ import { state } from "../core/state.js";
       ? (target.name || target.page || "")
       : (target.page || "");
     var visualId = scope === "visual" ? target.name : "";
-    app.startJob({
+    startJob({
       kind: "analysis-report-definition",
       path: "/api/analysis/report-definition",
       body: {
@@ -1993,7 +1996,7 @@ import { state } from "../core/state.js";
       },
       label: title,
       onBusy: function () {
-        app.toast("Another job is still running. Try again.");
+        toast("Another job is still running. Try again.");
       },
       onDone: function (snapshot) {
         var result = snapshot.result || {};
@@ -2122,7 +2125,7 @@ import { state } from "../core/state.js";
     var reportId = target.table || "";
     var bookmark = analysisFindReportBookmark(reportId, target.name);
     if (!bookmark) {
-      app.toast("Bookmark not found");
+      toast("Bookmark not found");
       return;
     }
     var options = bookmark.attributes || bookmark.options || [];
@@ -2159,7 +2162,7 @@ import { state } from "../core/state.js";
   function analysisOpenVisualDetails(target) {
     var found = analysisFindReportVisual(target.table, target.page, target.name);
     if (!found) {
-      app.toast("Visual not found");
+      toast("Visual not found");
       return;
     }
     var visual = found.visual;
@@ -2192,7 +2195,7 @@ import { state } from "../core/state.js";
   function analysisOpenVisualFilters(target) {
     var found = analysisFindReportVisual(target.table, target.page, target.name);
     if (!found) {
-      app.toast("Visual not found");
+      toast("Visual not found");
       return;
     }
     var filters = found.visual.filters || [];
@@ -2228,12 +2231,12 @@ import { state } from "../core/state.js";
   function analysisOpenVisualLineage(target) {
     var found = analysisFindReportVisual(target.table, target.page, target.name);
     if (!found) {
-      app.toast("Visual not found");
+      toast("Visual not found");
       return;
     }
     var fields = found.visual.fields || found.visual.artifacts || [];
     if (!fields.length) {
-      app.toast("This visual has no model fields");
+      toast("This visual has no model fields");
       return;
     }
     if (fields.length === 1) {
@@ -2287,16 +2290,16 @@ import { state } from "../core/state.js";
   function analysisOpenModelTmsl() {
     var datasetId = getSelectValue("modelSelect");
     if (!datasetId) {
-      app.toast("Run the analysis first");
+      toast("Run the analysis first");
       return;
     }
-    app.startJob({
+    startJob({
       kind: "analysis-tmsl",
       path: "/api/analysis/tmsl",
       body: { dataset_id: datasetId },
       label: "Model details (TMSL)",
       onBusy: function () {
-        app.toast("Another job is still running. Try again.");
+        toast("Another job is still running. Try again.");
       },
       onDone: function (snapshot) {
         var result = snapshot.result || {};
@@ -2313,7 +2316,7 @@ import { state } from "../core/state.js";
         );
       },
       onError: function (_snapshot, message) {
-        app.toast(message || "TMSL could not be loaded");
+        toast(message || "TMSL could not be loaded");
       }
     });
   }
@@ -2321,7 +2324,7 @@ import { state } from "../core/state.js";
   function analysisCopyModelName() {
     var result = state.analysis;
     if (!result) {
-      app.toast("Run the analysis first");
+      toast("Run the analysis first");
       return;
     }
     var dataset = result.dataset || {};
@@ -2343,8 +2346,8 @@ import { state } from "../core/state.js";
   }
 
   function analysisExportLineage(target, format) {
-    if (!app.apiReady()) return;
-    app.api().post("/api/analysis/lineage/export", {
+    if (!apiReady()) return;
+    api().post("/api/analysis/lineage/export", {
       dataset_id: getSelectValue("modelSelect"),
       kind: target.kind,
       table: target.table,
@@ -2359,14 +2362,14 @@ import { state } from "../core/state.js";
           ? /\.json$/i.test(item) : /_nodes\.csv$/i.test(item);
       })[0] || paths[0];
       if (!path) return;
-      app.toast("Export: " + path);
-      app.api().post("/api/files/open", { path: path, mode: "open" }).catch(function () {});
-    }).catch(app.reportError);
+      toast("Export: " + path);
+      api().post("/api/files/open", { path: path, mode: "open" }).catch(function () {});
+    }).catch(reportError);
   }
 
   function analysisExportDependencies(target) {
-    if (!app.apiReady()) return;
-    app.api().post("/api/analysis/dependencies/export", {
+    if (!apiReady()) return;
+    api().post("/api/analysis/dependencies/export", {
       dataset_id: getSelectValue("modelSelect"),
       kind: target.kind,
       table: target.table,
@@ -2374,17 +2377,17 @@ import { state } from "../core/state.js";
     }).then(function (data) {
       if (!data.path) return;
       if (!data.rows) {
-        app.toast("No dependencies");
+        toast("No dependencies");
         return;
       }
-      app.toast("Export: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
-    }).catch(app.reportError);
+      toast("Export: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
+    }).catch(reportError);
   }
 
   function analysisExportObject(target, mode) {
-    if (!app.apiReady()) return;
-    app.api().post("/api/analysis/export/object", {
+    if (!apiReady()) return;
+    api().post("/api/analysis/export/object", {
       dataset_id: getSelectValue("modelSelect"),
       kind: target.kind,
       table: target.table,
@@ -2392,23 +2395,23 @@ import { state } from "../core/state.js";
       mode: mode
     }).then(function (data) {
       if (!data.path) return;
-      app.toast("Export: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
-    }).catch(app.reportError);
+      toast("Export: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
+    }).catch(reportError);
   }
 
   function analysisExportUses(target) {
-    if (!app.apiReady()) return;
-    app.api().post("/api/analysis/export/uses", {
+    if (!apiReady()) return;
+    api().post("/api/analysis/export/uses", {
       dataset_id: getSelectValue("modelSelect"),
       kind: target.kind,
       table: target.table,
       name: target.name
     }).then(function (data) {
       if (!data.path) return;
-      app.toast("Export: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
-    }).catch(app.reportError);
+      toast("Export: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" }).catch(function () {});
+    }).catch(reportError);
   }
 
   function analysisOpenTableMExpression(target) {
@@ -2498,7 +2501,7 @@ import { state } from "../core/state.js";
       return item.name;
     });
     if (!names.length) {
-      app.toast("No isAvailableInMdx columns");
+      toast("No isAvailableInMdx columns");
       return;
     }
     copyTextValue(names.join("\n"));
@@ -2722,7 +2725,7 @@ import { state } from "../core/state.js";
 
   function analysisLineageFetchGraph(target) {
     var datasetId = getSelectValue("modelSelect");
-    if (!datasetId || !app.apiReady()) {
+    if (!datasetId || !apiReady()) {
       return Promise.reject(new Error("Run the analysis first"));
     }
     var path = "/api/analysis/lineage?dataset_id=" +
@@ -2731,7 +2734,7 @@ import { state } from "../core/state.js";
       "&table=" + encodeURIComponent(target.table) +
       "&name=" + encodeURIComponent(target.name) +
       "&direction=both&category=all&outline_mode=compact&depth=4";
-    return app.api().get(path);
+    return api().get(path);
   }
 
   export function analysisExportLineageImage(target, format) {
@@ -2743,7 +2746,7 @@ import { state } from "../core/state.js";
       var svg = analysisLineageSvgDocument(graph);
       return (format === "png" ? analysisLineagePngData(svg) : Promise.resolve(svg))
         .then(function (content) {
-          return app.api().post("/api/analysis/lineage/image", {
+          return api().post("/api/analysis/lineage/image", {
             table: target.table,
             name: target.name || target.table,
             format: format,
@@ -2752,10 +2755,10 @@ import { state } from "../core/state.js";
         });
     }).then(function (data) {
       if (!data || !data.path) return;
-      app.toast("Export: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" })
+      toast("Export: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" })
         .catch(function () {});
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   function analysisLineageMermaid(graph) {
@@ -2778,7 +2781,7 @@ import { state } from "../core/state.js";
   }
 
   function analysisCopyMermaid(target) {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     var datasetId = getSelectValue("modelSelect");
     if (!datasetId) return;
     var path = "/api/analysis/lineage?dataset_id=" + encodeURIComponent(datasetId) +
@@ -2786,9 +2789,9 @@ import { state } from "../core/state.js";
       "&table=" + encodeURIComponent(target.table) +
       "&name=" + encodeURIComponent(target.name) +
       "&direction=both&category=all&depth=4";
-    app.api().get(path).then(function (graph) {
+    api().get(path).then(function (graph) {
       copyTextValue(analysisLineageMermaid(graph));
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   export function analysisResetPreview() {
@@ -2823,7 +2826,7 @@ import { state } from "../core/state.js";
     var datasetId = getSelectValue("modelSelect");
     if (!target || !datasetId) return;
     $("#analysisRawStatus").textContent = "Loading preview…";
-    app.startJob({
+    startJob({
       kind: "analysis-preview",
       path: "/api/analysis/preview",
       body: {
@@ -2907,13 +2910,13 @@ import { state } from "../core/state.js";
       "&kind=" + encodeURIComponent(target.kind) +
       "&table=" + encodeURIComponent(target.table) +
       "&name=" + encodeURIComponent(target.name);
-    app.api().get(path).then(function (data) {
+    api().get(path).then(function (data) {
       state.analysisItem = data.details;
       analysisRenderItemDetails();
     }).catch(function (error) {
       $("#analysisItemPane").innerHTML =
         '<p class="helper">' + escapeHtml((error.message)) + "</p>";
-      app.reportError(error);
+      reportError(error);
     });
   }
 
@@ -3230,7 +3233,7 @@ import { state } from "../core/state.js";
   function analysisFetchRawMetadata(target, onDone, onError) {
     var datasetId = getSelectValue("modelSelect");
     if (!datasetId) return;
-    app.startJob({
+    startJob({
       kind: "analysis-raw-metadata",
       path: "/api/analysis/raw-metadata",
       body: {
@@ -3539,7 +3542,7 @@ import { state } from "../core/state.js";
   export function analysisLoadLineage() {
     var target = state.analysisLineageTarget;
     var datasetId = getSelectValue("modelSelect");
-    if (!target || !datasetId || !app.apiReady()) return;
+    if (!target || !datasetId || !apiReady()) return;
     $("#analysisLineageNodes").innerHTML = "";
     $("#analysisLineageEdges").innerHTML = "";
     $("#analysisLineageTreeEdges").innerHTML = "";
@@ -3554,14 +3557,14 @@ import { state } from "../core/state.js";
       "&category=" + encodeURIComponent(state.analysisLineageCategory) +
       "&outline_mode=" + encodeURIComponent(state.analysisLineageOutlineMode) +
       "&depth=" + depth;
-    app.api().get(path).then(function (data) {
+    api().get(path).then(function (data) {
       state.analysisLineage = data;
       $("#analysisLineageSub").textContent = analysisLineageSubtitle();
       analysisLineageRender();
     }).catch(function (error) {
       state.analysisLineage = null;
       analysisLineageShowEmpty("Lineage could not be loaded", (error.message));
-      app.reportError(error);
+      reportError(error);
     });
   }
 
@@ -5133,9 +5136,9 @@ import { state } from "../core/state.js";
     }
     if (state.reportLoading[reportId]) return;
     var datasetId = getSelectValue("modelSelect");
-    if (!datasetId || !app.apiReady()) return;
+    if (!datasetId || !apiReady()) return;
     state.reportLoading[reportId] = true;
-    app.api().get(
+    api().get(
       "/api/analysis/report-detail?dataset_id=" + encodeURIComponent(datasetId) +
       "&report_id=" + encodeURIComponent(reportId)
     ).then(function (data) {
@@ -5145,7 +5148,7 @@ import { state } from "../core/state.js";
       else analysisRender();
     }).catch(function (error) {
       state.reportLoading[reportId] = false;
-      app.addLog("Report details could not be loaded: " + error.message, "warn");
+      addLog("Report details could not be loaded: " + error.message, "warn");
       if (!onDone) analysisRender();
     });
   }
@@ -7171,9 +7174,9 @@ import { state } from "../core/state.js";
   }
 
   export function analysisRun() {
-    if (!app.apiReady()) return;
+    if (!apiReady()) return;
     if (!getSelectValue("wsSelect") || !getSelectValue("modelSelect")) {
-      app.toast("Choose a workspace and semantic model first");
+      toast("Choose a workspace and semantic model first");
       return;
     }
     state.analysisRunning = true;
@@ -7181,7 +7184,7 @@ import { state } from "../core/state.js";
     var target = state.analysisTarget;
     $("#stopAnalyze").hidden = false;
     $("#analyzeSummary").textContent = "Analyzing the semantic model…";
-    app.startJob({
+    startJob({
       kind: "analysis",
       path: "/api/analysis/run",
       body: analysisPayload(),
@@ -7193,7 +7196,7 @@ import { state } from "../core/state.js";
         var same = target === getSelectValue("modelSelect");
         state.analysisTarget = null;
         if (!same) {
-          app.toast("Analysis finished for a previous model and was not applied.");
+          toast("Analysis finished for a previous model and was not applied.");
           analysisRender();
           return;
         }
@@ -7211,15 +7214,15 @@ import { state } from "../core/state.js";
   }
 
   export function analysisStop() {
-    if (!state.jobId || !app.apiReady()) return;
-    app.api().post("/api/jobs/" + encodeURIComponent(state.jobId) + "/cancel", {})
-      .then(function () { app.toast("Stop request sent"); })
-      .catch(app.reportError);
+    if (!state.jobId || !apiReady()) return;
+    api().post("/api/jobs/" + encodeURIComponent(state.jobId) + "/cancel", {})
+      .then(function () { toast("Stop request sent"); })
+      .catch(reportError);
   }
 
   export function analysisExport() {
-    if (!app.apiReady() || !getSelectValue("modelSelect")) {
-      app.toast("Choose a semantic model first");
+    if (!apiReady() || !getSelectValue("modelSelect")) {
+      toast("Choose a semantic model first");
       return;
     }
     var tab = state.analysisTab || "all";
@@ -7227,16 +7230,16 @@ import { state } from "../core/state.js";
         tab !== "relationships" && tab !== "dax" && tab !== "m" &&
         tab !== "bestpractice" && tab !== "unloaded" && tab !== "health" &&
         tab !== "roles") {
-      app.toast("Coming soon");
+      toast("Coming soon");
       return;
     }
-    app.api().post("/api/analysis/export", {
+    api().post("/api/analysis/export", {
       dataset_id: getSelectValue("modelSelect"),
       tab: tab
     }).then(function (data) {
-      app.toast("Export: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" })
+      toast("Export: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" })
         .catch(function () {});
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 

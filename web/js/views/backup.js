@@ -1,6 +1,5 @@
 // Halaman Backup & Restore: definisi model/report dan pemulihannya.
 
-import { app } from "../core/app_api.js";
 import {
   getSelectValue,
   setSelectOptions,
@@ -9,6 +8,10 @@ import {
 import { $, escapeHtml } from "../core/dom.js";
 import { fmtInt, sizeText } from "../core/format.js";
 import { state } from "../core/state.js";
+import { api, apiReady } from "../core/api.js";
+import { toast } from "../core/ui.js";
+import { startJob, reportError } from "../core/jobs.js";
+import { openFolderPicker, parentDir } from "../core/files.js";
 
 var multi = { kind: "model", trigger: null, bound: false };
 
@@ -243,13 +246,13 @@ export function backupRerender() {
 }
 
 export function backupLoadState(folder) {
-  if (!app.apiReady()) return Promise.resolve();
+  if (!apiReady()) return Promise.resolve();
   var suffix = folder ? "?folder=" + encodeURIComponent(folder) : "";
-  return app.api().get("/api/backup/state" + suffix).then(function (data) {
+  return api().get("/api/backup/state" + suffix).then(function (data) {
     backupApplyState(data);
     if (backupState().workspaceId) return backupLoadItems();
     return null;
-  }).catch(app.reportError);
+  }).catch(reportError);
 }
 
 function backupApplyState(data) {
@@ -305,7 +308,7 @@ export function backupLoadItems() {
     return Promise.resolve();
   }
   $("#bakSourceHint").textContent = "Loading items...";
-  return app.api().get(
+  return api().get(
     "/api/backup/workspaces/" + encodeURIComponent(workspaceId) + "/items"
   ).then(function (payload) {
     data.models = payload.models || [];
@@ -320,14 +323,14 @@ export function backupLoadItems() {
       "semantic models" + " · " + fmtInt(data.reports.length) + " " + "reports" +
       ". " + "Click a field to search and check one or more items.";
     backupRenderScope();
-  }).catch(app.reportError);
+  }).catch(reportError);
 }
 
 export function backupPayload() {
   var data = backupState();
   var workspaceId = getSelectValue("bakWorkspace");
   if (!workspaceId) {
-    app.toast("Choose a workspace first.");
+    toast("Choose a workspace first.");
     return null;
   }
   var items = [];
@@ -349,12 +352,12 @@ export function backupPayload() {
     }
   });
   if (!items.length) {
-    app.toast("Select at least one item.");
+    toast("Select at least one item.");
     return null;
   }
   var folder = $("#bakFolder").value.trim();
   if (!folder) {
-    app.toast("Choose a destination folder.");
+    toast("Choose a destination folder.");
     return null;
   }
   var workspace = data.workspaces.filter(function (row) {
@@ -376,7 +379,7 @@ export function runBackup() {
   $("#bakRunLabel").textContent = "Running backup...";
   $("#bakRunPct").textContent = "0%";
   $("#bakBar").style.width = "0%";
-  app.startJob({
+  startJob({
     path: "/api/backup/run",
     body: payload,
     label: "Backup model & report",
@@ -386,7 +389,7 @@ export function runBackup() {
       if (snapshot && snapshot.status === "done" && snapshot.result) {
         backupRenderResult(snapshot.result);
         backupLoadState(payload.folder);
-        app.toast("Backup finished.");
+        toast("Backup finished.");
       }
     }
   });
@@ -468,7 +471,7 @@ export function backupOpenFolder() {
   var data = backupState();
   var target = (data.result && data.result.run_dir) || data.folder;
   if (!target) return;
-  app.api().post("/api/files/open", { path: target, mode: "open" }).catch(app.reportError);
+  api().post("/api/files/open", { path: target, mode: "open" }).catch(reportError);
 }
 
 // -- restore --------------------------------------------------------------
@@ -530,12 +533,12 @@ function restoreLoadTargets() {
     restoreRenderTargets();
     return Promise.resolve();
   }
-  return app.api().get(
+  return api().get(
     "/api/backup/restore/state?workspace_id=" + encodeURIComponent(workspaceId)
   ).then(function (data) {
     restore.targets = data.targets || { models: [], reports: [] };
     restoreRenderTargets();
-  }).catch(app.reportError);
+  }).catch(reportError);
 }
 
 export function runRestore() {
@@ -543,18 +546,18 @@ export function runRestore() {
   var restore = restoreData();
   var file = restoreSelectedFile();
   if (!file) {
-    app.toast("Choose a backup file first.");
+    toast("Choose a backup file first.");
     return;
   }
   var workspaceId = getSelectValue("rstWorkspace");
   if (!workspaceId) {
-    app.toast("Choose a target workspace first.");
+    toast("Choose a target workspace first.");
     return;
   }
   var overwrite = $("#rstOverwrite").checked;
   var targetId = overwrite ? getSelectValue("rstTarget") : "";
   if (overwrite && !targetId) {
-    app.toast("Choose the target item to overwrite.");
+    toast("Choose the target item to overwrite.");
     return;
   }
   if (overwrite) {
@@ -588,7 +591,7 @@ export function runRestore() {
   $("#rstRunLabel").textContent = "Running restore...";
   $("#rstRunPct").textContent = "0%";
   $("#rstBar").style.width = "0%";
-  app.startJob({
+  startJob({
     path: "/api/backup/restore/run",
     body: payload,
     label: "Restore model & report",
@@ -598,7 +601,7 @@ export function runRestore() {
       if (snapshot && snapshot.status === "done" && snapshot.result) {
         restoreRenderResult(snapshot.result);
         backupLoadState(data.folder);
-        app.toast("Restore finished.");
+        toast("Restore finished.");
       }
     }
   });
@@ -653,7 +656,7 @@ export function initBackupEvents() {
   if (pick) {
     pick.addEventListener("click", function () {
       var data = backupState();
-      app.openFolderPicker(app.parentDir(data.folder), function (path) {
+      openFolderPicker(parentDir(data.folder), function (path) {
         data.folder = path;
         $("#bakFolder").value = path;
         backupLoadState(path);
@@ -669,10 +672,10 @@ export function initBackupEvents() {
     history.addEventListener("click", function (event) {
       var target = event.target.closest("[data-path]");
       if (!target) return;
-      app.api().post("/api/files/open", {
+      api().post("/api/files/open", {
         path: target.dataset.path,
         mode: "open"
-      }).catch(app.reportError);
+      }).catch(reportError);
     });
   }
   var file = $("#rstFile");

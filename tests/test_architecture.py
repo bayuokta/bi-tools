@@ -606,24 +606,31 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("GROUP_ORDER", core)
         self.assertNotIn("sqlite3", core)
 
-    def test_view_modules_use_app_bridge_for_ui_helpers(self) -> None:
-        """Helper app.js harus diakses lewat ``app.*``, bukan identifier bebas.
+    def test_view_modules_do_not_use_app_bridge(self) -> None:
+        """Helper lintas view dipakai lewat impor core, bukan objek app global."""
 
-        Termasuk referensi tanpa pemanggilan seperti ``.catch(reportError)``
-        yang tidak tertangkap pemeriksaan ``nama(`` biasa.
-        """
-
-        app_api = (ROOT / "web" / "js" / "core" / "app_api.js").read_text(
-            encoding="utf-8"
+        self.assertFalse(
+            (ROOT / "web" / "js" / "core" / "app_api.js").exists(),
+            "app_api.js sudah dihapus; view harus mengimpor modul core langsung",
         )
-        names = sorted(
-            set(re.findall(r'^\s+(\w+): missing\("', app_api, re.M)) - {"api"}
-        )
-        self.assertTrue(names)
+        helpers = {
+            "toast",
+            "setChip",
+            "api",
+            "apiReady",
+            "addLog",
+            "startJob",
+            "reportError",
+            "showView",
+            "applyWorkflowPhases",
+            "loadOutputs",
+            "openFolderPicker",
+            "parentDir",
+        }
         for path in (ROOT / "web" / "js" / "views").rglob("*.js"):
             text = path.read_text(encoding="utf-8")
-            # Buang template/string/komentar agar teks seperti "/api/..." tidak
-            # dianggap kode.
+            self.assertNotIn("app_api.js", text)
+            # Buang template/string/komentar agar "/api/..." tidak dianggap kode.
             code = re.sub(r"`(?:[^`\\]|\\.)*`", '""', text, flags=re.S)
             code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
             code = re.sub(r"'(?:[^'\\]|\\.)*'", "''", code)
@@ -641,18 +648,22 @@ class WebLayerTests(unittest.TestCase):
                     alias = part.strip().split(" as ")[-1].strip()
                     if alias:
                         imports.add(alias)
-            for name in names:
-                if name in local or name in imports:
+            for name in helpers:
+                if name not in code or name in local:
                     continue
-                bare = re.search(
-                    r"(?<![.\w])" + re.escape(name) + r"\b(?!\s*:)", code
+                self.assertIn(
+                    name,
+                    imports,
+                    f"{path.relative_to(ROOT).as_posix()} memakai {name} "
+                    "tanpa impor dari js/core",
                 )
-                if bare is None:
-                    continue
-                self.fail(
-                    f"{path.relative_to(ROOT).as_posix()} memakai "
-                    f"{name} tanpa app.* (helper ada di app.js)"
-                )
+        app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        for name in helpers:
+            self.assertNotIn(
+                f"function {name}(",
+                app,
+                f"app.js tidak boleh mendefinisikan {name} lagi",
+            )
 
     def test_main_actions_do_not_preblock_stale_jobs(self) -> None:
         """Guard job lokal di view membuat job basi tidak bisa pulih."""
@@ -682,12 +693,14 @@ class WebLayerTests(unittest.TestCase):
             )
 
     def test_job_start_recovers_from_stale_local_state(self) -> None:
-        app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("function clearJobState(", app)
-        self.assertIn(
-            'api().get("/api/jobs/" + encodeURIComponent(pending))', app
+        jobs = (ROOT / "web" / "js" / "core" / "jobs.js").read_text(
+            encoding="utf-8"
         )
-        self.assertIn("startJob(options);", app)
+        self.assertIn("function clearJobState(", jobs)
+        self.assertIn(
+            'api().get("/api/jobs/" + encodeURIComponent(pending))', jobs
+        )
+        self.assertIn("startJob(options);", jobs)
 
     def test_partition_helpers_live_in_partition_module(self) -> None:
         partition = (ROOT / "web" / "js" / "views" / "partitions-lineage.js").read_text(

@@ -1,9 +1,11 @@
-import { app } from "../core/app_api.js";
 import { getSelectValue, setSelectOptions } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
 import { fmtInt } from "../core/format.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
+import { api, apiReady } from "../core/api.js";
+import { toast, setChip } from "../core/ui.js";
+import { addLog, startJob, reportError } from "../core/jobs.js";
 
   var PARTITION_CHEVRON = icon("chevron-right", "od-icon", 2);
 
@@ -163,8 +165,8 @@ import { state } from "../core/state.js";
   }
 
   export function partitionLoadState() {
-    if (!app.apiReady()) return Promise.resolve();
-    return app.api().get("/api/partitions/state").then(function (data) {
+    if (!apiReady()) return Promise.resolve();
+    return api().get("/api/partitions/state").then(function (data) {
       state.partitionStateLoaded = true;
       setSelectOptions(
         "partitionWsSelect",
@@ -175,7 +177,7 @@ import { state } from "../core/state.js";
       );
       setSelectOptions("partitionDatasetSelect", [], "Choose a semantic model…");
       var missing = data.credentials_missing || [];
-      app.setChip(
+      setChip(
         $("#partitionSourceChip"),
         missing.length ? "warn" : "idle",
         missing.length
@@ -186,7 +188,7 @@ import { state } from "../core/state.js";
       partitionRender();
       return data;
     }).catch(function (error) {
-      app.addLog("Partition catalog could not be read: " + error.message, "warn");
+      addLog("Partition catalog could not be read: " + error.message, "warn");
     });
   }
 
@@ -196,13 +198,13 @@ import { state } from "../core/state.js";
     state.partitionLoaded = false;
     state.partitionSelected = {};
     state.partitionOpen = {};
-    if (!workspaceId || !app.apiReady()) {
+    if (!workspaceId || !apiReady()) {
       setSelectOptions("partitionDatasetSelect", [], "Choose a semantic model…");
       partitionRender();
       return Promise.resolve();
     }
     setSelectOptions("partitionDatasetSelect", [], "Loading semantic models…");
-    return app.api().get(
+    return api().get(
       "/api/partitions/workspaces/" + encodeURIComponent(workspaceId) + "/datasets"
     ).then(function (data) {
       setSelectOptions(
@@ -216,7 +218,7 @@ import { state } from "../core/state.js";
       return data;
     }).catch(function (error) {
       setSelectOptions("partitionDatasetSelect", [], "Choose a semantic model…");
-      app.reportError(error);
+      reportError(error);
     });
   }
 
@@ -235,7 +237,7 @@ import { state } from "../core/state.js";
     $("#partitionSummary").textContent =
       fmtInt(rows.length) + " partitions · " +
       fmtInt(Object.keys(tables).length) + " tables · " + stamp;
-    app.setChip($("#partitionSourceChip"), "ok", "Loaded via XMLA");
+    setChip($("#partitionSourceChip"), "ok", "Loaded via XMLA");
     var warnings = result.warnings || [];
     $("#partitionHint").textContent = warnings.length
       ? warnings.map(tr).join(" · ")
@@ -328,7 +330,7 @@ import { state } from "../core/state.js";
   export function partitionOpenConfirm() {
     var selected = partitionSelectedRows();
     if (!selected.length) {
-      app.toast("Select at least one partition first");
+      toast("Select at least one partition first");
       return;
     }
     $("#partitionDialogCount").textContent =
@@ -369,12 +371,12 @@ import { state } from "../core/state.js";
     var selected = partitionSelectedRows();
     if (!selected.length) {
       partitionCloseDialog();
-      app.toast("Select at least one partition first");
+      toast("Select at least one partition first");
       return;
     }
     partitionCloseDialog();
     state.partitionRunning = true;
-    app.startJob({
+    startJob({
       kind: "partitions-refresh",
       path: "/api/partitions/refresh",
       body: {
@@ -392,7 +394,7 @@ import { state } from "../core/state.js";
         state.partitionRunning = false;
         if (snapshot.result) {
           partitionApply(snapshot.result);
-          app.toast(((snapshot.result.refresh || {}).message) ||
+          toast(((snapshot.result.refresh || {}).message) ||
             "Partition refresh completed.");
         }
       }
@@ -403,11 +405,11 @@ import { state } from "../core/state.js";
     var workspaceId = getSelectValue("partitionWsSelect");
     var datasetId = getSelectValue("partitionDatasetSelect");
     if (!workspaceId || !datasetId) {
-      app.toast("Choose a workspace and semantic model first");
+      toast("Choose a workspace and semantic model first");
       return;
     }
     state.partitionRunning = true;
-    app.startJob({
+    startJob({
       kind: "partitions-inventory",
       path: "/api/partitions/inventory",
       body: { workspace_id: workspaceId, dataset_id: datasetId },
@@ -470,9 +472,9 @@ import { state } from "../core/state.js";
     return String(type || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
   }
   export function lineageLoadState() {
-    if (!app.apiReady()) return Promise.resolve();
+    if (!apiReady()) return Promise.resolve();
     if (state.lineageStatePromise) return state.lineageStatePromise;
-    state.lineageStatePromise = app.api().get("/api/lineage/state").then(function (data) {
+    state.lineageStatePromise = api().get("/api/lineage/state").then(function (data) {
       state.lineageHasDb = Boolean(data.readable);
       state.lineageStateReady = true;
       state.depth = Number(data.depth || 3);
@@ -536,7 +538,7 @@ import { state } from "../core/state.js";
       $("#exportPng").disabled = true;
       return data;
     }).catch(function (error) {
-      app.addLog("Lineage status could not be read: " + error.message, "warn");
+      addLog("Lineage status could not be read: " + error.message, "warn");
     }).finally(function () {
       state.lineageStatePromise = null;
     });
@@ -545,14 +547,14 @@ import { state } from "../core/state.js";
 
   function lineageSearchQuery(query, workspace, type) {
     if (!state.lineageHasDb) {
-      app.toast("The lineage database is not ready; run Data sync first");
+      toast("The lineage database is not ready; run Data sync first");
       return Promise.resolve();
     }
     if (!query && !workspace && !type) {
-      app.toast("Enter a keyword or filter first");
+      toast("Enter a keyword or filter first");
       return Promise.resolve();
     }
-    return app.api().get(
+    return api().get(
       "/api/lineage/search?q=" + encodeURIComponent(query) +
       "&workspace=" + encodeURIComponent(workspace) +
       "&type=" + encodeURIComponent(type) +
@@ -561,11 +563,11 @@ import { state } from "../core/state.js";
       lineageRenderResults(data.results || []);
       if (data.message) $("#lineageCount").textContent = (data.message);
       return data;
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   export function lineageSearch() {
-    if (!app.apiReady()) return Promise.resolve();
+    if (!apiReady()) return Promise.resolve();
     var query = $("#lineageSearch").value.trim();
     var workspace = $("#lineageWorkspace").value.trim();
     var type = getSelectValue("lineageType") || "";
@@ -605,8 +607,8 @@ import { state } from "../core/state.js";
   }
 
   export function lineageOpen(nodeId) {
-    if (!nodeId || !app.apiReady()) return Promise.resolve();
-    return app.api().get(
+    if (!nodeId || !apiReady()) return Promise.resolve();
+    return api().get(
       "/api/lineage/node/" + encodeURIComponent(nodeId) +
       "?direction=" + encodeURIComponent(state.direction) +
       "&depth=" + encodeURIComponent(state.depth)
@@ -640,7 +642,7 @@ import { state } from "../core/state.js";
         item.setAttribute("aria-pressed", String(item.dataset.id === state.rootId));
       });
       return data;
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
   export function applyLineageZoom() {
@@ -909,7 +911,7 @@ import { state } from "../core/state.js";
     if (makeRoot) {
       makeRoot.addEventListener("click", function () {
         lineageOpen(state.selectedId);
-        app.toast("Lineage root updated");
+        toast("Lineage root updated");
       });
     }
     $$("#lineageDetail [data-lineage-node]").forEach(function (button) {
@@ -1050,33 +1052,33 @@ import { state } from "../core/state.js";
 
   export function lineageExportImage(format) {
     if (!state.rootId) {
-      app.toast("Choose a lineage node first");
+      toast("Choose a lineage node first");
       return;
     }
     if (!lineageVisibleNodes(state.lineageGraph).length) {
-      app.toast("No nodes match the current filter");
+      toast("No nodes match the current filter");
       return;
     }
     var svg = lineageSvgDocument();
     if (!svg) {
-      app.toast("No lineage data");
+      toast("No lineage data");
       return;
     }
     var send = function (payload) {
-      app.api().post("/api/lineage/image", {
+      api().post("/api/lineage/image", {
         node_id: state.rootId,
         direction: state.direction,
         depth: state.depth,
         format: format,
         data: payload
       }).then(function (data) {
-        app.toast(format.toUpperCase() + ": " + data.path);
-        app.api().post("/api/files/open", { path: data.path, mode: "open" })
+        toast(format.toUpperCase() + ": " + data.path);
+        api().post("/api/files/open", { path: data.path, mode: "open" })
           .catch(function () {});
-      }).catch(app.reportError);
+      }).catch(reportError);
     };
     if (format === "png") {
-      analysisLineagePngData(svg).then(send).catch(app.reportError);
+      analysisLineagePngData(svg).then(send).catch(reportError);
     } else {
       send(svg);
     }
@@ -1084,17 +1086,17 @@ import { state } from "../core/state.js";
 
   export function lineageExport() {
     if (!state.rootId) {
-      app.toast("Choose a lineage node first");
+      toast("Choose a lineage node first");
       return;
     }
-    app.api().post("/api/lineage/export", {
+    api().post("/api/lineage/export", {
       node_id: state.rootId,
       direction: state.direction,
       depth: state.depth
     }).then(function (data) {
-      app.toast("CSV: " + data.path);
-      app.api().post("/api/files/open", { path: data.path, mode: "open" })
+      toast("CSV: " + data.path);
+      api().post("/api/files/open", { path: data.path, mode: "open" })
         .catch(function () {});
-    }).catch(app.reportError);
+    }).catch(reportError);
   }
 
