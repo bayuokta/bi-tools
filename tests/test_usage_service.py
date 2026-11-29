@@ -25,6 +25,7 @@ from core.lineage_store import (
 from core.model import LiveModel
 from core.report_catalog import save_report_catalog
 from core.report_usage import ReportUsage, UsageRecord
+from core.analysis_workbook import write_workbook
 from core.usage_service import (
     STATUS_BLOCKER,
     STATUS_UNKNOWN,
@@ -59,7 +60,6 @@ from core.usage_service import (
     scan_reports,
     snapshot_from_connection,
     verdict,
-    write_workbook,
 )
 from core.usage_store import (
     field_usage,

@@ -21,13 +21,13 @@ from core.best_practice import build_best_practice
 from core.model_health import build_health
 from core.pbix import ROOT
 from core.requests import AnalysisRequest
+from core.analysis_workbook import write_workbook
 from core.usage_service import (
     analyze_dataset,
     discover_reports,
     format_bytes,
     output_file_name,
     resolve_names,
-    write_workbook,
 )
 
 

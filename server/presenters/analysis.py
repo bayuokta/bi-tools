@@ -47,6 +47,7 @@ from core.usage_store import initialize as initialize_usage, report_detail
 from core.model_health import broken_visual_counts, build_health
 from core.paths import outputs_dir
 from core.requests import AnalysisRequest
+from core.analysis_workbook import write_workbook
 from core.usage_service import (
     analysis_use_count,
     analyze_dataset,
@@ -57,7 +58,6 @@ from core.usage_service import (
     report_url,
     resolve_names,
     snapshot_from_connection,
-    write_workbook,
 )
 from core.xmla_client import XmlaError, open_client, workspace_endpoint
 from core.raw_metadata import (
