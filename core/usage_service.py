@@ -89,10 +89,22 @@ from .xmla_client import XmlaError, open_client, workspace_endpoint
 Log = Callable[[str], None]
 Progress = Callable[[int, int, str], None]
 
-STATUS_UNUSED = "Unused"
-STATUS_USED = "Used"
-STATUS_BLOCKER = "Must keep"
-STATUS_UNKNOWN = "Needs review"
+from .analysis_common import (  # noqa: F401 - re-export pemakai lama
+    DATA_TYPE_DISPLAY,
+    STATUS_BLOCKER,
+    STATUS_UNKNOWN,
+    STATUS_UNUSED,
+    STATUS_USED,
+    UNCOUNTED_REF_KINDS,
+    UNCOUNTED_USAGE_KINDS,
+    analysis_use_count,
+    display_data_type,
+    format_bytes,
+    is_counted_record,
+    is_counted_reference,
+    report_url,
+)
+
 COVERAGE_MODEL_ONLY = "reports not included · model metadata only"
 
 BLOCKING_KINDS = {
@@ -152,24 +164,6 @@ BEST_PRACTICE_RULE_COLUMNS = [
 
 def _silent(message: str) -> None:
     """Log default: tidak menampilkan apa pun."""
-
-
-def format_bytes(value: Any) -> str:
-    """Ringkas binary size: 0 B, 1.4 KB, 20.3 MB."""
-    try:
-        size = float(value or 0)
-    except (TypeError, ValueError):
-        return "-"
-    if size <= 0:
-        return "0 B"
-    units = ("B", "KB", "MB", "GB", "TB")
-    index = 0
-    while size >= 1024 and index < len(units) - 1:
-        size /= 1024
-        index += 1
-    if index == 0:
-        return f"{int(size)} B"
-    return f"{size:.1f} {units[index]}"
 
 
 def normalize_report_format(value: Any) -> str:
@@ -388,63 +382,6 @@ class ModelReference:
 
 
 # Pemakaian yang tidak dihitung di kolom "Uses" (tetap disimpan di detail).
-UNCOUNTED_REF_KINDS = frozenset({"langkah M", "column permission"})
-UNCOUNTED_USAGE_KINDS = frozenset({"sort"})
-
-
-DATA_TYPE_DISPLAY = {
-    "string": "Text",
-    "int64": "Integer",
-    "double": "Double",
-    "decimal": "Decimal",
-    "boolean": "Boolean",
-    "datetime": "DateTime",
-    "date": "Date",
-    "binary": "Binary",
-    "unknown": "Unknown",
-    "variant": "Variant",
-    "automatic": "Automatic",
-}
-
-
-def display_data_type(value: Any) -> str:
-    text = str(value or "")
-    return DATA_TYPE_DISPLAY.get(text.strip().casefold(), text)
-
-
-def is_counted_reference(reference: Any) -> bool:
-    if isinstance(reference, Mapping):
-        kind = reference.get("kind")
-    else:
-        kind = getattr(reference, "kind", "")
-    return str(kind or "") not in UNCOUNTED_REF_KINDS
-
-
-def is_counted_record(record: Mapping[str, Any]) -> bool:
-    return str(record.get("usage_kind") or "") not in UNCOUNTED_USAGE_KINDS
-
-
-def analysis_use_count(analysis: Any) -> int:
-    """Pemakaian report + rujukan model langsung (depth <= 1).
-
-    Memakai properti ``use_count`` objek analisa; objek tiruan tanpa properti
-    (mis. payload uji) dihitung dengan rumus yang sama.
-    """
-    value = getattr(analysis, "use_count", None)
-    if value is not None:
-        return int(value)
-    records = [
-        row
-        for row in (getattr(analysis, "report_records", []) or [])
-        if is_counted_record(row)
-    ]
-    refs = [
-        ref
-        for ref in (getattr(analysis, "model_refs", []) or [])
-        if is_counted_reference(ref)
-        and int(getattr(ref, "depth", 1) or 1) <= 1
-    ]
-    return len(records) + len(refs)
 
 
 @dataclass
@@ -2927,15 +2864,6 @@ def measure_rows(result: AnalysisResult) -> list[dict[str, Any]]:
             }
         )
     return rows
-
-
-def report_url(workspace_id: str, report_id: str) -> str:
-    """URL report Power BI Service (untuk tombol buka report di GUI)."""
-    workspace = str(workspace_id or "").strip()
-    report = str(report_id or "").strip()
-    if not workspace or not report:
-        return ""
-    return f"https://app.powerbi.com/groups/{workspace}/reports/{report}"
 
 
 def output_file_name(dataset_name: str, dataset_id: str) -> str:

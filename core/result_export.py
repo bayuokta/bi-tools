@@ -27,7 +27,7 @@ from .export_common import (
 from .export_status import effective_status_map, relationship_status_map
 from .relationship_export import cardinality_text
 from .metadata_common import write_sheet
-from .usage_service import (
+from .analysis_common import (
     STATUS_BLOCKER,
     STATUS_USED,
     display_data_type,
@@ -86,7 +86,7 @@ def _filter_parts(detail: Any) -> tuple[str, str]:
 
 
 def _report_urls(result: Any) -> dict[str, str]:
-    from .usage_service import report_url
+    from .analysis_common import report_url
 
     return {
         str(row.get("report_id") or ""): report_url(

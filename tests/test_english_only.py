@@ -46,10 +46,12 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_verdict_statuses_are_english(self) -> None:
         usage = (ROOT / "core" / "usage_service.py").read_text(encoding="utf-8")
+        common = (ROOT / "core" / "analysis_common.py").read_text(encoding="utf-8")
         for value in ("Unused", "Used", "Must keep", "Needs review"):
-            self.assertIn(f'"{value}"', usage)
-        self.assertNotIn('STATUS_UNUSED = "Tidak dipakai"', usage)
-        self.assertNotIn('STATUS_BLOCKER = "Wajib dipertahankan"', usage)
+            self.assertIn(f'"{value}"', common)
+        self.assertNotIn('STATUS_UNUSED = "Tidak dipakai"', common)
+        self.assertNotIn('STATUS_BLOCKER = "Wajib dipertahankan"', common)
+        self.assertIn("analysis_common", usage)
 
 
 # Kata Indonesia yang khas; sengaja tanpa kata yang juga Bahasa Inggris

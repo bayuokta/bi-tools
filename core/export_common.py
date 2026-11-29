@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping
 
-from .usage_service import (
+from .analysis_common import (
     STATUS_BLOCKER,
     STATUS_UNKNOWN,
     STATUS_UNUSED,

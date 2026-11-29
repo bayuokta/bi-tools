@@ -26,7 +26,7 @@ from .export_common import (
 from .export_status import effective_status_map
 from .m_lineage import parse_let, strip_comments
 from .metadata_common import write_sheet
-from .usage_service import STATUS_BLOCKER, STATUS_USED, display_data_type
+from .analysis_common import STATUS_BLOCKER, STATUS_USED, display_data_type
 
 TABLE_RESULT_COLUMNS = [
     "Table_name",

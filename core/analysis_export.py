@@ -20,7 +20,7 @@ import pandas as pd
 
 from .errors import ExtractionError
 from .metadata_common import write_sheet
-from .usage_service import format_bytes
+from .analysis_common import format_bytes
 
 ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 IMAGE_FORMATS = {"svg": ".svg", "png": ".png"}

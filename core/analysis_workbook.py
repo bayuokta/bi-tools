@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .analysis_common import display_data_type, format_bytes
 from .best_practice import build_best_practice
 from .metadata_common import write_sheet
 from .model_health import build_health
@@ -24,8 +25,6 @@ from .usage_service import (
     REPORT_USAGE_COLUMNS,
     UNRESOLVED_COLUMNS,
     AnalysisResult,
-    display_data_type,
-    format_bytes,
 )
 
 
