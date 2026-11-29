@@ -78,7 +78,7 @@ class PartitionServiceTests(unittest.TestCase):
         with patch(
             "core.partition_service.cli_argv",
             return_value=["bi-tools-cli.exe", "partition", "--dmv-json"],
-        ), patch("core.partition_service.subprocess.run", return_value=completed) as run:
+        ), patch("core.cli_process.subprocess.run", return_value=completed) as run:
             rows = _dmv_rows_subprocess("powerbi://endpoint", "Model", tokens)
         command = run.call_args.args[0]
         self.assertNotIn("secret-token", " ".join(command))

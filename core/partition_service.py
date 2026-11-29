@@ -15,13 +15,15 @@ menjadi argumen baris perintah atau file.
 from __future__ import annotations
 
 import json
-import os
-import subprocess
-import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from .auth import POWERBI_SCOPE, EntraTokens, ServicePrincipal
+from .auth import EntraTokens, ServicePrincipal
+from .cli_process import (
+    run_json as _run_json_process,
+    run_stream as _run_stream_process,
+    token_payload as _token_payload,
+)
 from .column_stats import STORAGE_DMV, partition_row_counts
 from .errors import ExtractionError
 from .partition_plan import (
@@ -29,7 +31,7 @@ from .partition_plan import (
     normalize_refresh_type,
     partitions_from_payload,
 )
-from .paths import APP_DIR, cli_argv
+from .paths import cli_argv
 from .xmla_client import workspace_endpoint
 
 Log = Callable[[str], None]
@@ -48,13 +50,6 @@ def _endpoint(principal: ServicePrincipal, workspace_name: str) -> str:
     return workspace_endpoint(principal.tenant_id or "myorg", workspace_name)
 
 
-def _token_payload(tokens: EntraTokens | None, interactive: bool = False) -> dict[str, Any]:
-    if interactive or tokens is None:
-        return {"interactive": True}
-    token = tokens.get(POWERBI_SCOPE)
-    return {"token": token.value, "expires_on": token.expires_on}
-
-
 def _cli_command(mode: str, endpoint: str, dataset_name: str) -> list[str]:
     return cli_argv(
         [
@@ -66,90 +61,6 @@ def _cli_command(mode: str, endpoint: str, dataset_name: str) -> list[str]:
             dataset_name,
         ]
     )
-
-
-def _cli_env() -> dict[str, str]:
-    return {**os.environ, "PYTHONIOENCODING": "utf-8"}
-
-
-def _error_line(text: str) -> str:
-    detail = (text or "").strip()
-    line = next((item.strip() for item in detail.splitlines() if item.strip()), "")
-    if line.upper().startswith("ERROR:"):
-        return line[len("ERROR:") :].strip()
-    return line
-
-
-def _run_json_process(
-    command: list[str], payload: str, *, timeout: int | None
-) -> str:
-    """Jalankan proses anak tanpa streaming log (inventaris/DMV)."""
-    completed = subprocess.run(
-        command,
-        input=payload,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        cwd=str(APP_DIR),
-        env=_cli_env(),
-        timeout=timeout,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    if completed.returncode != 0:
-        line = _error_line(completed.stderr or completed.stdout)
-        raise ExtractionError(line or "The CLI process failed without a message.")
-    return completed.stdout or ""
-
-
-def _run_stream_process(
-    command: list[str], payload: str, log: Log, *, timeout: int | None = None
-) -> str:
-    """Jalankan proses anak sambil meneruskan stderr sebagai log job."""
-    process = subprocess.Popen(
-        command,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        cwd=str(APP_DIR),
-        env=_cli_env(),
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    chunks: list[str] = []
-
-    def read_stdout() -> None:
-        try:
-            chunks.append(process.stdout.read() if process.stdout else "")
-        except Exception:  # noqa: BLE001 - proses mungkin ditutup
-            chunks.append("")
-
-    reader = threading.Thread(target=read_stdout, daemon=True)
-    reader.start()
-    errors: list[str] = []
-    try:
-        if process.stdin is not None:
-            try:
-                process.stdin.write(payload)
-                process.stdin.close()
-            except (BrokenPipeError, OSError):
-                pass
-        if process.stderr is not None:
-            for line in process.stderr:
-                text = line.rstrip()
-                if not text:
-                    continue
-                errors.append(text)
-                log(text)
-        process.wait(timeout=timeout)
-    finally:
-        reader.join(timeout=10)
-        if process.poll() is None:
-            process.kill()
-    if process.returncode != 0:
-        line = _error_line("\n".join(errors))
-        raise ExtractionError(line or "The CLI process failed without a message.")
-    return "".join(chunks)
 
 
 def _tom_partitions_subprocess(
