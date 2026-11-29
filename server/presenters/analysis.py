@@ -993,7 +993,7 @@ def _function_row(
         "size": "-",
         "size_bytes": 0,
         "status": str(analysis.status or ""),
-        "uses": len(refs),
+        "uses": analysis_use_count(analysis),
         "direct_refs": len(refs),
         "transitive_refs": 0,
         "reports": 0,

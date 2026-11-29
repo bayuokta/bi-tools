@@ -1246,5 +1246,44 @@ class ServiceModeGuardTests(unittest.TestCase):
         self.assertIn('$("#signOut").addEventListener("click"', text)
 
 
+class DuplicationGuardTests(unittest.TestCase):
+    """Kunci hasil refactor: helper bersama tidak boleh diduplikasi lagi."""
+
+    def test_report_module_reuses_workbook_helpers(self) -> None:
+        text = (ROOT / "core" / "report.py").read_text(encoding="utf-8")
+        self.assertIn("write_sheet", text)
+        self.assertIn("from .metadata_common import", text)
+        self.assertNotIn("def write_sheet(", text)
+        self.assertNotIn("def read_json(", text)
+        metadata = (ROOT / "core" / "metadata_common.py").read_text(encoding="utf-8")
+        self.assertIn("def write_sheet(", metadata)
+        self.assertIn("def read_json(", metadata)
+
+    def test_presenter_uses_shared_use_count(self) -> None:
+        text = (ROOT / "server" / "presenters" / "analysis.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("analysis_use_count", text)
+        self.assertNotIn('"uses": len(', text)
+
+    def test_no_local_database_path_wrappers(self) -> None:
+        for name in ("analysis", "lineage", "partitions", "backup", "metadata"):
+            text = (ROOT / "server" / "presenters" / f"{name}.py").read_text(
+                encoding="utf-8"
+            )
+            self.assertNotIn("def database_path(", text)
+            self.assertNotIn("def _database(", text)
+        shared = (ROOT / "server" / "shared_db.py").read_text(encoding="utf-8")
+        self.assertIn("def active_database_path(", shared)
+
+    def test_capture_probes_all_bookmarks(self) -> None:
+        text = (ROOT / "core" / "pbi_capture" / "capture.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("PROBE_ATTEMPT_LIMIT", text)
+        self.assertIn("PROBE_BUDGET_SECONDS", text)
+        self.assertNotIn("bookmarks[:PROBE_LIMIT]", text)
+
+
 if __name__ == "__main__":
     unittest.main()
