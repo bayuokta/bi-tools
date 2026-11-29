@@ -17,9 +17,9 @@ from core.errors import ExtractionError
 from core.pbi_capture import CaptureCredentials, CaptureOptions
 from core.pbi_capture.credentials import split_roles
 from core.pbix import ROOT
-from core.report import OUT_FILE
+from core.report import MODEL_WORKBOOK_NAME, OUT_FILE
 from core.requests import CaptureRequest, TsdRequest
-from core.tsd import MODEL_WORKBOOK_NAME, run_tsd
+from core.tsd import run_tsd
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

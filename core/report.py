@@ -14,11 +14,10 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 import pandas as pd
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
+from openpyxl.styles import Font, PatternFill
 
 from .errors import ExtractionError
-from .metadata_common import QUERY_AGGREGATE_FUNCTION
+from .metadata_common import QUERY_AGGREGATE_FUNCTION, read_json, write_sheet
 from .pbix import ROOT, display_path
 from .paths import APP_DIR, OUTPUTS_DIR
 
@@ -50,11 +49,6 @@ VISUAL_CALCULATION_KINDS = {"NativeVisualCalculation", "VisualCalculation"}
 
 def _silent(message: str) -> None:
     """Log default: tidak menampilkan apa pun."""
-
-
-def read_json(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8-sig") as fh:
-        return json.load(fh)
 
 
 def clean_literal(value: Any) -> str:
@@ -1199,10 +1193,6 @@ def validate(field_rows: list[dict[str, Any]], tables) -> list[dict[str, Any]]:
 # ----------------------------------------------------------------------------
 # Excel writer
 # ----------------------------------------------------------------------------
-HEADER_FILL = PatternFill("solid", fgColor="1F4E79")
-HEADER_FONT = Font(color="FFFFFF", bold=True)
-THIN = Side(style="thin", color="BFBFBF")
-BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 STATUS_FILLS = {
     "OK": PatternFill("solid", fgColor="E2EFDA"),
     "MEASURE HIDDEN": PatternFill("solid", fgColor="FFF2CC"),
@@ -1211,33 +1201,6 @@ STATUS_FILLS = {
     "TABEL TIDAK ADA": PatternFill("solid", fgColor="F8CBAD"),
     "TIDAK DIVALIDASI": PatternFill("solid", fgColor="D9E1F2"),
 }
-
-
-def write_sheet(writer, df: pd.DataFrame, sheet: str, width_map: dict[str, int] | None = None):
-    df.to_excel(writer, sheet_name=sheet, index=False)
-    ws = writer.sheets[sheet]
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = ws.dimensions
-    ws.row_dimensions[1].height = 28
-
-    for idx, column in enumerate(df.columns, start=1):
-        cell = ws.cell(row=1, column=idx)
-        cell.fill = HEADER_FILL
-        cell.font = HEADER_FONT
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        cell.border = BORDER
-
-        width = (width_map or {}).get(column)
-        if width is None:
-            sample = df[column].astype(str).head(200)
-            longest = max([len(column)] + [min(len(v), 60) for v in sample]) if len(df) else len(column)
-            width = min(max(longest + 2, 10), 70)
-        ws.column_dimensions[get_column_letter(idx)].width = width
-
-    for row in ws.iter_rows(min_row=2, max_row=ws.max_row, max_col=len(df.columns)):
-        for cell in row:
-            cell.alignment = Alignment(vertical="top", wrap_text=False)
-            cell.border = BORDER
 
 
 def run_report(

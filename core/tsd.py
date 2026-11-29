@@ -37,7 +37,6 @@ if TYPE_CHECKING:
 Log = Callable[[str], None]
 
 TEMPLATE_PATH = ROOT / "templates" / "tsd.template.html"
-MODEL_WORKBOOK_NAME = "Semantic_Model_Metadata.xlsx"
 OUT_PREFIX = "TSD_"
 SCREENSHOT_ASSET_DIR = "TSD_assets"
 
