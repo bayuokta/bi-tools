@@ -304,7 +304,7 @@ class DiscoverReportsTests(unittest.TestCase):
         finally:
             close_quietly(conn)
         principal = ServicePrincipal.from_values("t", "c", "s")
-        with patch("core.usage_service.PowerBILineageClient") as client_cls:
+        with patch("core.analysis_scan.PowerBILineageClient") as client_cls:
             client = client_cls.return_value
             client.reports_in_group.return_value = []
             entries, method, notes = discover_reports(
@@ -322,8 +322,8 @@ class DiscoverReportsTests(unittest.TestCase):
     def test_workspace_failure_falls_back_to_lineage(self) -> None:
         principal = ServicePrincipal.from_values("t", "c", "s")
         error = ApiError("GET groups/ws/reports gagal (HTTP 403)", status_code=403)
-        with patch("core.usage_service.PowerBILineageClient") as client_cls, patch(
-            "core.usage_service.reports_using_dataset"
+        with patch("core.analysis_scan.PowerBILineageClient") as client_cls, patch(
+            "core.analysis_scan.reports_using_dataset"
         ) as lineage:
             client = client_cls.return_value
             client.reports_in_group.side_effect = error
@@ -341,8 +341,8 @@ class DiscoverReportsTests(unittest.TestCase):
 
     def test_workspace_only_skips_admin_and_lineage(self) -> None:
         principal = ServicePrincipal.from_values("t", "c", "s")
-        with patch("core.usage_service.PowerBILineageClient") as client_cls, patch(
-            "core.usage_service.reports_using_dataset"
+        with patch("core.analysis_scan.PowerBILineageClient") as client_cls, patch(
+            "core.analysis_scan.reports_using_dataset"
         ) as lineage:
             client = client_cls.return_value
             client.reports_in_group.return_value = [
@@ -393,7 +393,7 @@ class DiscoverReportsTests(unittest.TestCase):
         finally:
             close_quietly(conn)
         principal = ServicePrincipal.from_values("t", "c", "s")
-        with patch("core.usage_service.PowerBILineageClient") as client_cls:
+        with patch("core.analysis_scan.PowerBILineageClient") as client_cls:
             client = client_cls.return_value
             client.reports_in_group.return_value = []
             entries, _method, _notes = discover_reports(
@@ -819,8 +819,8 @@ class DefinitionLoaderTests(unittest.TestCase):
             report_format="PBIR",
             modified_at="2026-01-01T00:00:00Z",
         )
-        with patch("core.usage_service.FabricReportClient") as client_cls, patch(
-            "core.usage_service.fabric_provider", return_value=object()
+        with patch("core.analysis_scan.FabricReportClient") as client_cls, patch(
+            "core.analysis_scan.fabric_provider", return_value=object()
         ):
             client = client_cls.return_value
             client.get_report_definition.return_value = definition()

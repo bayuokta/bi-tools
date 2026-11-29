@@ -286,7 +286,7 @@ class CatalogDiscoveryTests(unittest.TestCase):
 
         principal = UserSession()
         principal.signed_in = True
-        with patch("core.usage_service.PowerBILineageClient", _Client):
+        with patch("core.analysis_scan.PowerBILineageClient", _Client):
             entries, method, notes = discover_reports(
                 principal,
                 dataset_id="ds",

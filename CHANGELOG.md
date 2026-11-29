@@ -9,6 +9,31 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 ## Belum dirilis
 
+### Refactor P2.3 (lanjutan)
+
+- `core\analysis_model.py` memuat dataclass hasil analisa
+  (`ModelReference`, `ColumnAnalysis`, `MeasureAnalysis`,
+  `FunctionAnalysis`, `HierarchyAnalysis`, `AnalysisResult`) sebagai
+  struktur data murni. `usage_service` me-re-export semuanya sehingga
+  pemanggil lama (presenter, CLI, modul ekspor, uji) tidak berubah.
+- `core\analysis_deps.py` memuat pembangun referensi model dan verdict
+  (`measure_references`, `model_references`, `measure_edges`,
+  `find_field_parameter_refs`, `verdict`, `measure_verdict`,
+  `build_function_analyses`, `build_hierarchy_analyses`,
+  `trim_table_dependencies`, `build_analysis`, `m_query_rows`,
+  `relationship_dependency_counts`, plus konstanta `NAMEOF_CALL`,
+  `TABLE_DEPENDENCY_FIELDS`, `ERROR_PARTITION_STATES`) - 1.406 baris.
+- `core\analysis_scan.py` memuat daftar report dan scan definisi
+  (`normalize_report_format`, `ReportEntry`, `discover_reports`,
+  `ScanCounters`, `scan_reports`, `DefinitionLoader`) beserta konstanta
+  format/retry - 702 baris. Uji yang menambal klien kini menunjuk
+  `core.analysis_scan` (seam ikut pindah bersama kodenya).
+- `core\analysis_common.py` menambah alias tipe `Log`/`Progress` supaya
+  kedua modul memakai definisi yang sama.
+- `core\usage_service.py` turun **2.919 -> 744 baris**: tinggal orkestrasi
+  (`analyze_dataset`), snapshot/ringkasan, baris ekspor, dan
+  `resolve_names`.
+
 ### Refactor P3.2
 
 - `web\js\views\analysis-shared.js` memuat konstanta, label, dan helper

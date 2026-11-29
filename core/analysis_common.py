@@ -6,7 +6,10 @@ web dapat memakai konstanta yang sama tanpa menarik dependensi berat.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
+
+Log = Callable[[str], None]
+Progress = Callable[[int, int, str], None]
 
 
 STATUS_UNUSED = "Unused"
