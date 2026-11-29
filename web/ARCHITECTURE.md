@@ -41,6 +41,8 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\views\analysis-graph.js` | Kanvas Relationships: layout pohon per kolom, lane routing, kartu tabel, zoom, drag kartu/kanvas. |
 | `web\js\views\analysis-table.js` | Tabel hasil Analisa: ringkasan, header, render baris semua tab, kartu statistik, sinkronisasi tab/sort, detail report lazy. |
 | `web\js\views\analysis-lineage-dialog.js` | Dialog lineage: muat graph, render artifact/grup/kartu/edge, outline, zoom/pan/drag, sorot, re-root, ekspor SVG/PNG. |
+| `web\js\views\analysis-details.js` | Dialog detail item/tabel/relationship/report/visual/bookmark, raw metadata, preview nilai, TMSL model. |
+| `web\js\views\analysis-export.js` | Ekspor halaman Analisa: lineage, dependensi, objek JSON/XLSX, uses, seluruh tab, Mermaid. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
@@ -195,7 +197,7 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 
 ## Peta `js\views\analysis.js`
 
-File ini masih besar (~2.000 baris); **jangan dibaca penuh**. Cari anchor
+File ini tinggal ~750 baris orkestrasi; tetap **jangan dibaca penuh**. Cari anchor
 dengan `grep`, lalu baca jendela kecil.
 
 Pemecahan bertahap (P3.2) memakai lapisan bawah ke atas: `analysis-shared.js`
@@ -231,8 +233,14 @@ sehingga `app.js` stabil.
 - `analysis-lineage-dialog.js`: seluruh `analysisLineage*` + `analysisLoadLineage`
   + `analysisExportLineageImage` (60 deklarasi). Hanya boleh mengimpor
   `js\core\*` dan `analysis-shared.js`; tata letak tetap dari server.
-- `analysis.js`: sisa orkestrasi halaman (muat/run/stop, aksi menu, detail,
-  health, best practice, ekspor).
+- `analysis-details.js`: dialog detail kolom/measure/function/hierarchy/tabel,
+  raw metadata, preview nilai, info report/halaman/bookmark/visual,
+  relationship, TMSL model, dan `analysisHealthOpen` (50 deklarasi).
+- `analysis-export.js`: `analysisExport`, `analysisExportLineage`,
+  `analysisExportDependencies`, `analysisExportObject`, `analysisExportUses`,
+  `analysisCopyMermaid`.
+- `analysis.js`: tinggal controller (`analysisLoad`, `analysisLoadDatasets`,
+  `analysisRunMenuAction`, `analysisRun`, `analysisStop`, `analysisSet*`).
 
 - Konstanta: `ANALYSIS_CHEVRON`, `ANALYSIS_ICONS`, `MENU_ICONS`,
   `LINEAGE_KIND_LABELS`, `LINEAGE_KIND_ICONS`, `LINEAGE_CATEGORIES`,

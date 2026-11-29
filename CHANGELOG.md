@@ -42,6 +42,13 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `analysisExportLineageImage`) - 60 deklarasi, 1.412 baris. Modul ini
   tidak bergantung pada tabel/menu, sehingga `analysis.js` turun ke
   1.989 baris; sisanya aksi menu, dialog detail, dan ekspor.
+- `web\js\views\analysis-details.js` (50 deklarasi, 1.223 baris) memuat
+  dialog detail item/tabel/relationship/report/visual/bookmark, raw
+  metadata, preview nilai, TMSL model, dan `analysisHealthOpen`.
+  `web\js\views\analysis-export.js` (6 deklarasi, 100 baris) memuat
+  ekspor lineage/dependensi/objek/uses dan Mermaid. `analysis.js`
+  tinggal **748 baris** controller (load, aksi menu, run/stop, set
+  subtree) - turun 89,7% dari 7.245 baris sebelum P3.2.
 
 ## 2026-11-29 - Rilis 0.11.0
 

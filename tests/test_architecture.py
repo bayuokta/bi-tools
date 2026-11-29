@@ -1304,6 +1304,29 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("function analysisLineageOpen(", analysis)
         self.assertIn("analysis-lineage-dialog.js", analysis)
 
+    def test_analysis_details_and_export_modules(self) -> None:
+        """Dialog detail dan ekspor tidak boleh menarik controller analisa."""
+
+        details = (ROOT / "web" / "js" / "views" / "analysis-details.js").read_text(
+            encoding="utf-8"
+        )
+        export = (ROOT / "web" / "js" / "views" / "analysis-export.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function analysisOpenDetails(", details)
+        self.assertIn("export function analysisRenderItemDetails(", details)
+        self.assertIn("export function analysisExport(", export)
+        for text, name in ((details, "analysis-details.js"), (export, "analysis-export.js")):
+            self.assertNotIn('"./analysis.js"', text)
+            for target in re.findall(r'from\s+"([^"]+)"', text):
+                self.assertTrue(target.startswith(("../core/", "./analysis-")), target)
+                self.assertNotEqual(target, "./analysis.js", name)
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisOpenDetails(", analysis)
+        self.assertNotIn("function analysisExport(", analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""

@@ -108,6 +108,8 @@ Project Power BI (PBIP, TMDL, PBIR) ada di repo terpisah: `..\..\Power BI\<proje
 | `web\js\views\analysis-graph.js` | aset | Kanvas Relationships halaman Analisa (layout pohon per kolom, lane routing, kartu tabel, zoom, drag kartu/kanvas); hanya impor `js\core\*` + `analysis-shared.js` + `analysis-rows.js` |
 | `web\js\views\analysis-table.js` | aset | Tabel hasil Analisa (ringkasan, header, render semua tab, kartu statistik, tab/sort, detail report lazy); impor `js\core\*` + modul baris/menu/kanvas |
 | `web\js\views\analysis-lineage-dialog.js` | aset | Dialog lineage Analisa (graph, outline, zoom/pan/drag, sorot, re-root, ekspor SVG/PNG); hanya impor `js\core\*` + `analysis-shared.js`, tata letak dari server |
+| `web\js\views\analysis-details.js` | aset | Dialog detail Analisa (item/tabel/relationship/report/visual/bookmark, raw metadata, preview nilai, TMSL model) |
+| `web\js\views\analysis-export.js` | aset | Ekspor halaman Analisa (lineage, dependensi, objek JSON/XLSX, uses, seluruh tab, Mermaid) |
 | `web\js\core\icons.js` | aset | `icon(name, className, strokeWidth)` untuk markup `<svg><use href="#i-...">` dari sprite Lucide di `index.html` |
 | `web\vendor\lucide\` | aset | Lucide 0.468.0 (ISC): `icons.json` (versi + geometri), `LICENSE`, `README.md`; tidak dimuat runtime |
 | `web\ARCHITECTURE.md` | dokumentasi | Peta navigasi UI web: struktur file, anchor fungsi `app.js`/modul, kelompok `state`, konvensi DOM, bahasa, dan tes penjaga. Baca ini dulu sebelum membuka file JS besar; jangan membaca seluruh `app.js` |
