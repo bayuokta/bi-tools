@@ -520,6 +520,36 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Model Uji", body)
         self.assertIn("evaluationError", body)
 
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenMenu(
+                  { kind: 'mtable', table: 'Sales', name: 'm:table:Sales:p:Sales' },
+                  { x: 20, y: 20 }
+                );
+            }"""
+        )
+        table_menu = page.inner_text("#analysisMenu")
+        for label in (
+            "View M expression", "View artifacts", "Table details",
+            "Table raw data", "Model options", "Exports",
+        ):
+            self.assertIn(label, table_menu)
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenMenu(
+                  { kind: 'mexpression', table: 'm:query:Pages Testing',
+                    name: 'Pages Testing' },
+                  { x: 20, y: 20 }
+                );
+            }"""
+        )
+        expression_menu = page.inner_text("#analysisMenu")
+        for label in ("Unloaded table details", "View M expression", "Model options"):
+            self.assertIn(label, expression_menu)
+
     def test_analysis_best_practice_tab_renders_flat_template(self) -> None:
         """Tab Best practice memakai 4 kolom template dengan baris datar."""
 
@@ -689,8 +719,7 @@ class WebSmokeTests(unittest.TestCase):
         menu = page.inner_text("#analysisMenu")
         self.assertIn("Unloaded table details", menu)
         self.assertIn("View M expression", menu)
-        self.assertIn("Model details", menu)
-        self.assertNotIn("Model options", menu)
+        self.assertIn("Model options", menu)
 
     def test_analysis_health_tab_enables_export(self) -> None:
         """Tab Health memakai 6 kolom UI dan tombol Export health."""

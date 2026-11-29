@@ -474,6 +474,9 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("Fact Sales[Order Date Key]", js)
         self.assertNotIn("View DAX violations", js)
         self.assertIn('state.analysisTab === "dax"', js)
+        self.assertIn('"mtable"', js)
+        self.assertIn('"mexpression"', js)
+        self.assertIn("Unloaded table details", js)
 
     def test_web_analysis_lineage_graph_uses_backend_layout(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")

@@ -763,6 +763,69 @@ import { state } from "../core/state.js";
   }
 
   function analysisMenuEntries(target) {
+    if (target.kind === "mtable") {
+      return [
+        { id: "expand", label: "Expand items below", icon: "expand" },
+        { id: "collapse", label: "Collapse items below", icon: "collapse" },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        { id: "view-m-expression", label: "View M expression", icon: "raw" },
+        { id: "view-artifacts", label: "View artifacts", icon: "table" },
+        { id: "table-details", label: "Table details", icon: "details" },
+        { id: "table-raw-metadata", label: "Table raw data", icon: "raw" },
+        {
+          id: "mdx-options",
+          label: "isAvailableInMdx options",
+          icon: "settings",
+          submenu: "mdx-options"
+        },
+        {
+          id: "model-options",
+          label: "Model options",
+          icon: "model",
+          submenu: "model"
+        },
+        {
+          id: "table-exports",
+          label: "Exports",
+          icon: "export",
+          submenu: "table-exports"
+        }
+      ];
+    }
+    if (target.kind === "mexpression") {
+      var mItem = ((state.analysis && state.analysis.unloaded_queries) || [])
+        .filter(function (item) { return item.name === target.name; })[0] || {};
+      var mCanToggle = Boolean((mItem.usages || []).length);
+      return [
+        {
+          id: "expand",
+          label: "Expand items below",
+          icon: "expand",
+          disabled: !mCanToggle
+        },
+        {
+          id: "collapse",
+          label: "Collapse items below",
+          icon: "collapse",
+          disabled: !mCanToggle
+        },
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { divider: true },
+        {
+          id: "unloaded-details",
+          label: "Unloaded table details",
+          icon: "details"
+        },
+        { id: "unloaded-m-expression", label: "View M expression", icon: "raw" },
+        {
+          id: "model-options",
+          label: "Model options",
+          icon: "model",
+          submenu: "model"
+        }
+      ];
+    }
     if (target.kind === "unloaded") {
       var unloaded = ((state.analysis && state.analysis.unloaded_queries) || [])
         .filter(function (item) { return item.name === target.name; })[0] || {};
@@ -788,7 +851,12 @@ import { state } from "../core/state.js";
           icon: "details"
         },
         { id: "unloaded-m-expression", label: "View M expression", icon: "raw" },
-        { id: "model-details", label: "Model details", icon: "model" }
+        {
+          id: "model-options",
+          label: "Model options",
+          icon: "model",
+          submenu: "model"
+        }
       ];
     }
     if (target.kind === "relationship") {
@@ -1254,9 +1322,11 @@ import { state } from "../core/state.js";
     if (!menu) return;
     var item = analysisFindItem(target.kind, target.table, target.name);
     if (target.kind !== "table" && target.kind !== "unloaded" &&
-        target.kind !== "relationship" && !item) return;
+        target.kind !== "relationship" && target.kind !== "mtable" &&
+        target.kind !== "mexpression" && !item) return;
     var direct = target.kind === "table" || target.kind === "unloaded" ||
-      target.kind === "relationship";
+      target.kind === "relationship" || target.kind === "mtable" ||
+      target.kind === "mexpression";
     state.analysisMenuTarget = {
       kind: target.kind,
       table: direct ? (target.table || "") : item.table,
@@ -1326,6 +1396,16 @@ import { state } from "../core/state.js";
   export function analysisRunMenuAction(action) {
     var target = state.analysisMenuTarget;
     if (!target) return;
+    if (action === "unloaded-details") {
+      analysisCloseMenu(false);
+      analysisOpenUnloadedDetails(target.name);
+      return;
+    }
+    if (action === "unloaded-m-expression") {
+      analysisCloseMenu(false);
+      analysisOpenUnloadedMExpression(target.name);
+      return;
+    }
     if (target.kind === "unloaded") {
       if (action === "expand" || action === "collapse") {
         state.analysisOpen["unloaded:" + target.name] = action === "expand";
@@ -1338,16 +1418,6 @@ import { state } from "../core/state.js";
         analysisCloseMenu(true);
         return;
       }
-      if (action === "unloaded-details") {
-        analysisCloseMenu(false);
-        analysisOpenUnloadedDetails(target.name);
-        return;
-      }
-      if (action === "unloaded-m-expression") {
-        analysisCloseMenu(false);
-        analysisOpenUnloadedMExpression(target.name);
-        return;
-      }
       if (action === "model-details") {
         analysisCloseMenu(false);
         analysisOpenModelTmsl();
@@ -1357,13 +1427,26 @@ import { state } from "../core/state.js";
       return;
     }
     var item = analysisFindItem(target.kind, target.table, target.name);
-    if (!item && target.kind !== "table" && target.kind !== "relationship") {
+    if (!item && target.kind !== "table" && target.kind !== "relationship" &&
+        target.kind !== "mtable" && target.kind !== "mexpression") {
       analysisCloseMenu(false);
       return;
     }
     if (action === "expand" || action === "collapse") {
       if (target.kind === "table") {
         analysisSetTableSubtree(target.table, action === "expand");
+        return;
+      }
+      if (target.kind === "mtable") {
+        state.analysisOpen[target.name] = action === "expand";
+        analysisCloseMenu(false);
+        analysisRender();
+        return;
+      }
+      if (target.kind === "mexpression") {
+        state.analysisOpen[target.table] = action === "expand";
+        analysisCloseMenu(false);
+        analysisRender();
         return;
       }
       analysisSetSubtree(target, action === "expand");
@@ -1378,6 +1461,10 @@ import { state } from "../core/state.js";
               relationship.relationship_id || target.name)
             : target.name
         );
+      } else if (target.kind === "mtable") {
+        copyTextValue(target.table);
+      } else if (target.kind === "mexpression") {
+        copyTextValue(target.name);
       } else {
         copyTextValue(
           target.kind === "table"
@@ -5437,10 +5524,15 @@ import { state } from "../core/state.js";
         ? '<span class="chip chip-warn"><span class="dot"></span>' + escapeHtml(row.warning) + "</span>"
         : "\u2014";
       var expression = analysisMPreview(row.expression);
+      var item = row.kind === "Table"
+        ? { kind: "mtable", table: row.name, name: id }
+        : { kind: "mexpression", table: id, name: row.name };
       viewRows.push({
+        item: item,
         cells: [
           analysisNameCell(row.name, row.kind === "Table" ? "query" : "code", {
-            level: 0, toggleId: row.expression ? id : "", open: open
+            level: 0, toggleId: row.expression ? id : "", open: open,
+            menu: true
           }),
           escapeHtml(row.kind || "\u2014"),
           escapeHtml(source || "\u2014"),
@@ -5500,7 +5592,10 @@ import { state } from "../core/state.js";
           analysisNameCell(
             item.name,
             item.type === "M Query" ? "query" : "code",
-            { level: 0, toggleId: canExpand ? id : "", open: open }
+            {
+              level: 0, toggleId: canExpand ? id : "", open: open,
+              menu: true
+            }
           ),
           escapeHtml(item.type || "\u2014"),
           escapeHtml(item.source || "\u2014"),
