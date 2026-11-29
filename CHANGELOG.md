@@ -22,6 +22,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `js\core\*` + `analysis-shared.js`. `analysis.js` turun lagi
   6.414 -> 4.987 baris; pohon Report results (`analysisReportRows`)
   masih di file itu karena memuat detail lazy lewat `analysisRender`.
+- `web\js\views\analysis-menu.js` memuat menu konteks (daftar item, submenu
+  bertingkat, posisi popup, buka/tutup, `copyTextValue`) - 13
+  deklarasi, 703 baris. Aksi menu tetap di `analysisRunMenuAction`,
+  sehingga modul menu cukup bergantung pada baris tabel. `analysis.js`
+  kini 4.298 baris.
 
 ## 2026-11-29 - Rilis 0.11.0
 

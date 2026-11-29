@@ -1221,6 +1221,26 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("function analysisFlatRows(", analysis)
         self.assertIn('from "./analysis-rows.js"', analysis)
 
+    def test_analysis_menu_module_only_uses_lower_layers(self) -> None:
+        """Menu konteks hanya menyiapkan markup, bukan menjalankan aksi."""
+
+        menu = (ROOT / "web" / "js" / "views" / "analysis-menu.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function analysisMenuEntries(", menu)
+        for target in re.findall(r'from\s+"([^"]+)"', menu):
+            self.assertIn(
+                target,
+                {"../core/dom.js", "../core/icons.js", "../core/state.js",
+                 "../core/ui.js", "./analysis-shared.js", "./analysis-rows.js"},
+                f"analysis-menu.js mengimpor lapisan tak terduga: {target}",
+            )
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisMenuEntries(", analysis)
+        self.assertIn("function analysisRunMenuAction(", analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""
