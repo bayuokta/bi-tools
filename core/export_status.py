@@ -1,6 +1,6 @@
-"""Status tampilan ekspor yang mengikuti Measure Killer (read-only).
+"""Status tampilan ekspor yang mengikuti reference export template (read-only).
 
-Measure Killer membedakan objek yang hanya dipakai objek tak terpakai
+Reference export template membedakan objek yang hanya dipakai objek tak terpakai
 (``Used by unused``) dan kolom duplikat yang disarankan dihapus manual
 (``Unused (remove manually)``). Modul ini menurunkan status itu dari
 ``AnalysisResult`` tanpa mengubah verdict internal/UI.
@@ -82,7 +82,7 @@ def relationship_status_map(result: Any) -> dict[str, str]:
 
 
 def effective_status_map(result: Any) -> dict[tuple[str, str, str], str]:
-    """Peta ``(kind, table, name)`` -> status ekspor Measure Killer."""
+    """Peta ``(kind, table, name)`` -> status ekspor reference export template."""
     measures = {
         (item.measure.table.casefold(), item.measure.measure.casefold()): item
         for item in (getattr(result, "measures", []) or [])

@@ -809,7 +809,7 @@ def model_references(model: LiveModel) -> dict[tuple[str, str], list[ModelRefere
                     f"'{table_name}'",
                     f"field parameter '{table_name}'",
                 )
-            # Measure Killer juga menandai kolom tabel parameter itu sendiri
+            # Reference export template juga menandai kolom tabel parameter itu sendiri
             # (Parameter/Parameter Fields/Parameter Order) sebagai pemakaian.
             for col_table, col_name in model.column_name.values():
                 if col_table != table_name:
@@ -1116,7 +1116,7 @@ def model_references(model: LiveModel) -> dict[tuple[str, str], list[ModelRefere
             )
 
     # Calculated table columns (Type 4) duplicate the calculated table itself.
-    # Measure Killer counts the calculated table once; keep the column ref only
+    # The reference export template counts the calculated table once; keep the column ref only
     # when the owning table expression did not already reference the source.
     calculated_tables: dict[tuple[str, str], set[str]] = defaultdict(set)
     for key, items in refs.items():
@@ -1886,7 +1886,7 @@ def m_query_rows(
 
     Satu baris per M partisi (QueryDefinition) dan satu baris tambahan per
     tabel untuk ekspresi refresh policy (``SourceExpression``), mengikuti
-    template Measure Killer: tabel incremental dapat muncul dua kali walau
+    reference export template: tabel incremental dapat muncul dua kali walau
     teks ekspresinya sama. Calculated/calculation group tidak ditampilkan.
     """
     grouped: dict[str, dict[str, Any]] = {}

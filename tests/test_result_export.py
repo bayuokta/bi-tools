@@ -1,4 +1,4 @@
-"""Uji ekspor tab Result mengikuti template Measure Killer."""
+"""Uji ekspor tab Result mengikuti reference export template."""
 
 from __future__ import annotations
 

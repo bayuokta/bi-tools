@@ -1,4 +1,4 @@
-"""Ekspor tab DAX expressions mengikuti template Measure Killer.
+"""Ekspor tab DAX expressions mengikuti reference export template.
 
 Satu baris per objek ber-ekspresi: measure, calculated column, calculated
 table, field parameter table, dan user-defined function. ``Source_type`` selalu
@@ -40,7 +40,7 @@ _DIVISION = re.compile(r"(?:\]|\))\s*/(?!/)(?!\*)", re.IGNORECASE)
 
 
 def _violations(expression: str) -> int:
-    """Jumlah pelanggaran ekspresi DAX yang dihitung Measure Killer."""
+    """Jumlah pelanggaran ekspresi DAX yang dihitung reference export template."""
     return 1 if _DIVISION.search(strip_dax_literals(expression or "")) else 0
 
 

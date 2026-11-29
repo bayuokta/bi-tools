@@ -1,4 +1,4 @@
-"""Ekspor tab Report results mengikuti template Measure Killer.
+"""Ekspor tab Report results mengikuti reference export template.
 
 Satu baris = satu jalur pohon report: page/report filter -> visual/page filter
 -> nested visual/filter -> field. Header report diulang di setiap baris.

@@ -211,6 +211,9 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn("pip wheel . --no-deps", text)
         self.assertIn("bitools_sync-$version-*.whl", text)
         self.assertIn("dist/bitools_sync-*.whl", text)
+        # Salinan nama tetap untuk URL /releases/latest/download.
+        self.assertIn("bitools_sync-latest-py3-none-any.whl", text)
+        self.assertIn("Copy-Item $wheel.FullName $alias -Force", text)
         build = (ROOT / "packaging" / "build.ps1").read_text(encoding="utf-8")
         self.assertIn("Wheel bitools-sync", build)
 
@@ -223,7 +226,12 @@ class PackagingAssetsTests(unittest.TestCase):
         text = "\n".join(
             "".join(cell.get("source") or []) for cell in notebook["cells"]
         )
-        for marker in ("releases/download", "%pip install", "run_sync(", "SyncOptions("):
+        for marker in (
+            "releases/latest/download/bitools_sync-latest-py3-none-any.whl",
+            "%pip install",
+            "run_sync(",
+            "SyncOptions(",
+        ):
             self.assertIn(marker, text)
         readme = (ROOT / "notebooks" / "README.md").read_text(encoding="utf-8")
         self.assertIn("rotasi", readme.lower())

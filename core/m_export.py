@@ -1,4 +1,4 @@
-"""Ekspor tab M queries mengikuti template Measure Killer.
+"""Ekspor tab M queries mengikuti reference export template.
 
 Satu baris per ekspresi M: partisi tabel, ekspresi refresh policy, shared
 M query, dan parameter. ``Source`` berisi nama dataset (bukan mode partisi),

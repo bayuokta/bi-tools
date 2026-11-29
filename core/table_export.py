@@ -1,4 +1,4 @@
-"""Ekspor tab Tables mengikuti template Measure Killer.
+"""Ekspor tab Tables mengikuti reference export template.
 
 Satu grup baris per tabel: header tabel lalu grup pemakaian (artifacts,
 calculated tables, field parameters, Columns, Hierarchies, Measures,
@@ -287,7 +287,7 @@ def _power_query_usage(
 ) -> dict[str, list[dict[str, Any]]]:
     """Tabel yang mereferensikan query tabel lain di ekspresi M-nya.
 
-    Measure Killer menampilkan referensi antartabel Power Query sebagai baris
+    Reference export template menampilkan referensi antartabel Power Query sebagai baris
     ``Used in Power Query`` pada tabel yang direferensikan. Referensi dibaca
     dari ekspresi partisi (``AnalysisResult.m_queries``) dan dicocokkan dengan
     nama tabel; nama lokal ``let`` tidak dihitung.

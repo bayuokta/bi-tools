@@ -1,4 +1,4 @@
-"""Ekspor tab All results mengikuti template Measure Killer.
+"""Ekspor tab All results mengikuti reference export template.
 
 Satu baris per titik pemakaian; objek tanpa pemakaian mendapat satu baris
 dasar. Semua nilai berasal dari ``AnalysisResult`` (tanpa koneksi ulang).
@@ -72,7 +72,7 @@ def _visual_name(record: Mapping[str, Any]) -> str:
         title = re.sub(r"\s+[0-9a-f]{8}$", "", title, flags=re.IGNORECASE)
         return title or str(record.get("visual_type") or "visual")
     if title:
-        # Pembanding Measure Killer menulis judul kustom apa adanya, termasuk
+        # Reference export template menulis judul kustom apa adanya, termasuk
         # tanda kutip literal DAX dari properti title.
         return f"'{title}'"
     return str(record.get("visual_type") or "visual")
@@ -439,7 +439,7 @@ def _object_rows(
                 rows.append(row)
             continue
         if ref_kind == "column permission":
-            # Measure Killer tidak menulis baris OLS pada ekspor Result.
+            # Reference export template tidak menulis baris OLS pada ekspor Result.
             continue
         if ref_kind == "RLS":
             role = ""
@@ -799,7 +799,7 @@ def _function_rows(
 
 
 def write_result_export(result: Any, path: Path | str) -> Path:
-    """Tulis satu sheet ``Result`` dengan kolom template Measure Killer."""
+    """Tulis satu sheet ``Result`` dengan kolom reference export template."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     status_map = effective_status_map(result)

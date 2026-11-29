@@ -1,4 +1,4 @@
-"""Ekspor tab Relationships mengikuti template Measure Killer.
+"""Ekspor tab Relationships mengikuti reference export template.
 
 Satu baris per relationship. Label memakai panah ASCII (``<-``/``<->``), ID
 memakai GUID dari ``TMSCHEMA_RELATIONSHIPS.Name``, dan ``DAX_uses`` adalah
@@ -139,7 +139,7 @@ def _relationship_key(item: Mapping[str, Any]) -> str:
 
 
 def relationship_usage(result: Any) -> dict[str, list[dict[str, Any]]]:
-    """Wrapper publik untuk pemakaian relasi (Measure Killer)."""
+    """Wrapper publik untuk pemakaian relasi."""
     return _relationship_usage(result)
 
 

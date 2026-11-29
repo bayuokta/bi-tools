@@ -1,4 +1,4 @@
-"""Helper bersama ekspor Measure Killer (tab All results dan tab Tables).
+"""Helper bersama ekspor reference export template (tab All results dan tab Tables).
 
 Ukuran, label status, pemetaan tipe, dan metadata artefak dipakai dua ekspor
 supaya angka pada file dan tampilan tidak melenceng.

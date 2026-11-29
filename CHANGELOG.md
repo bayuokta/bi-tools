@@ -7,6 +7,20 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## 2026-11-29 - Rilis 0.10.1
+
+### Perubahan
+
+- Nama tool pembanding pihak ketiga dihapus dari komentar, docstring, dan
+  dokumentasi; istilahnya diganti **reference export template**. Identifier
+  internal `mk_rules`/`MK_*`/`_mk_*` berganti menjadi
+  `curated_rules`/`CURATED_*`/`_curated_*`. Isi ekspor, skor, dan perilaku
+  aplikasi tidak berubah.
+- Workflow rilis menyalin wheel sync ke nama tetap
+  `bitools_sync-latest-py3-none-any.whl`. Notebook Fabric memakai
+  `releases/latest/download/bitools_sync-latest-py3-none-any.whl`, sehingga
+  tidak perlu diubah setiap rilis dan tetap berfungsi saat rilis lama dihapus.
+
 ## 2026-11-29 - Rilis 0.10.0
 
 ### Perubahan
@@ -81,7 +95,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `FabricReportClient` juga menolak provider tanpa `get_token()` dengan pesan
   yang jelas.
 - Tab **Tables** kini punya ekspor sendiri: `Table_Result_<dataset>_<id8>.xlsx`
-  dengan 22 kolom template Measure Killer (`Table_name`..`Used_in_display_folder`)
+  dengan 22 kolom reference export template (`Table_name`..`Used_in_display_folder`)
   dan satu baris per grup per tabel. Grup mengikuti template: `Used in
   artifacts`, `Used in calculated tables`, `Used in field parameters`, `Columns`,
   `Hierarchies`, `Measures`, `Used in calculation items`, dan `Used in
@@ -110,7 +124,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   filter, dan formatting field dari data itu.
 - Tab **Relationships** kini punya ekspor sendiri:
   `Relationship_Result_<dataset>_<id8>.xlsx` dengan **10 kolom** template
-  Measure Killer (`Name`, `ID`, `Is_active`, `Cross_filter`, `Cardinality`,
+  reference export template (`Name`, `ID`, `Is_active`, `Cross_filter`, `Cardinality`,
   `Status`, `Auto_created`, `DAX_uses`, `From_column`, `To_column`). Nama
   memakai panah ASCII (`<-`/`<->`), `ID` = GUID relationship,
   `Cardinality` diekspor dengan spasi seperti template, dan `DAX_uses` memakai
@@ -157,7 +171,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   diperbaiki agar cocok dengan pembanding (relationship integer per
   relationship, tabel field parameter/0 kolom dilewati, measure `variant`,
   kolom hidden untuk kapitalisasi, semua kolom DateTime, primary key tabel
-  tanggal). Katalog rule tetap berbeda dari Measure Killer; 18 temuan
+  tanggal). Katalog rule tetap berbeda dari reference export template; 18 temuan
   `Set IsAvailableInMdx…` tetap `not_evaluated`.
 - Tab **Unloaded M queries** baru, berada tepat setelah M queries: hanya
   menampilkan shared M query/parameter (bukan tabel) dengan 5 kolom `Name`,
@@ -173,7 +187,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   kosong pada kolom `Usage_*`. `build_expressions` kini deterministik menurut
   ID ekspresi, dan `usage_m_query` menyimpan `position` untuk urutan root.
 - Tab **Health** kini punya ekspor sendiri dengan format internal (bukan
-  template Measure Killer): `Health_<dataset>_<id8>.xlsx`, 12 kolom —
+  reference export template): `Health_<dataset>_<id8>.xlsx`, 12 kolom —
   `Severity`, `Area`, `Rule`, `Object`, `Detail`, `Size` (6 kolom UI) plus
   `Rule ID`, `Kind`, `Report`, `Page`, `Visual`, `Size_bytes`. `Detail`
   menggabungkan metrics (`columns`/`measures`, dictionary share/bytes,
@@ -193,7 +207,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 - Ekspor `Result` kini menghitung setiap properti formatting sebagai baris
   terpisah dan membuang formatting hanya bila field yang sama sudah dipakai
-  sebagai field visual di report mana pun (mengikuti Measure Killer). Filter
+  sebagai field visual di report mana pun (mengikuti reference export template). Filter
   pada level hierarchy dihitung per objek filter, sehingga empat filter slicer
   tanggal menjadi empat baris, bukan satu.
 - Ekspor `Result` kini memisahkan pemakaian **field parameter**
@@ -202,13 +216,13 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   (column permission) tidak ditulis walaupun tetap menjadi blocker verdict.
 - Baris filter di ekspor `Result` kini memakai bagian terakhir detail sebagai
   nama filter (`tableEx (Filter: <id filter>)`), sehingga sama dengan pembanding
-  Measure Killer. Sebelumnya ID filter dibuang dan hanya tertulis
+  reference export template. Sebelumnya ID filter dibuang dan hanya tertulis
   `tableEx (Filter)`.
 - Kolom yang dipakai calculated table tidak lagi dihitung dua kali. Ref
   `calculated table column` (kolom Type 4) yang sumbernya sudah direferensikan
   expression calculated table yang sama dihapus, sehingga `# used` dan ekspor
   Result hanya menampilkan satu baris `Used in calculated tables` mengikuti
-  Measure Killer. Contoh: `Master Main Dealer[Main Dealer Name]` menjadi 2,
+  reference export template. Contoh: `Master Main Dealer[Main Dealer Name]` menjadi 2,
   bukan 3.
 - Analisa semantic model kini menampilkan **user-defined function (DAX UDF)**
   dari `TMSCHEMA_FUNCTIONS`: objek seperti `PercentageGrowth` muncul di tab
@@ -227,7 +241,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   Sebelumnya setiap relasi yang menyentuh kolom menambahkan tabel tujuan sebagai
   key column, sehingga foreign key seperti `Stock Level[Material No]` dan
   `Master Material[Material Code]` ikut tampil sebagai key. Sekarang keduanya
-  hanya tampil di `Used in relationships`, sama seperti Measure Killer, sedangkan
+  hanya tampil di `Used in relationships`, sama seperti reference export template, sedangkan
   kolom `IsKey` (`Dates[Dates]`, `Dealer Code Old`, `Dealer Code New`,
   `Main Dealer Code`) tetap tampil. `key_column_dependencies`/`is_used_key` di
   dialog detail mengikuti aturan yang sama.
@@ -268,7 +282,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   dirujuk, dan urutan layer memakai transpose untuk menekan persilangan edge.
   Graph otomatis **Fit** saat canvas lebih besar dari viewport.
 - Tab All results kini menampilkan kelompok pemakaian dengan urutan seperti
-  Measure Killer: **Used in visuals**, **Used in artifacts** (dulu *Model
+  reference export template: **Used in visuals**, **Used in artifacts** (dulu *Model
   references*), **Used in visual level filters**, **Used in report level
   filters**, **Used in Power Query**, **Used as default label**, **Used in
   calculated tables**, dan **Used in hierarchy** (sebelumnya hanya sebagian
@@ -291,7 +305,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   (filter gabungan lintas entity diabaikan), dan
   level hierarchy tidak lagi dihitung sebagai pemakaian kolom; pemakaian
   filter/field/measure dihitung sekali per visual.
-- Paritas kolom/measure dengan Measure Killer untuk dataset SDMS:
+- Paritas kolom/measure dengan reference export template untuk dataset SDMS:
   `calculatedTableColumn` lain dilabeli `Column`, data type memakai nama ramah
   (Text/Integer/Double/DateTime), ekspor menambah kolom `Source`, `Uses`/status
   mengabaikan langkah M, dan pemakaian field/measure dihitung sekali per visual.
@@ -306,10 +320,10 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   menyertakan `depth N`). Sebelumnya semua rujukan transitif tampil dalam satu
   grup sehingga satu measure bisa terlihat dirujuk 10 measure padahal hanya 1
   yang langsung. Kolom **Uses** = pemakaian report + rujukan model **langsung**
-  (relationship/RLS/measure ikut dihitung, seperti Measure Killer); rujukan
+  (relationship/RLS/measure ikut dihitung, seperti reference export template); rujukan
   transitif tidak menambah `Uses`. Ekspor XLSX menambah kolom
   **Direct references** dan **Transitive references**.
-- Perhitungan **Uses** diselaraskan dengan Measure Killer: `key column`
+- Perhitungan **Uses** diselaraskan dengan reference export template: `key column`
   (`IsKey`), RLS tanpa kualifikasi tabel (`[Email] = USERPRINCIPALNAME()`),
   field parameter (kolom tabel parameter dan measure yang dirujuk `NAMEOF`),
   serta referensi `'Tabel'[Measure]` kini terdeteksi. Langkah M dan sort visual
@@ -319,7 +333,7 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 - Scanner report menghitung formatting per properti dan mencatat
   `fieldParameters` sebagai pemakaian visual; kolom `Parameter Fields` pada
   tabel field parameter dihitung sebagai column grouping. Perbandingan `Uses`
-  dengan Measure Killer pada model uji kini **0 selisih**.
+  dengan reference export template pada model uji kini **0 selisih**.
 
 ## 2026-11-26 - Rilis 0.9.1
 

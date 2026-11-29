@@ -75,6 +75,11 @@ jobs:
             Select-Object -First 1
           if (-not $wheel) { throw "Wheel bitools_sync tidak terbentuk" }
           Write-Host "Wheel: $($wheel.FullName)"
+          # Nama tetap agar notebook Fabric bisa memakai /releases/latest/download/
+          # dan tidak perlu di-bump setiap rilis.
+          $alias = "dist\bitools_sync-latest-py3-none-any.whl"
+          Copy-Item $wheel.FullName $alias -Force
+          Write-Host "Alias: $alias"
 
       - name: PyInstaller (onedir)
         run: python -m PyInstaller --noconfirm --clean packaging\bi_tools.spec
@@ -127,7 +132,8 @@ jobs:
           $files = @(
             "packaging\Output\BITools-Setup-$version.exe",
             "dist\BITools-$version-portable.zip",
-            $wheel.FullName
+            $wheel.FullName,
+            "dist\bitools_sync-latest-py3-none-any.whl"
           )
           $lines = foreach ($file in $files) {
             if (-not (Test-Path $file)) { throw "Artefak hilang: $file" }
@@ -161,6 +167,7 @@ jobs:
             "- BITools-Setup-$version.exe - installer per pengguna (tanpa UAC)",
             "- BITools-$version-portable.zip - portable onedir (ekstrak lalu jalankan BI Tools.exe)",
             "- bitools_sync-$version-py3-none-any.whl - wheel program sync untuk notebook Fabric",
+            "- bitools_sync-latest-py3-none-any.whl - salinan nama tetap untuk URL /releases/latest/download",
             "- SHA256SUMS.txt - checksum SHA-256 seluruh artefak",
             "",
             "### Sebelum upgrade",
@@ -205,6 +212,7 @@ jobs:
             "packaging\Output\BITools-Setup-$version.exe",
             "dist\BITools-$version-portable.zip",
             $wheel.FullName,
+            "dist\bitools_sync-latest-py3-none-any.whl",
             "dist\SHA256SUMS.txt"
           )
           $notes = Get-Content "dist\RELEASE_NOTES.md" -Raw

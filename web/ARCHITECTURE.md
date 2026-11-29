@@ -233,7 +233,7 @@ dengan `grep`, lalu baca jendela kecil.
 - Tab `Tables` memakai 11 kolom (`Name | Type | Table | Source | Data type |
   Size | Status | # used | Has error | Mode | Partitions`) dan mengurutkan tabel
   ukuran terbesar. Baris anak berasal dari payload `tables[].children`
-  (`build_table_groups`): 8 grup template Measure Killer. `analysisChildGroups`
+  (`build_table_groups`): 8 grup reference export template. `analysisChildGroups`
   dipanggil dengan `{statusChip, menus}` untuk tab ini, sedangkan All results
   memakai perilaku lama (tanpa chip/menu anak).
 - Tab `Report results` memakai 9 kolom (`Name | Type | Source | Visuals |

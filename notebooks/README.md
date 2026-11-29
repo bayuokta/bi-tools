@@ -21,8 +21,9 @@ Fabric.
    (atau salin cell-nya).
 2. Isi cell **Parameter**: `SP_HOSTNAME`, `SP_SITE_PATH`, `SP_DRIVE_NAME`,
    `SP_FOLDER`, `MODE`, `FULL`, `INCLUDE_PERSONAL`, `UPLOAD`.
-   URL wheel ada langsung di cell **Install** (magic `%pip` tidak memakai
-   variabel); ganti versi di cell itu saat rilis baru.
+   URL wheel di cell **Install** memakai
+   `releases/latest/download/bitools_sync-latest-py3-none-any.whl`, jadi tidak
+   perlu diganti setiap rilis.
 3. Isi cell **Kredensial** dengan `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET`.
 4. Jalankan **Run all** sekali untuk memastikan tidak ada error.
 5. Periksa output: jumlah workspace/node/edge/report, ukuran snapshot, dan
@@ -68,6 +69,6 @@ dicocokkan dengan folder OneDrive yang dipakai aplikasi.
 |---|---|---|
 | `Akses Graph ditolak` (401/403) | `Sites.Selected` belum di-grant untuk site | Jalankan `grant_site_permission.ps1` untuk SP tersebut |
 | `Admin API` 401/403 | SP bukan Fabric administrator / Admin API tenant dimatikan | Aktifkan **Allow service principals to use read-only admin APIs** dan tambahkan SP ke security group admin |
-| `Wheel bitools_sync tidak ditemukan` | URL rilis salah atau versi tidak cocok | Cek aset rilis; cocokkan URL di cell Install dengan tag |
+| `Wheel bitools_sync tidak ditemukan` | URL rilis salah atau aset `bitools_sync-latest` belum ada | Cek aset rilis terbaru memuat `bitools_sync-latest-py3-none-any.whl` |
 | `%pip install` lalu import gagal | Session lama masih memakai versi sebelumnya | Restart session notebook lalu **Run all** |
 | Upload lambat/putus | Ukuran snapshot ±37 MB | Dijalankan ulang oleh pipeline (retry 1×) |

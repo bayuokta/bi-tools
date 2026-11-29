@@ -1,4 +1,4 @@
-"""Uji ekspor tab Relationships mengikuti template Measure Killer."""
+"""Uji ekspor tab Relationships mengikuti reference export template."""
 
 from __future__ import annotations
 

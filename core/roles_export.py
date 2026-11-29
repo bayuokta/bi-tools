@@ -1,6 +1,6 @@
 """Ekspor tab Roles dalam format internal BI Tools.
 
-Tidak ada template Measure Killer untuk Roles. Satu baris per objek: role,
+Tidak ada reference export template untuk Roles. Satu baris per objek: role,
 member, dan table permission (RLS/OLS), dengan urutan role → member →
 permission seperti tabel UI. ``Filter expression`` ditulis utuh (tidak
 dipotong).

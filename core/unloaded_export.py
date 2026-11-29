@@ -1,4 +1,4 @@
-"""Ekspor tab Unloaded M queries mengikuti template Measure Killer.
+"""Ekspor tab Unloaded M queries mengikuti reference export template.
 
 Satu baris per tabel pemakai; objek tanpa pemakaian mendapat satu baris dengan
 kolom ``Usage_*`` kosong. Kolom ``Usage_status``/``Usage_number_of_uses`` sama

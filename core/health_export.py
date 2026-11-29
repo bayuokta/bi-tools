@@ -1,6 +1,6 @@
 """Ekspor tab Health dalam format internal BI Tools.
 
-Health tidak memakai template Measure Killer. Enam kolom pertama sama dengan
+Health tidak memakai reference export template. Enam kolom pertama sama dengan
 tabel UI; kolom berikutnya menambah konteks (Rule ID, Kind, report/page/visual)
 dan ukuran numerik agar hasilnya bisa difilter atau di-pivot di Excel.
 """

@@ -1,4 +1,4 @@
-"""Uji ekspor tab Unloaded M queries mengikuti template Measure Killer."""
+"""Uji ekspor tab Unloaded M queries mengikuti reference export template."""
 
 from __future__ import annotations
 

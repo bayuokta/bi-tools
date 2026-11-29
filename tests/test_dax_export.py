@@ -1,4 +1,4 @@
-"""Uji ekspor tab DAX expressions mengikuti template Measure Killer."""
+"""Uji ekspor tab DAX expressions mengikuti reference export template."""
 
 from __future__ import annotations
 

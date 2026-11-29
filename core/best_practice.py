@@ -10,7 +10,7 @@ tidak menulis berkas. Skor model memakai penskalaan logaritmik:
     skor aturan = round(severity × jumlah_objek × log10(N))
 
 dengan ``N`` = jumlah objek model yang dianalisa (kolom + measure + tabel +
-relasi; M query tidak dihitung, mengikuti template Measure Killer). Skor
+relasi; M query tidak dihitung, mengikuti reference export template). Skor
 total adalah jumlah skor aturan, lalu dipetakan ke verdict.
 """
 
@@ -30,7 +30,7 @@ from .relationship_export import relationship_label
 
 RULE_FILE = "BPARules.json"
 
-# Nama tampilan yang mengikuti template Measure Killer (katalog resmi memakai
+# Nama tampilan yang mengikuti reference export template (katalog resmi memakai
 # nama tanpa titik). Hanya kosmetik; ID aturan tidak berubah.
 RULE_NAME_OVERRIDES = {
     "DATECOLUMN_FORMATSTRING": (
@@ -227,7 +227,7 @@ def build_best_practice(
     rule_rows: list[dict[str, Any]] = []
     findings: list[Finding] = []
     for rule in catalog:
-        evaluator = MK_EVALUATORS.get(rule.id) or _EVALUATORS.get(rule.id)
+        evaluator = CURATED_EVALUATORS.get(rule.id) or _EVALUATORS.get(rule.id)
         if evaluator is None:
             rule_rows.append(_rule_row(rule, "not_evaluated", 0, 0, UNSUPPORTED_REASONS.get(
                 rule.id, "This rule has no evaluator in this tool yet."
@@ -1483,7 +1483,7 @@ def _lower_first(text: str) -> bool:
 # Registry
 # ---------------------------------------------------------------------------
 
-MK_RULE_IDS = [
+CURATED_RULE_IDS = [
     "OBJECTS_WITH_NO_DESCRIPTION",
     "NUMERIC_COLUMN_SUMMARIZE_BY",
     "HIDE_FOREIGN_KEYS",
@@ -1508,7 +1508,7 @@ MK_RULE_IDS = [
     "CHECK_IF_BI-DIRECTIONAL_AND_MANY-TO-MANY_RELATIONSHIPS_ARE_VALID",
 ]
 
-MK_RULE_NAME_OVERRIDES = {
+CURATED_RULE_NAME_OVERRIDES = {
     "DATECOLUMN_FORMATSTRING": '[Formatting] Provide format string for "Date" columns.',
     "AVOID_DUPLICATE_MEASURES": (
         "[DAX Expressions] No two measures should have the same DAX expression"
@@ -1519,14 +1519,14 @@ MK_RULE_NAME_OVERRIDES = {
 }
 
 
-def mk_rules() -> list[BpaRule]:
+def curated_rules() -> list[BpaRule]:
     catalog = {rule.id: rule for rule in load_rules()}
     rules: list[BpaRule] = []
-    for rule_id in MK_RULE_IDS:
+    for rule_id in CURATED_RULE_IDS:
         rule = catalog.get(rule_id)
         if rule is None:
             continue
-        name = MK_RULE_NAME_OVERRIDES.get(rule_id, rule.name)
+        name = CURATED_RULE_NAME_OVERRIDES.get(rule_id, rule.name)
         rules.append(replace(rule, name=name))
     rules.append(
         BpaRule(
@@ -1555,12 +1555,12 @@ def mk_rules() -> list[BpaRule]:
             fix_expression="",
         )
     )
-    order = {rule_id: index for index, rule_id in enumerate(MK_RULE_IDS)}
+    order = {rule_id: index for index, rule_id in enumerate(CURATED_RULE_IDS)}
     rules.sort(key=lambda rule: order.get(rule.id, 999))
     return rules
 
 
-def _mk_avoid_bidirectional(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_avoid_bidirectional(result: Any, rule: BpaRule) -> list[Finding]:
     return [
         _relationship_finding(rule, row, "bidirectional")
         for row in _relationships(result)
@@ -1569,7 +1569,7 @@ def _mk_avoid_bidirectional(result: Any, rule: BpaRule) -> list[Finding]:
     ]
 
 
-def _mk_one_to_one(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_one_to_one(result: Any, rule: BpaRule) -> list[Finding]:
     return [
         _relationship_finding(rule, row, "one-to-one")
         for row in _relationships(result)
@@ -1578,7 +1578,7 @@ def _mk_one_to_one(result: Any, rule: BpaRule) -> list[Finding]:
     ]
 
 
-def _mk_check_many_to_many(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_check_many_to_many(result: Any, rule: BpaRule) -> list[Finding]:
     return [
         _relationship_finding(rule, row, "many-to-many")
         for row in _relationships(result)
@@ -1587,7 +1587,7 @@ def _mk_check_many_to_many(result: Any, rule: BpaRule) -> list[Finding]:
     ]
 
 
-def _mk_inactive_relationships(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_inactive_relationships(result: Any, rule: BpaRule) -> list[Finding]:
     from .relationship_export import relationship_usage
 
     usage = relationship_usage(result)
@@ -1604,7 +1604,7 @@ def _mk_inactive_relationships(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-def _mk_snowflake(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_snowflake(result: Any, rule: BpaRule) -> list[Finding]:
     if not _snowflake(result, rule):
         return []
     return [_model_finding(rule, result, "snowflake architecture")]
@@ -1633,7 +1633,7 @@ def _hierarchy_level_keys(result: Any) -> set[tuple[str, str]]:
     return keys
 
 
-def _mk_is_available_in_mdx(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_is_available_in_mdx(result: Any, rule: BpaRule) -> list[Finding]:
     levels = _hierarchy_level_keys(result)
     found: list[Finding] = []
     for column in _columns(result):
@@ -1653,7 +1653,7 @@ def _mk_is_available_in_mdx(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-def _mk_numeric_summarize(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_numeric_summarize(result: Any, rule: BpaRule) -> list[Finding]:
     found: list[Finding] = []
     for column in _columns(result):
         if not _is_numeric(getattr(column, "data_type", "")):
@@ -1672,7 +1672,7 @@ def _mk_numeric_summarize(result: Any, rule: BpaRule) -> list[Finding]:
 
 
 
-def _mk_measure_format(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_measure_format(result: Any, rule: BpaRule) -> list[Finding]:
     tables = _table_map(result)
     found: list[Finding] = []
     for measure in _measures(result):
@@ -1691,7 +1691,7 @@ def _mk_measure_format(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-def _mk_hide_foreign_keys(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_hide_foreign_keys(result: Any, rule: BpaRule) -> list[Finding]:
     columns = _column_map(result)
     found: list[Finding] = []
     seen: set[tuple[str, str]] = set()
@@ -1716,7 +1716,7 @@ def _mk_hide_foreign_keys(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-def _mk_mark_primary_keys(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_mark_primary_keys(result: Any, rule: BpaRule) -> list[Finding]:
     found = _mark_primary_keys(result, rule)
     seen = {str(item.object).casefold() for item in found}
     columns = _column_map(result)
@@ -1745,10 +1745,10 @@ def _mk_mark_primary_keys(result: Any, rule: BpaRule) -> list[Finding]:
 
 
 
-def _mk_duplicate_measures(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_duplicate_measures(result: Any, rule: BpaRule) -> list[Finding]:
     """Satu temuan per ekspresi duplikat; pilih yang paling layak ditandai.
 
-    Template Measure Killer memilih measure tanpa pemakaian lebih dulu, lalu
+    Reference export template memilih measure tanpa pemakaian lebih dulu, lalu
     measure dengan ID terbesar bila semuanya dipakai (mis. dua measure yang
     sama-sama dipakai visual).
     """
@@ -1786,7 +1786,7 @@ def _mk_duplicate_measures(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-def _mk_divide(result: Any, rule: BpaRule) -> list[Finding]:
+def _curated_divide(result: Any, rule: BpaRule) -> list[Finding]:
     pattern = re.compile(r"(?:\]|\))\s*/(?!/)(?!\*)", re.IGNORECASE)
     found: list[Finding] = []
     for measure in _measures(result):
@@ -1806,21 +1806,21 @@ def _mk_divide(result: Any, rule: BpaRule) -> list[Finding]:
     return found
 
 
-MK_EVALUATORS: dict[str, Evaluator] = {
-    "AVOID_BI-DIRECTIONAL_RELATIONSHIPS": _mk_avoid_bidirectional,
-    "ONE-TO-ONE_RELATIONSHIPS": _mk_one_to_one,
+CURATED_EVALUATORS: dict[str, Evaluator] = {
+    "AVOID_BI-DIRECTIONAL_RELATIONSHIPS": _curated_avoid_bidirectional,
+    "ONE-TO-ONE_RELATIONSHIPS": _curated_one_to_one,
     "CHECK_IF_BI-DIRECTIONAL_AND_MANY-TO-MANY_RELATIONSHIPS_ARE_VALID": (
-        _mk_check_many_to_many
+        _curated_check_many_to_many
     ),
-    "INACTIVE_RELATIONSHIPS_THAT_ARE_NEVER_ACTIVATED": _mk_inactive_relationships,
-    "SNOWFLAKE_SCHEMA_ARCHITECTURE": _mk_snowflake,
-    "ISAVAILABLEINMDX_FALSE_NONATTRIBUTE_COLUMNS": _mk_is_available_in_mdx,
-    "NUMERIC_COLUMN_SUMMARIZE_BY": _mk_numeric_summarize,
-    "PROVIDE_FORMAT_STRING_FOR_MEASURES": _mk_measure_format,
-    "HIDE_FOREIGN_KEYS": _mk_hide_foreign_keys,
-    "MARK_PRIMARY_KEYS": _mk_mark_primary_keys,
-    "USE_THE_DIVIDE_FUNCTION_FOR_DIVISION": _mk_divide,
-    "AVOID_DUPLICATE_MEASURES": _mk_duplicate_measures,
+    "INACTIVE_RELATIONSHIPS_THAT_ARE_NEVER_ACTIVATED": _curated_inactive_relationships,
+    "SNOWFLAKE_SCHEMA_ARCHITECTURE": _curated_snowflake,
+    "ISAVAILABLEINMDX_FALSE_NONATTRIBUTE_COLUMNS": _curated_is_available_in_mdx,
+    "NUMERIC_COLUMN_SUMMARIZE_BY": _curated_numeric_summarize,
+    "PROVIDE_FORMAT_STRING_FOR_MEASURES": _curated_measure_format,
+    "HIDE_FOREIGN_KEYS": _curated_hide_foreign_keys,
+    "MARK_PRIMARY_KEYS": _curated_mark_primary_keys,
+    "USE_THE_DIVIDE_FUNCTION_FOR_DIVISION": _curated_divide,
+    "AVOID_DUPLICATE_MEASURES": _curated_duplicate_measures,
 }
 
 _EVALUATORS: dict[str, Evaluator] = {

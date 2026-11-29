@@ -14,7 +14,7 @@ from core.best_practice import (
     UNSUPPORTED_REASONS,
     build_best_practice,
     load_rules,
-    mk_rules,
+    curated_rules,
     model_verdict,
 )
 from core.paths import RULES_DIR
@@ -197,7 +197,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(UNSUPPORTED_REASONS), 17)
 
     def test_measure_killer_catalog_has_22_rules(self) -> None:
-        rules = mk_rules()
+        rules = curated_rules()
         self.assertEqual(len(rules), 22)
         self.assertIn(
             "AVOID_BI-DIRECTIONAL_RELATIONSHIPS",
@@ -355,8 +355,8 @@ class EvaluationTests(unittest.TestCase):
         ):
             self.assertIn(rule_id, fired, rule_id)
 
-    def test_mk_catalog_evaluates_all_22_rules(self) -> None:
-        data = build_best_practice(self.sample(), rules=mk_rules())
+    def test_curated_catalog_evaluates_all_22_rules(self) -> None:
+        data = build_best_practice(self.sample(), rules=curated_rules())
         self.assertEqual(data["rule_count"], 22)
         self.assertEqual(data["evaluated"], 22)
         self.assertEqual(data["not_evaluated"], 0)

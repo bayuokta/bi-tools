@@ -263,7 +263,7 @@ class _Collector:
     def finish(self) -> None:
         """Buang format bila field sudah dipakai sebagai field visual.
 
-        Measure Killer hanya menghitung formatting untuk field yang tidak
+        reference export template hanya menghitung formatting untuk field yang tidak
         muncul sebagai field visual di visual yang sama. Field yang dipakai
         visual lain tetap dihitung (mis. selector ``columnWidth`` matriks yang
         memakai kolom dimensi tanpa memproyeksikannya).
@@ -617,7 +617,7 @@ def _filter_fields(filter_obj: Any) -> list[tuple[str, str]]:
         if str(item.get("Entity") or "").strip()
     }
     if len(entities) > 1:
-        # Filter gabungan lintas tabel tidak dihitung Measure Killer.
+        # Filter gabungan lintas tabel tidak dihitung reference export template.
         return []
     aliases = {
         str(item.get("Name") or ""): str(item.get("Entity") or "")
