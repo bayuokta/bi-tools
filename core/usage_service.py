@@ -439,6 +439,29 @@ def is_counted_record(record: Mapping[str, Any]) -> bool:
     return str(record.get("usage_kind") or "") not in UNCOUNTED_USAGE_KINDS
 
 
+def analysis_use_count(analysis: Any) -> int:
+    """Pemakaian report + rujukan model langsung (depth <= 1).
+
+    Memakai properti ``use_count`` objek analisa; objek tiruan tanpa properti
+    (mis. payload uji) dihitung dengan rumus yang sama.
+    """
+    value = getattr(analysis, "use_count", None)
+    if value is not None:
+        return int(value)
+    records = [
+        row
+        for row in (getattr(analysis, "report_records", []) or [])
+        if is_counted_record(row)
+    ]
+    refs = [
+        ref
+        for ref in (getattr(analysis, "model_refs", []) or [])
+        if is_counted_reference(ref)
+        and int(getattr(ref, "depth", 1) or 1) <= 1
+    ]
+    return len(records) + len(refs)
+
+
 @dataclass
 class MeasureAnalysis:
     """Measure model + pemakaian report/measure lain + verdict."""

@@ -48,10 +48,10 @@ from core.model_health import broken_visual_counts, build_health
 from core.paths import outputs_dir
 from core.requests import AnalysisRequest
 from core.usage_service import (
+    analysis_use_count,
     analyze_dataset,
     format_bytes,
     display_data_type,
-    is_counted_record,
     is_counted_reference,
     output_file_name,
     report_url,
@@ -916,9 +916,7 @@ def _column_row(
         "size": format_bytes(size_bytes),
         "size_bytes": size_bytes,
         "status": str(analysis.status or ""),
-        "uses": len(
-            [row for row in (analysis.report_records or []) if is_counted_record(row)]
-        ) + direct_refs,
+        "uses": analysis_use_count(analysis),
         "direct_refs": direct_refs,
         "transitive_refs": transitive_refs,
         "reports": len(
@@ -963,9 +961,7 @@ def _measure_row(
         "size": "-",
         "size_bytes": 0,
         "status": str(analysis.status or ""),
-        "uses": len(
-            [row for row in (analysis.report_records or []) if is_counted_record(row)]
-        ) + direct_refs,
+        "uses": analysis_use_count(analysis),
         "direct_refs": direct_refs,
         "transitive_refs": transitive_refs,
         "reports": len(
@@ -1109,7 +1105,7 @@ def _hierarchy_row(analysis: Any) -> dict[str, Any]:
         "size": "0 B",
         "size_bytes": 0,
         "status": str(analysis.status or ""),
-        "uses": int(getattr(analysis, "use_count", 0) or 0),
+        "uses": analysis_use_count(analysis),
         "direct_refs": 0,
         "transitive_refs": 0,
         "reports": int(getattr(analysis, "report_count", 0) or 0),

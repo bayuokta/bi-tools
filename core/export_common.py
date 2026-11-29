@@ -14,9 +14,8 @@ from .usage_service import (
     STATUS_UNKNOWN,
     STATUS_UNUSED,
     STATUS_USED,
+    analysis_use_count,
     display_data_type,
-    is_counted_record,
-    is_counted_reference,
 )
 
 BLANK = ""
@@ -74,21 +73,8 @@ def status_text(value: Any) -> str:
 
 
 def use_count(analysis: Any) -> int:
-    value = getattr(analysis, "use_count", None)
-    if value is not None:
-        return int(value)
-    records = [
-        row
-        for row in (getattr(analysis, "report_records", []) or [])
-        if is_counted_record(row)
-    ]
-    refs = [
-        ref
-        for ref in (getattr(analysis, "model_refs", []) or [])
-        if is_counted_reference(ref)
-        and int(getattr(ref, "depth", 1) or 1) <= 1
-    ]
-    return len(records) + len(refs)
+    """Pemakaian report + rujukan model langsung; satu rumus dengan UI."""
+    return analysis_use_count(analysis)
 
 
 def type_text(value: Any) -> str:

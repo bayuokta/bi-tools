@@ -448,6 +448,14 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(data["totals"]["pages"], 3)
         self.assertEqual(data["totals"]["tables"], 1)
 
+    def test_uses_prefers_analysis_use_count(self) -> None:
+        result = fake_result()
+        result.columns[0].use_count = 9
+        result.measures[0].use_count = 4
+        data = presenter.serialize_result(result)
+        self.assertEqual(data["columns"][0]["uses"], 9)
+        self.assertEqual(data["measures"][0]["uses"], 4)
+
     def test_key_column_group_comes_from_model_reference(self) -> None:
         node = SimpleNamespace(table="Stock Level", column="Material No")
         relation = {
