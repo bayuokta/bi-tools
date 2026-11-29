@@ -16,7 +16,7 @@ import tempfile
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import urlparse
 
 import pandas as pd
@@ -1368,6 +1368,265 @@ def _resolve_report_usage(
     return {}, {}, "Not available (no report selected).", False
 
 
+def _cross_usage_rows(
+    *,
+    measures: Iterable[dict[str, Any]],
+    columns: Iterable[dict[str, Any]],
+    report_measures: Mapping[str, Any],
+    report_columns: Mapping[tuple[str, str], Any],
+    report_available: bool,
+) -> list[dict[str, Any]]:
+    """Baris sheet 12_Model_vs_Report: objek model vs pemakaian visual."""
+    rows: list[dict[str, Any]] = []
+    for measure in measures:
+        rows.append(
+            {
+                "object_type": "Measure",
+                "table": measure["table"],
+                "object": measure["measure"],
+                "direct_visual_usage": measure["report_usage_count"],
+                "report_pages": measure["report_pages"],
+                "note": ""
+                if measure["report_usage_count"]
+                else ("Unused langsung oleh visual" if report_available else "Report tidak tersedia"),
+            }
+        )
+    for column in columns:
+        aggregations = column.get("report_aggregations") or ""
+        if column["report_usage_count"]:
+            note = f"Used visual lewat agregasi: {aggregations}" if aggregations else ""
+        else:
+            note = "Unused langsung oleh visual" if report_available else "Report tidak tersedia"
+        rows.append(
+            {
+                "object_type": "Column",
+                "table": column["table"],
+                "object": column["column"],
+                "direct_visual_usage": column["report_usage_count"],
+                "report_pages": column["report_pages"],
+                "note": note,
+            }
+        )
+    model_measure_names = {measure["measure"] for measure in measures}
+    model_columns = {(column["table"], column["column"]) for column in columns}
+    for name, usage in report_measures.items():
+        if name not in model_measure_names:
+            rows.append(
+                {
+                    "object_type": "Measure",
+                    "table": "",
+                    "object": name,
+                    "direct_visual_usage": len(usage["visuals"]),
+                    "report_pages": fmt_pages(usage["pages"]),
+                    "note": "Used report tapi TIDAK ADA di model",
+                }
+            )
+    for (table, name), usage in report_columns.items():
+        if (table, name) not in model_columns:
+            rows.append(
+                {
+                    "object_type": "Column",
+                    "table": table,
+                    "object": name,
+                    "direct_visual_usage": len(usage["visuals"]),
+                    "report_pages": fmt_pages(usage["pages"]),
+                    "note": "Used report tapi TIDAK ADA di model",
+                }
+            )
+    return rows
+
+
+def _lineage_annotation_rows(
+    *,
+    model_row: Mapping[str, Any],
+    model_annotations: Iterable[tuple[str, Any]],
+    tables: Iterable[dict[str, Any]],
+    columns: Iterable[dict[str, Any]],
+    measures: Iterable[dict[str, Any]],
+    expressions: Iterable[dict[str, Any]],
+    relationships: Iterable[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Baris sheet 13_Lineage_Annotations untuk semua objek model."""
+    rows: list[dict[str, Any]] = []
+    for key, value in model_annotations:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Model",
+                "object_name": str(model_row.get("Name") or ""),
+                "lineage_tag": "",
+                "annotation_key": key,
+                "annotation_value": value,
+            }
+        )
+    for table in tables:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Table",
+                "object_name": table["table"],
+                "lineage_tag": table["lineage_tag"],
+                "annotation_key": "",
+                "annotation_value": table["annotations"],
+            }
+        )
+    for column in columns:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Column",
+                "object_name": f"{column['table']}.{column['column']}",
+                "lineage_tag": column["lineage_tag"],
+                "annotation_key": "",
+                "annotation_value": column["annotations"],
+            }
+        )
+    for measure in measures:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Measure",
+                "object_name": f"{measure['table']}.{measure['measure']}",
+                "lineage_tag": measure["lineage_tag"],
+                "annotation_key": "",
+                "annotation_value": measure["annotations"],
+            }
+        )
+    for expression in expressions:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Expression",
+                "object_name": expression["name"],
+                "lineage_tag": expression["lineage_tag"],
+                "annotation_key": "",
+                "annotation_value": expression["annotations"],
+            }
+        )
+    for relationship in relationships:
+        rows.append(
+            {
+                "scope": "Model",
+                "object_type": "Relationship",
+                "object_name": relationship["name"],
+                "lineage_tag": "",
+                "annotation_key": "",
+                "annotation_value": "",
+            }
+        )
+    return rows
+
+
+def _readme_rows(
+    *, endpoint: str, catalog: str, report_source: str
+) -> list[tuple[str, str]]:
+    """Baris sheet 00_README."""
+    return [
+        ("Tujuan", "Dokumentasi metadata semantic model via XMLA (ADOMD) beserta pemakaian objek di report."),
+        ("Sumber model", f"XMLA live - endpoint {endpoint}, catalog {catalog}."),
+        ("Sumber report", report_source),
+        ("01_Model_Overview", "Properti model, compatibility level, jumlah objek, dan annotation."),
+        ("02_Tables", "Daftar tabel: storage mode, partisi/kolom/measure, query group, refresh policy."),
+        (
+            "03_Columns",
+            "Metadata kolom: tipe, format, summarizeBy, sortByColumn, hidden, DAX kolom kalkulasi, "
+            "dan lineage kolom asli hasil parsing query M (engine_source_column = SourceColumn dari engine).",
+        ),
+        ("04_Measures", "Measure + DAX lengkap (multi-baris) + jumlah pemakaian langsung di report."),
+        ("05_Partitions", "Partisi: mode, query group, query M lengkap, refresh policy (rolling/incremental, polling), state."),
+        ("06_Expressions_Params", "Power Query expression & parameter."),
+        ("07_Relationships", "Relasi antar tabel: kolom, cross/security filter, kardinalitas, status aktif."),
+        ("08_Roles_RLS", "Role dan ekspresi table permission (row level security)."),
+        ("09_Query_Groups", "Query group beserta urutan dan anggotanya."),
+        ("10_Cultures", "Culture dan ringkasan linguistic metadata (sinonim Q&A otomatis)."),
+        ("11_DAX_Dependencies", "Referensi antar measure/kolom hasil parsing DAX, dengan depth."),
+        ("12_Model_vs_Report", "Silang objek model vs pemakaian langsung di report."),
+        ("13_Lineage_Annotations", "lineageTag dan annotation objek model."),
+        ("14_Unsupported_Objects", "Objek lanjutan yang diperiksa keberadaannya."),
+        ("15_Data_Sources", "Sumber data: data source model + connector dari query M (termasuk workspaceId/dataflowId dan tabel inline)."),
+        ("16_Partition_State", "State partisi live: ready/error, refreshed time, range incremental."),
+        ("17_Translations", "Terjemahan caption/description per culture (object translations)."),
+        ("18_Hierarchies", "Hierarchy eksplisit beserta level dan kolomnya."),
+        ("19_Calculation_Groups", "Calculation group beserta item dan ekspresinya."),
+        ("20_Perspectives", "Perspective yang didefinisikan di model."),
+        ("21_KPIs", "KPI pada measure: target, status, trend."),
+        ("22_OLS", "Object level security per kolom."),
+        (
+            "23_M_Lineage_Warnings",
+            "Peringatan lineage M: rename dinamis, rename kolom yang tidak ada, konflik nama, "
+            "atau kolom yang tidak bisa dipastikan asalnya.",
+        ),
+        ("Catatan DAX/M", "Teks DAX & M disimpan utuh dalam satu sel. Lihat lewat formula bar."),
+        ("Catatan usage", "direct_visual_usage = jumlah visual yang memakai objek langsung, bukan pemakaian di measure lain."),
+        ("Catatan enum", "Nilai enum diterjemahkan memakai enum resmi Microsoft.AnalysisServices.Tabular."),
+        (
+            "Catatan kolom internal",
+            "Kolom internal engine (RowNumber-*, Type=rowNumber) tidak dihitung sebagai kolom model; jumlahnya ada di 01_Model_Overview.",
+        ),
+        ("Batasan XMLA", "Butuh endpoint hidup. Member RLS, riwayat refresh lengkap, sensitivity label, dan detail gateway hanya ada di service."),
+        ("Dibuat", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    ]
+
+
+def _log_model_summary(
+    log: Callable[[str], None],
+    *,
+    out_file: Path,
+    endpoint: str,
+    catalog: str,
+    tables: Iterable[dict[str, Any]],
+    columns: Iterable[dict[str, Any]],
+    internal_columns: int,
+    lineage_warning_rows: Iterable[Any],
+    measures: Iterable[Any],
+    partitions: Iterable[Any],
+    expressions: Iterable[Any],
+    relationships: Iterable[Any],
+    roles: Iterable[dict[str, Any]],
+    query_groups: Iterable[Any],
+    dependencies: Iterable[dict[str, Any]],
+    cross_rows: Iterable[dict[str, Any]],
+) -> tuple[int, int, dict[str, int]]:
+    """Cetak ringkasan konsol; kembalikan angka yang dipakai return run_model."""
+    tables = list(tables)
+    columns = list(columns)
+    roles = list(roles)
+    dependencies = list(dependencies)
+    cross_rows = list(cross_rows)
+    unresolved = sum(1 for row in dependencies if not row["resolved_in_model"])
+    unused = sum(1 for row in cross_rows if row["direct_visual_usage"] == 0)
+    mode_counts: dict[str, int] = defaultdict(int)
+    for table in tables:
+        for mode in str(table.get("storage_mode") or "").split(","):
+            mode = mode.strip()
+            if mode:
+                mode_counts[mode] += 1
+    log(f"OK  -> {out_file}")
+    log(f"Endpoint              : {endpoint} / {catalog}")
+    log(f"Tables                : {len(tables)}")
+    log("Table modes           : " + ", ".join(f"{key}={value}" for key, value in sorted(mode_counts.items())))
+    log(f"Columns               : {len(columns)}  (internal excluded: {internal_columns})")
+    lineage_counts: dict[str, int] = defaultdict(int)
+    for row in columns:
+        lineage_counts[row.get("m_lineage_status", "")] += 1
+    log(
+        "  M lineage           : "
+        + ", ".join(f"{key}={value}" for key, value in sorted(lineage_counts.items()) if key)
+    )
+    log(f"  M lineage warnings  : {len(list(lineage_warning_rows))}")
+    log(f"Measures              : {len(list(measures))}")
+    log(f"Partitions            : {len(list(partitions))}")
+    log(f"Expressions/params    : {len(list(expressions))}")
+    log(f"Relationships         : {len(list(relationships))}")
+    log(f"Roles                 : {len({role['role'] for role in roles})}")
+    log(f"Table permissions     : {sum(1 for role in roles if role['table'])}")
+    log(f"Query groups          : {len(list(query_groups))}")
+    log(f"DAX dependency rows   : {len(dependencies)}")
+    log(f"Unresolved DAX refs   : {unresolved}")
+    log(f"Model objects unused  : {unused}")
+    return unresolved, unused, dict(mode_counts)
+
+
 def run_model(
     endpoint: str | None = None,
     catalog: str | None = None,
@@ -1523,182 +1782,33 @@ def run_model(
     # ------------------------------------------------------------------
     # Model vs report
     # ------------------------------------------------------------------
-    cross_rows: list[dict[str, Any]] = []
-    for measure in measures:
-        cross_rows.append(
-            {
-                "object_type": "Measure",
-                "table": measure["table"],
-                "object": measure["measure"],
-                "direct_visual_usage": measure["report_usage_count"],
-                "report_pages": measure["report_pages"],
-                "note": ""
-                if measure["report_usage_count"]
-                else ("Unused langsung oleh visual" if report_available else "Report tidak tersedia"),
-            }
-        )
-    for column in columns:
-        aggregations = column.get("report_aggregations") or ""
-        if column["report_usage_count"]:
-            note = f"Used visual lewat agregasi: {aggregations}" if aggregations else ""
-        else:
-            note = "Unused langsung oleh visual" if report_available else "Report tidak tersedia"
-        cross_rows.append(
-            {
-                "object_type": "Column",
-                "table": column["table"],
-                "object": column["column"],
-                "direct_visual_usage": column["report_usage_count"],
-                "report_pages": column["report_pages"],
-                "note": note,
-            }
-        )
-    model_measure_names = {measure["measure"] for measure in measures}
-    model_columns = {(column["table"], column["column"]) for column in columns}
-    for name, usage in report_measures.items():
-        if name not in model_measure_names:
-            cross_rows.append(
-                {
-                    "object_type": "Measure",
-                    "table": "",
-                    "object": name,
-                    "direct_visual_usage": len(usage["visuals"]),
-                    "report_pages": fmt_pages(usage["pages"]),
-                    "note": "Used report tapi TIDAK ADA di model",
-                }
-            )
-    for (table, name), usage in report_columns.items():
-        if (table, name) not in model_columns:
-            cross_rows.append(
-                {
-                    "object_type": "Column",
-                    "table": table,
-                    "object": name,
-                    "direct_visual_usage": len(usage["visuals"]),
-                    "report_pages": fmt_pages(usage["pages"]),
-                    "note": "Used report tapi TIDAK ADA di model",
-                }
-            )
+    cross_rows = _cross_usage_rows(
+        measures=measures,
+        columns=columns,
+        report_measures=report_measures,
+        report_columns=report_columns,
+        report_available=report_available,
+    )
 
     # ------------------------------------------------------------------
     # Lineage & annotations
     # ------------------------------------------------------------------
-    lineage_rows: list[dict[str, Any]] = []
-    for key, value in model_annotations:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Model",
-                "object_name": str(model_row.get("Name") or ""),
-                "lineage_tag": "",
-                "annotation_key": key,
-                "annotation_value": value,
-            }
-        )
-    for table in tables:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Table",
-                "object_name": table["table"],
-                "lineage_tag": table["lineage_tag"],
-                "annotation_key": "",
-                "annotation_value": table["annotations"],
-            }
-        )
-    for column in columns:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Column",
-                "object_name": f"{column['table']}.{column['column']}",
-                "lineage_tag": column["lineage_tag"],
-                "annotation_key": "",
-                "annotation_value": column["annotations"],
-            }
-        )
-    for measure in measures:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Measure",
-                "object_name": f"{measure['table']}.{measure['measure']}",
-                "lineage_tag": measure["lineage_tag"],
-                "annotation_key": "",
-                "annotation_value": measure["annotations"],
-            }
-        )
-    for expression in expressions:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Expression",
-                "object_name": expression["name"],
-                "lineage_tag": expression["lineage_tag"],
-                "annotation_key": "",
-                "annotation_value": expression["annotations"],
-            }
-        )
-    for relationship in relationships:
-        lineage_rows.append(
-            {
-                "scope": "Model",
-                "object_type": "Relationship",
-                "object_name": relationship["name"],
-                "lineage_tag": "",
-                "annotation_key": "",
-                "annotation_value": "",
-            }
-        )
+    lineage_rows = _lineage_annotation_rows(
+        model_row=model_row,
+        model_annotations=model_annotations,
+        tables=tables,
+        columns=columns,
+        measures=measures,
+        expressions=expressions,
+        relationships=relationships,
+    )
 
     # ------------------------------------------------------------------
     # README
     # ------------------------------------------------------------------
-    readme_rows = [
-        ("Tujuan", "Dokumentasi metadata semantic model via XMLA (ADOMD) beserta pemakaian objek di report."),
-        ("Sumber model", f"XMLA live - endpoint {endpoint}, catalog {catalog}."),
-        ("Sumber report", report_source),
-        ("01_Model_Overview", "Properti model, compatibility level, jumlah objek, dan annotation."),
-        ("02_Tables", "Daftar tabel: storage mode, partisi/kolom/measure, query group, refresh policy."),
-        (
-            "03_Columns",
-            "Metadata kolom: tipe, format, summarizeBy, sortByColumn, hidden, DAX kolom kalkulasi, "
-            "dan lineage kolom asli hasil parsing query M (engine_source_column = SourceColumn dari engine).",
-        ),
-        ("04_Measures", "Measure + DAX lengkap (multi-baris) + jumlah pemakaian langsung di report."),
-        ("05_Partitions", "Partisi: mode, query group, query M lengkap, refresh policy (rolling/incremental, polling), state."),
-        ("06_Expressions_Params", "Power Query expression & parameter."),
-        ("07_Relationships", "Relasi antar tabel: kolom, cross/security filter, kardinalitas, status aktif."),
-        ("08_Roles_RLS", "Role dan ekspresi table permission (row level security)."),
-        ("09_Query_Groups", "Query group beserta urutan dan anggotanya."),
-        ("10_Cultures", "Culture dan ringkasan linguistic metadata (sinonim Q&A otomatis)."),
-        ("11_DAX_Dependencies", "Referensi antar measure/kolom hasil parsing DAX, dengan depth."),
-        ("12_Model_vs_Report", "Silang objek model vs pemakaian langsung di report."),
-        ("13_Lineage_Annotations", "lineageTag dan annotation objek model."),
-        ("14_Unsupported_Objects", "Objek lanjutan yang diperiksa keberadaannya."),
-        ("15_Data_Sources", "Sumber data: data source model + connector dari query M (termasuk workspaceId/dataflowId dan tabel inline)."),
-        ("16_Partition_State", "State partisi live: ready/error, refreshed time, range incremental."),
-        ("17_Translations", "Terjemahan caption/description per culture (object translations)."),
-        ("18_Hierarchies", "Hierarchy eksplisit beserta level dan kolomnya."),
-        ("19_Calculation_Groups", "Calculation group beserta item dan ekspresinya."),
-        ("20_Perspectives", "Perspective yang didefinisikan di model."),
-        ("21_KPIs", "KPI pada measure: target, status, trend."),
-        ("22_OLS", "Object level security per kolom."),
-        (
-            "23_M_Lineage_Warnings",
-            "Peringatan lineage M: rename dinamis, rename kolom yang tidak ada, konflik nama, "
-            "atau kolom yang tidak bisa dipastikan asalnya.",
-        ),
-        ("Catatan DAX/M", "Teks DAX & M disimpan utuh dalam satu sel. Lihat lewat formula bar."),
-        ("Catatan usage", "direct_visual_usage = jumlah visual yang memakai objek langsung, bukan pemakaian di measure lain."),
-        ("Catatan enum", "Nilai enum diterjemahkan memakai enum resmi Microsoft.AnalysisServices.Tabular."),
-        (
-            "Catatan kolom internal",
-            "Kolom internal engine (RowNumber-*, Type=rowNumber) tidak dihitung sebagai kolom model; jumlahnya ada di 01_Model_Overview.",
-        ),
-        ("Batasan XMLA", "Butuh endpoint hidup. Member RLS, riwayat refresh lengkap, sensitivity label, dan detail gateway hanya ada di service."),
-        ("Dibuat", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
-    ]
+    readme_rows = _readme_rows(
+        endpoint=endpoint, catalog=catalog, report_source=report_source
+    )
 
     # ------------------------------------------------------------------
     # Sheets
@@ -2063,37 +2173,25 @@ def run_model(
     # ------------------------------------------------------------------
     # Console summary
     # ------------------------------------------------------------------
-    unresolved = sum(1 for row in dependencies if not row["resolved_in_model"])
-    unused = sum(1 for row in cross_rows if row["direct_visual_usage"] == 0)
-    mode_counts: dict[str, int] = defaultdict(int)
-    for table in tables:
-        for mode in str(table.get("storage_mode") or "").split(","):
-            mode = mode.strip()
-            if mode:
-                mode_counts[mode] += 1
-    log(f"OK  -> {out_file}")
-    log(f"Endpoint              : {endpoint} / {catalog}")
-    log(f"Tables                : {len(tables)}")
-    log("Table modes           : " + ", ".join(f"{key}={value}" for key, value in sorted(mode_counts.items())))
-    log(f"Columns               : {len(columns)}  (internal excluded: {internal_columns})")
-    lineage_counts = defaultdict(int)
-    for row in columns:
-        lineage_counts[row.get("m_lineage_status", "")] += 1
-    log(
-        "  M lineage           : "
-        + ", ".join(f"{key}={value}" for key, value in sorted(lineage_counts.items()) if key)
+    unresolved, unused, mode_counts = _log_model_summary(
+        log,
+        out_file=out_file,
+        endpoint=endpoint,
+        catalog=catalog,
+        tables=tables,
+        columns=columns,
+        internal_columns=internal_columns,
+        lineage_warning_rows=lineage_warning_rows,
+        measures=measures,
+        partitions=partitions,
+        expressions=expressions,
+        relationships=relationships,
+        roles=roles,
+        query_groups=query_groups,
+        dependencies=dependencies,
+        cross_rows=cross_rows,
     )
-    log(f"  M lineage warnings  : {len(lineage_warning_rows)}")
-    log(f"Measures              : {len(measures)}")
-    log(f"Partitions            : {len(partitions)}")
-    log(f"Expressions/params    : {len(expressions)}")
-    log(f"Relationships         : {len(relationships)}")
-    log(f"Roles                 : {len({role['role'] for role in roles})}")
-    log(f"Table permissions     : {sum(1 for role in roles if role['table'])}")
-    log(f"Query groups          : {len(query_groups)}")
-    log(f"DAX dependency rows   : {len(dependencies)}")
-    log(f"Unresolved DAX refs   : {unresolved}")
-    log(f"Model objects unused  : {unused}")
+
     return {
         "out_file": out_file,
         "endpoint": endpoint,

@@ -77,6 +77,10 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   view mengimpor helper dari `js/core`, dan memastikan `app.js` tidak lagi
   mendefinisikan helper tersebut. Smoke browser memakai `setJobRunner()` untuk
   menangkap opsi job tanpa POST/SSE sungguhan.
+- `model.run_model()` (745 baris) dipecah per fase: `_cross_usage_rows`
+  (12_Model_vs_Report), `_lineage_annotation_rows` (13_Lineage_Annotations),
+  `_readme_rows` (00_README), dan `_log_model_summary`; `run_model` tinggal
+  584 baris sebagai orkestrator.
 
 ## 2026-11-29 - Rilis 0.10.1
 
