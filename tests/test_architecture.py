@@ -1203,6 +1203,24 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("function analysisPayload(", analysis)
         self.assertIn('from "./analysis-shared.js"', analysis)
 
+    def test_analysis_rows_module_only_uses_lower_layers(self) -> None:
+        """Pembangun baris tidak boleh bergantung pada menu, tabel, atau detail."""
+
+        rows = (ROOT / "web" / "js" / "views" / "analysis-rows.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function analysisFlatRows(", rows)
+        for target in re.findall(r'from\s+"([^"]+)"', rows):
+            self.assertTrue(
+                target.startswith("../core/") or target == "./analysis-shared.js",
+                f"analysis-rows.js mengimpor lapisan atas: {target}",
+            )
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisFlatRows(", analysis)
+        self.assertIn('from "./analysis-rows.js"', analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""

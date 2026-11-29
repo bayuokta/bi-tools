@@ -36,6 +36,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\core\files.js` | `loadOutputs`, `openFolderPicker`, `parentDir`; hook `configureFiles` untuk penjelajah folder. |
 | `web\js\views\analysis.js` | Logika halaman Analisa (payload, tabel, menu, detail, lineage, health, best practice, relationships, roles) dan pintu masuk ekspor view. |
 | `web\js\views\analysis-shared.js` | Konstanta, label, dan helper bersama halaman Analisa (ikon, tab, status, payload, preferensi, sort). Tanpa impor ke modul analisa lain. |
+| `web\js\views\analysis-rows.js` | Pembangun baris/grup tabel semua tab Analisa (All results, Tables, Report results, Relationships, DAX, M, Unloaded, Health, Best practice, Roles). Tanpa merender DOM. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
@@ -190,18 +191,24 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 
 ## Peta `js\views\analysis.js`
 
-File ini masih besar (~6.400 baris); **jangan dibaca penuh**. Cari anchor
+File ini masih besar (~5.000 baris); **jangan dibaca penuh**. Cari anchor
 dengan `grep`, lalu baca jendela kecil.
 
-Pemecahan bertahap (P3.2): bagian yang tidak bergantung modul analisa lain
-dipindah lebih dulu ke `analysis-shared.js`. `analysis.js` tetap menjadi pintu
-masuk dan me-re-export ekspor modul anak, sehingga `app.js` stabil.
+Pemecahan bertahap (P3.2) memakai lapisan bawah ke atas: `analysis-shared.js`
+(konstanta/helper) -> `analysis-rows.js` (baris tabel) -> `analysis.js`
+(orkestrasi, tabel, menu, detail, dialog, ekspor). `analysis.js` tetap menjadi
+pintu masuk dan me-re-export ekspor modul anak, sehingga `app.js` stabil.
 
 - `analysis-shared.js`: konstanta dan helper bersama (ikon, label tab/status,
   `analysisPayload`, preferensi, `analysisFmtBytes`, `tStatus`,
   `analysisStatusChip`, pencarian item, `analysisSortItems`, `analysisNote`).
   Jangan mengimpor modul `analysis-*.js` lain dari file itu agar tidak ada
   siklus; `tests\test_architecture.py` menjaganya.
+- `analysis-rows.js`: `analysisFlatRows`, `analysisTreeView`, baris per tab
+  (Relationships, DAX, M, Unloaded, Health, Best practice, Roles), dan
+  `analysisReportPageRows`/`VisualRows`/`FilterRows`. Hanya boleh mengimpor
+  `js\core\*` dan `analysis-shared.js`. `analysisReportRows` (pohon report yang
+  memuat detail lazy) masih di `analysis.js`.
 - `analysis.js`: sisa orkestrasi halaman (muat/apply/run/stop, tabel, menu,
   detail, dialog lineage, relationships, health, best practice, ekspor).
 

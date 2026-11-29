@@ -17,6 +17,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `analysis.js` menyusut 7.245 -> 6.414 baris dan mengimpor modul itu tanpa
   siklus; ekspor lama tetap tersedia lewat re-export, jadi `app.js` tidak
   berubah.
+- `web\js\views\analysis-rows.js` memuat pembangun baris/grup tabel semua
+  tab (40 deklarasi, 1.444 baris) dan hanya boleh bergantung pada
+  `js\core\*` + `analysis-shared.js`. `analysis.js` turun lagi
+  6.414 -> 4.987 baris; pohon Report results (`analysisReportRows`)
+  masih di file itu karena memuat detail lazy lewat `analysisRender`.
 
 ## 2026-11-29 - Rilis 0.11.0
 

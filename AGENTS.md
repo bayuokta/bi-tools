@@ -103,6 +103,7 @@ Project Power BI (PBIP, TMDL, PBIR) ada di repo terpisah: `..\..\Power BI\<proje
 | `web\` | aset | `index.html`, `styles.css`, `app.js`, `api.js`, `js\core\`, `js\views\`; tanpa build step dan tanpa logika server |
 | `web\js\views\backup.js` | aset | Halaman Backup: state workspace/item, pilih per item, jalankan job, hasil, riwayat |
 | `web\js\views\analysis-shared.js` | aset | Konstanta, label, dan helper bersama halaman Analisa (ikon, tab, status, payload, preferensi, sort); tanpa impor ke modul `analysis-*.js` lain |
+| `web\js\views\analysis-rows.js` | aset | Pembangun baris/grup tabel semua tab Analisa (All results, Tables, Report results, Relationships, DAX, M, Unloaded, Health, Best practice, Roles); hanya impor `js\core\*` + `analysis-shared.js` |
 | `web\js\core\icons.js` | aset | `icon(name, className, strokeWidth)` untuk markup `<svg><use href="#i-...">` dari sprite Lucide di `index.html` |
 | `web\vendor\lucide\` | aset | Lucide 0.468.0 (ISC): `icons.json` (versi + geometri), `LICENSE`, `README.md`; tidak dimuat runtime |
 | `web\ARCHITECTURE.md` | dokumentasi | Peta navigasi UI web: struktur file, anchor fungsi `app.js`/modul, kelompok `state`, konvensi DOM, bahasa, dan tes penjaga. Baca ini dulu sebelum membuka file JS besar; jangan membaca seluruh `app.js` |
