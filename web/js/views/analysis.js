@@ -930,7 +930,12 @@ import { state } from "../core/state.js";
       { id: "copy", label: "Copy text", icon: "copy" },
       { divider: true }
     ];
-    if (isMeasure) {
+    var showDax = isMeasure || (
+      target.kind === "column" &&
+      state.analysisTab === "dax" &&
+      Boolean(item && item.expression)
+    );
+    if (showDax) {
       entries.push({ id: "dax", label: "View DAX expression", icon: "sigma" });
     }
     entries.push(
@@ -5345,10 +5350,19 @@ import { state } from "../core/state.js";
         : (row.kind === "function" ? "code"
           : (row.kind === "table" ? "table" : "column"));
       var expression = analysisExpressionPreview(row.expression);
+      var item = row.kind === "table"
+        ? { kind: "table", table: row.name, name: row.name }
+        : {
+          kind: row.kind,
+          table: row.kind === "function" ? "" : (row.table || ""),
+          name: row.name
+        };
       viewRows.push({
+        item: item,
         cells: [
           analysisNameCell(row.name, icon, {
-            level: 0, toggleId: row.expression ? id : "", open: open
+            level: 0, toggleId: row.expression ? id : "", open: open,
+            menu: true
           }),
           escapeHtml(row.table || "—"),
           escapeHtml(row.type),

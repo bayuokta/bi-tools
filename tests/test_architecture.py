@@ -472,6 +472,8 @@ class WebLayerTests(unittest.TestCase):
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):
             self.assertIn(marker, css)
         self.assertNotIn("Fact Sales[Order Date Key]", js)
+        self.assertNotIn("View DAX violations", js)
+        self.assertIn('state.analysisTab === "dax"', js)
 
     def test_web_analysis_lineage_graph_uses_backend_layout(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
