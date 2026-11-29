@@ -791,6 +791,12 @@ import { state } from "../core/state.js";
         { id: "model-details", label: "Model details", icon: "model" }
       ];
     }
+    if (target.kind === "relationship") {
+      return [
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { id: "relationship-details", label: "Relationship details", icon: "details" }
+      ];
+    }
     if (target.kind === "table") {
       var tableGroup = analysisTreeGroups().filter(function (group) {
         return group.name === target.table;
@@ -1242,8 +1248,10 @@ import { state } from "../core/state.js";
     var menu = $("#analysisMenu");
     if (!menu) return;
     var item = analysisFindItem(target.kind, target.table, target.name);
-    if (target.kind !== "table" && target.kind !== "unloaded" && !item) return;
-    var direct = target.kind === "table" || target.kind === "unloaded";
+    if (target.kind !== "table" && target.kind !== "unloaded" &&
+        target.kind !== "relationship" && !item) return;
+    var direct = target.kind === "table" || target.kind === "unloaded" ||
+      target.kind === "relationship";
     state.analysisMenuTarget = {
       kind: target.kind,
       table: direct ? (target.table || "") : item.table,
@@ -1344,7 +1352,7 @@ import { state } from "../core/state.js";
       return;
     }
     var item = analysisFindItem(target.kind, target.table, target.name);
-    if (!item && target.kind !== "table") {
+    if (!item && target.kind !== "table" && target.kind !== "relationship") {
       analysisCloseMenu(false);
       return;
     }
@@ -1357,12 +1365,27 @@ import { state } from "../core/state.js";
       return;
     }
     if (action === "copy") {
-      copyTextValue(
-        target.kind === "table"
-          ? target.table
-          : analysisItemLabel(item, target.kind)
-      );
+      if (target.kind === "relationship") {
+        var relationship = analysisFindRelationship(target.name);
+        copyTextValue(
+          relationship
+            ? (relationship.label || relationship.full_name ||
+              relationship.relationship_id || target.name)
+            : target.name
+        );
+      } else {
+        copyTextValue(
+          target.kind === "table"
+            ? target.table
+            : analysisItemLabel(item, target.kind)
+        );
+      }
       analysisCloseMenu(true);
+      return;
+    }
+    if (action === "relationship-details") {
+      analysisCloseMenu(false);
+      analysisOpenRelationshipDetails(target);
       return;
     }
     if (action === "details") {
@@ -1599,6 +1622,66 @@ import { state } from "../core/state.js";
 
   function analysisOpenTableDetails(target) {
     analysisOpenItemDetails(target, "properties");
+  }
+
+  function analysisFindRelationship(name) {
+    var wanted = String(name || "");
+    return ((state.analysis && state.analysis.relationships) || []).filter(
+      function (rel) {
+        return String(rel.relationship_id || rel.name || "") === wanted;
+      }
+    )[0] || null;
+  }
+
+  function analysisRelationshipCardinality(rel) {
+    var labels = { many: "many", one: "one", none: "none" };
+    var from = labels[String(rel.from_cardinality || "").toLowerCase()] || "";
+    var to = labels[String(rel.to_cardinality || "").toLowerCase()] || "";
+    if (from && to) {
+      var text = from + " to " + to;
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+    return rel.cardinality || "\u2014";
+  }
+
+  function analysisOpenRelationshipDetails(target) {
+    var rel = analysisFindRelationship(target.name);
+    if (!rel) {
+      app.toast("Relationship not found");
+      return;
+    }
+    var cardinality = analysisRelationshipCardinality(rel);
+    var fromTable = rel.from_table || "\u2014";
+    var toTable = rel.to_table || "\u2014";
+    var fromColumn = rel.from_column || "\u2014";
+    var toColumn = rel.to_column || "\u2014";
+    var rows = [
+      ["Name", rel.relationship_id || rel.name || "\u2014"],
+      ["Type", (rel.is_active ? "Active " : "Inactive ") + cardinality],
+      ["Is used", rel.status || "\u2014"],
+      ["Columns", fromColumn + " " + (rel.cardinality || "") + " " + toColumn],
+      ["Tables", fromTable + " " + (rel.cardinality || "") + " " + toTable],
+      ["Table connection", fromTable + "<->" + toTable],
+      ["Full name", fromTable + "[" + fromColumn + "]<->" + toTable + "[" + toColumn + "]"],
+      ["Is active", rel.is_active ? "Yes" : "No"],
+      ["Cross filter", rel.cross || "\u2014"],
+      ["Cardinality", cardinality],
+      ["Auto created", rel.auto === "Yes" ? "Yes" : "No"],
+      ["From column", fromColumn],
+      ["From table", fromTable],
+      ["To column", toColumn],
+      ["To table", toTable],
+      ["Removed datetime", rel.removed_datetime || "\u2014"],
+      ["Removed by", rel.removed_by || "\u2014"]
+    ];
+    var html = '<div class="detail-grid">' + rows.map(function (row) {
+      return analysisDetailRow(row[0], row[1]);
+    }).join("") + "</div>";
+    analysisOpenInfoDialog(
+      "Relationship details",
+      rel.label || rel.relationship_id || "",
+      html
+    );
   }
 
   function analysisOpenModelDetails() {
@@ -4380,8 +4463,11 @@ import { state } from "../core/state.js";
       return {
         level: 0,
         cls: rel.is_active ? "" : "row-unused",
+        item: { kind: "relationship", table: "", name: relationshipId },
         cells: [
-          analysisNameCell(rel.label || rel.name || "(relationship)", "link", { level: 0 }),
+          analysisNameCell(rel.label || rel.name || "(relationship)", "link", {
+            level: 0, menu: true
+          }),
           '<span class="mono-trunc" title="' + escapeHtml(relationshipId) + '">' +
             escapeHtml(relationshipId) + "</span>",
           rel.is_active

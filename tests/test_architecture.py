@@ -430,6 +430,8 @@ class WebLayerTests(unittest.TestCase):
             "function analysisOpenDetails(",
             "function analysisDetailRow(",
             "function analysisExpressionMarkup(",
+            "function analysisOpenRelationshipDetails(",
+            "function analysisFindRelationship(",
             "PROPERTY_HELP",
             "detail-info",
             'icon("info"',
@@ -464,6 +466,7 @@ class WebLayerTests(unittest.TestCase):
             "Lineage tag",
             "Annotation",
             "M query",
+            "Relationship details",
         ):
             self.assertIn(label, js)
         for marker in (".context-menu", ".menu-item", ".row-menu-btn", ".detail-code"):
