@@ -1469,3 +1469,11 @@ import {
         fmtInt(permissionCount) + " " + "table permissions"
     };
   }
+
+  export function analysisTableInfo(name) {
+    var tables = (state.analysis && state.analysis.tables) || [];
+    return tables.filter(function (table) { return table.name === name; })[0] || {
+      name: name, column_count: 0, measure_count: 0, size_bytes: 0,
+      storage_mode: "", partition_count: 0, total_items: 0
+    };
+  }

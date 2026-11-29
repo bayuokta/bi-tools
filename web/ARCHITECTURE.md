@@ -38,6 +38,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\views\analysis-shared.js` | Konstanta, label, dan helper bersama halaman Analisa (ikon, tab, status, payload, preferensi, sort). Tanpa impor ke modul analisa lain. |
 | `web\js\views\analysis-rows.js` | Pembangun baris/grup tabel semua tab Analisa (All results, Tables, Report results, Relationships, DAX, M, Unloaded, Health, Best practice, Roles). Tanpa merender DOM. |
 | `web\js\views\analysis-menu.js` | Menu konteks tabel Analisa: daftar item, submenu bertingkat, posisi popup, buka/tutup. Tanpa menjalankan aksi. |
+| `web\js\views\analysis-graph.js` | Kanvas Relationships: layout pohon per kolom, lane routing, kartu tabel, zoom, drag kartu/kanvas. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
@@ -207,17 +208,21 @@ sehingga `app.js` stabil.
   Jangan mengimpor modul `analysis-*.js` lain dari file itu agar tidak ada
   siklus; `tests\test_architecture.py` menjaganya.
 - `analysis-rows.js`: `analysisFlatRows`, `analysisTreeView`, baris per tab
-  (Relationships, DAX, M, Unloaded, Health, Best practice, Roles), dan
-  `analysisReportPageRows`/`VisualRows`/`FilterRows`. Hanya boleh mengimpor
-  `js\core\*` dan `analysis-shared.js`. `analysisReportRows` (pohon report yang
-  memuat detail lazy) masih di `analysis.js`.
+  (Relationships, DAX, M, Unloaded, Health, Best practice, Roles),
+  `analysisReportPageRows`/`VisualRows`/`FilterRows`, dan lookup
+  `analysisTableInfo`. Hanya boleh mengimpor `js\core\*` dan
+  `analysis-shared.js`. `analysisReportRows` (pohon report yang memuat detail
+  lazy) masih di `analysis.js`.
 - `analysis-menu.js`: `analysisMenuEntries`, `analysisSubmenuEntries`, markup
   popup, `analysisOpenMenu`/`analysisCloseMenu`, dan `copyTextValue`. Hanya
   boleh mengimpor `js\core\*`, `analysis-shared.js`, dan `analysis-rows.js`;
   aksi menu tetap di `analysisRunMenuAction` (`analysis.js`).
+- `analysis-graph.js`: kanvas Relationships (`analysisRenderGraph`,
+  `analysisRelTreeLayout`, `analysisRelRoutePath`, `analysisLane*`,
+  `analysisPairCard`, `analysisGraphSide`, zoom, drag kartu). Hanya boleh
+  mengimpor `js\core\*`, `analysis-shared.js`, dan `analysis-rows.js`.
 - `analysis.js`: sisa orkestrasi halaman (muat/apply/run/stop, tabel, aksi
-  menu, detail, dialog lineage, relationships, health, best practice,
-  ekspor).
+  menu, detail, dialog lineage, health, best practice, ekspor).
 
 - Konstanta: `ANALYSIS_CHEVRON`, `ANALYSIS_ICONS`, `MENU_ICONS`,
   `LINEAGE_KIND_LABELS`, `LINEAGE_KIND_ICONS`, `LINEAGE_CATEGORIES`,

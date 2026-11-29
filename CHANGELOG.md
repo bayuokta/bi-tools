@@ -27,6 +27,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   deklarasi, 703 baris. Aksi menu tetap di `analysisRunMenuAction`,
   sehingga modul menu cukup bergantung pada baris tabel. `analysis.js`
   kini 4.298 baris.
+- `web\js\views\analysis-graph.js` memuat kanvas Relationships (layout pohon
+  per kolom, lane routing, kartu tabel, zoom, drag) - 16 deklarasi,
+  395 baris. Lookup `analysisTableInfo` pindah ke `analysis-rows.js`
+  supaya kanvas tidak bergantung pada tabel/menu. `analysis.js` kini
+  3.898 baris (dari 7.245 sebelum P3.2).
 
 ## 2026-11-29 - Rilis 0.11.0
 
