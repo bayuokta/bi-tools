@@ -88,6 +88,7 @@ from core.table_export import (
 
 from .. import settings as keys
 from ..settings_store import SettingsStore
+from ..shared_db import active_database_path
 from .service_picker import workspace_picklist
 from . import metadata as metadata_presenter
 
@@ -187,12 +188,6 @@ USAGE_LABELS = {
     "format": "Format",
     "calculation": "Visual calculation",
 }
-
-
-def database_path(store: SettingsStore) -> Path:
-    from ..shared_db import active_database_path
-
-    return active_database_path(store)
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +295,7 @@ def save_preferences(store: SettingsStore, payload: Mapping[str, Any]) -> dict[s
 
 
 def build_state(store: SettingsStore) -> dict[str, Any]:
-    database = database_path(store)
+    database = active_database_path(store)
     options, _duplicates, hint = workspace_picklist(str(database))
     return {
         "database": str(database),
@@ -350,7 +345,7 @@ def _report_workspace_names(store: SettingsStore, result: Any) -> dict[str, str]
     ids.discard("")
     if not ids:
         return {}
-    database = database_path(store)
+    database = active_database_path(store)
     if not Path(database).exists():
         return {}
     names: dict[str, str] = {}
@@ -2104,7 +2099,7 @@ def run_job(
         raise ExtractionError("Choose a workspace and semantic model first.")
     principal: Any = store.auth()
     principal.validate()
-    database = database_path(store)
+    database = active_database_path(store)
     workspace_name, dataset_name = resolve_names(database, workspace_id, dataset_id)
     include_reports = bool(payload.get("include_reports", True))
     request = AnalysisRequest(

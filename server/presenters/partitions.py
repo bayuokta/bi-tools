@@ -6,7 +6,6 @@ Handler API hanya memvalidasi input lalu menyerahkan pekerjaan berat ke
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Mapping
 
 from core.errors import ExtractionError
@@ -20,18 +19,13 @@ from core.requests import (
 from core.usage_service import resolve_names
 
 from ..settings_store import SettingsStore
+from ..shared_db import active_database_path
 from . import metadata as metadata_presenter
 from .service_picker import workspace_picklist
 
 
-def database_path(store: SettingsStore) -> Path:
-    from ..shared_db import active_database_path
-
-    return active_database_path(store)
-
-
 def build_state(store: SettingsStore) -> dict[str, Any]:
-    database = database_path(store)
+    database = active_database_path(store)
     options, _duplicates, hint = workspace_picklist(str(database))
     return {
         "database": str(database),
@@ -68,7 +62,7 @@ def _base_request(
     if not workspace_id or not dataset_id:
         raise ExtractionError("Choose a workspace and semantic model first.")
     workspace_name, dataset_name = resolve_names(
-        database_path(store), workspace_id, dataset_id
+        active_database_path(store), workspace_id, dataset_id
     )
     if not workspace_name:
         raise ExtractionError(

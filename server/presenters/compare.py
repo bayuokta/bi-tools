@@ -26,7 +26,7 @@ from core.usage_service import resolve_names
 from core.xmla_client import workspace_endpoint
 
 from ..settings_store import SettingsStore
-from .analysis import database_path
+from ..shared_db import active_database_path
 from .metadata import instances_payload, workspaces_payload
 
 _LOCK = threading.Lock()
@@ -80,7 +80,7 @@ def _read_side(
     workspace_name = str(body.get("workspace_name") or "").strip()
     dataset_name = str(body.get("dataset_name") or "").strip()
     if not workspace_name or not dataset_name:
-        database = database_path(store)
+        database = active_database_path(store)
         workspace_name, dataset_name = resolve_names(
             database, side.workspace_id, side.dataset_id
         )

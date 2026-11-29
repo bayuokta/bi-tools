@@ -26,10 +26,6 @@ from .service_picker import workspace_label, workspace_picklist
 MAX_HISTORY = 10
 
 
-def _database(store: SettingsStore) -> str:
-    return str(active_database_path(store))
-
-
 def _folder(store: SettingsStore, value: str = "") -> Path:
     text = str(value or "").strip().strip('"')
     if text:
@@ -45,7 +41,7 @@ def _folder(store: SettingsStore, value: str = "") -> Path:
 
 def build_state(store: SettingsStore, folder: str = "") -> dict[str, Any]:
     """Pilihan workspace, folder, dan riwayat backup."""
-    options, _duplicates, hint = workspace_picklist(_database(store))
+    options, _duplicates, hint = workspace_picklist(str(active_database_path(store)))
     try:
         target = _folder(store, folder)
     except ExtractionError as exc:
@@ -129,7 +125,7 @@ def run_job(
     principal = store.auth()
     principal.validate()
     # Nama dari katalog selalu menang: payload UI bisa basi/salah ketik.
-    option = workspace_detail(_database(store), request.workspace_id)
+    option = workspace_detail(str(active_database_path(store)), request.workspace_id)
     workspace_name = option.name if option and option.name else request.workspace_name
     if not workspace_name:
         raise ExtractionError(
@@ -182,7 +178,7 @@ def restore_job(
     request = RestoreRequest.from_payload(payload)
     principal = store.auth()
     principal.validate()
-    option = workspace_detail(_database(store), request.workspace_id)
+    option = workspace_detail(str(active_database_path(store)), request.workspace_id)
     workspace_name = option.name if option and option.name else request.workspace_name
     if not workspace_name:
         raise ExtractionError(

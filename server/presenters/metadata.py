@@ -28,6 +28,7 @@ from core.xmla_client import list_instances, workspace_endpoint
 
 from .. import settings as keys
 from ..settings_store import SettingsStore
+from ..shared_db import active_database_path
 from .service_picker import (
     is_paginated,
     report_label,
@@ -40,12 +41,6 @@ from .service_picker import (
 def effective_out_dir(store: SettingsStore) -> Path:
     text = store.get_str(keys.SETTINGS_OUT_DIR_KEY).strip()
     return Path(text).expanduser() if text else outputs_dir()
-
-
-def _database(store: SettingsStore) -> str:
-    from ..shared_db import active_database_path
-
-    return str(active_database_path(store))
 
 
 # -- data untuk pemilih --------------------------------------------------
@@ -151,7 +146,7 @@ def pbix_payload(path: str) -> dict[str, Any]:
 
 def workspaces_payload(store: SettingsStore) -> dict[str, Any]:
     """Workspace dari katalog SQLite (hasil sinkronisasi)."""
-    database = _database(store)
+    database = str(active_database_path(store))
     options, _duplicates, hint = workspace_picklist(database)
     return {
         "database": database,
@@ -187,7 +182,7 @@ def contents_payload(
         raise ExtractionError("No workspace selected.")
     principal = store.auth()
     principal.validate()
-    database = _database(store)
+    database = str(active_database_path(store))
     option = workspace_detail(database, workspace)
     if option is None:
         raise ExtractionError(

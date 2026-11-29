@@ -20,16 +20,11 @@ from core.lineage_service import (
 from core.paths import outputs_dir
 
 from ..settings_store import SettingsStore
+from ..shared_db import active_database_path
 
 DEFAULT_DEPTH = 3
 MAX_DEPTH = 15
 SEARCH_LIMIT = 100
-
-
-def database_path(store: SettingsStore) -> Path:
-    from ..shared_db import active_database_path
-
-    return active_database_path(store)
 
 
 def _node_types(database: Path) -> list[str]:
@@ -47,7 +42,7 @@ def _node_types(database: Path) -> list[str]:
 
 
 def build_state(store: SettingsStore) -> dict[str, Any]:
-    database = database_path(store)
+    database = active_database_path(store)
     summary = database_summary(database)
     if not summary.exists:
         status = "The database does not exist yet. Run Data sync in Settings."
@@ -78,7 +73,7 @@ def search(
     node_type: str = "",
     limit: int = SEARCH_LIMIT,
 ) -> dict[str, Any]:
-    database = database_path(store)
+    database = active_database_path(store)
     if not database_summary(database).readable:
         raise ExtractionError(
             "The lineage database is not ready. Run Data sync in Settings."
@@ -131,7 +126,7 @@ def node_payload(
     direction: str = "upstream",
     depth: int = DEFAULT_DEPTH,
 ) -> dict[str, Any]:
-    database = database_path(store)
+    database = active_database_path(store)
     ident = str(node_id or "").strip()
     if not ident:
         raise ExtractionError("No lineage node selected.")
@@ -194,7 +189,7 @@ def export_lineage_image(
     node_id = str(data.get("node_id") or "").strip()
     if not node_id:
         raise ExtractionError("No lineage node selected.")
-    detail = node_detail(database_path(store), node_id)
+    detail = node_detail(active_database_path(store), node_id)
     if not detail:
         raise ExtractionError(
             "Node was not found in the lineage database. Run the scan again."

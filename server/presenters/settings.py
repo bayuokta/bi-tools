@@ -16,8 +16,11 @@ from core.requests import SCOPES
 
 from .. import settings as keys
 from ..auth_state import status as auth_status
-from ..shared_db import download_snapshot as _download_snapshot
-from ..shared_db import snapshot_status
+from ..shared_db import (
+    active_database_path,
+    download_snapshot as _download_snapshot,
+    snapshot_status,
+)
 from ..settings_store import SettingsStore
 from .formatting import format_time
 
@@ -26,8 +29,6 @@ THEMES = ("dark", "light")
 
 def effective_database(store: SettingsStore) -> str:
     """Snapshot bersama bila ada, atau database lineage lama."""
-    from ..shared_db import active_database_path
-
     return str(active_database_path(store))
 
 
