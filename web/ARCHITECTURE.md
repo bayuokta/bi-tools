@@ -39,6 +39,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\views\analysis-rows.js` | Pembangun baris/grup tabel semua tab Analisa (All results, Tables, Report results, Relationships, DAX, M, Unloaded, Health, Best practice, Roles). Tanpa merender DOM. |
 | `web\js\views\analysis-menu.js` | Menu konteks tabel Analisa: daftar item, submenu bertingkat, posisi popup, buka/tutup. Tanpa menjalankan aksi. |
 | `web\js\views\analysis-graph.js` | Kanvas Relationships: layout pohon per kolom, lane routing, kartu tabel, zoom, drag kartu/kanvas. |
+| `web\js\views\analysis-table.js` | Tabel hasil Analisa: ringkasan, header, render baris semua tab, kartu statistik, sinkronisasi tab/sort, detail report lazy. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
 | `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
@@ -193,7 +194,7 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 
 ## Peta `js\views\analysis.js`
 
-File ini masih besar (~5.000 baris); **jangan dibaca penuh**. Cari anchor
+File ini masih besar (~3.350 baris); **jangan dibaca penuh**. Cari anchor
 dengan `grep`, lalu baca jendela kecil.
 
 Pemecahan bertahap (P3.2) memakai lapisan bawah ke atas: `analysis-shared.js`
@@ -221,8 +222,13 @@ sehingga `app.js` stabil.
   `analysisRelTreeLayout`, `analysisRelRoutePath`, `analysisLane*`,
   `analysisPairCard`, `analysisGraphSide`, zoom, drag kartu). Hanya boleh
   mengimpor `js\core\*`, `analysis-shared.js`, dan `analysis-rows.js`.
-- `analysis.js`: sisa orkestrasi halaman (muat/apply/run/stop, tabel, aksi
-  menu, detail, dialog lineage, health, best practice, ekspor).
+- `analysis-table.js`: `analysisHead`/`analysisBody`/`analysisRender`,
+  `analysisApply`, `analysisSetTab`/`analysisSetSort`,
+  `applyAnalysisCellTitles`, pohon `analysisReportRows` +
+  `analysisLoadReportDetail`, dan kartu ringkasan. Boleh mengimpor modul
+  baris, menu, dan kanvas.
+- `analysis.js`: sisa orkestrasi halaman (muat/run/stop, aksi menu, detail,
+  dialog lineage, health, best practice, ekspor).
 
 - Konstanta: `ANALYSIS_CHEVRON`, `ANALYSIS_ICONS`, `MENU_ICONS`,
   `LINEAGE_KIND_LABELS`, `LINEAGE_KIND_ICONS`, `LINEAGE_CATEGORIES`,

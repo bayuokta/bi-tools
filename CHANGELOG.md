@@ -32,6 +32,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   395 baris. Lookup `analysisTableInfo` pindah ke `analysis-rows.js`
   supaya kanvas tidak bergantung pada tabel/menu. `analysis.js` kini
   3.898 baris (dari 7.245 sebelum P3.2).
+- `web\js\views\analysis-table.js` memuat tabel hasil: render semua tab,
+  header/body, kartu ringkasan, sinkronisasi tab/sort, dan pohon Report
+  results dengan detail lazy - 9 deklarasi, 516 baris. `analysis.js`
+  kini 3.351 baris; sisanya aksi menu, detail/dialog, lineage dialog,
+  dan ekspor.
 
 ## 2026-11-29 - Rilis 0.11.0
 

@@ -1262,6 +1262,29 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn("function analysisRenderGraph(", analysis)
         self.assertIn('from "./analysis-graph.js"', analysis)
 
+    def test_analysis_table_module_only_uses_lower_layers(self) -> None:
+        """Tabel hasil memakai baris/menu/kanvas, bukan modul detail atau ekspor."""
+
+        table = (ROOT / "web" / "js" / "views" / "analysis-table.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function analysisRender(", table)
+        self.assertIn("export function analysisBody(", table)
+        allowed = {
+            "./analysis-shared.js", "./analysis-rows.js", "./analysis-menu.js",
+            "./analysis-graph.js",
+        }
+        for target in re.findall(r'from\s+"([^"]+)"', table):
+            self.assertTrue(
+                target.startswith("../core/") or target in allowed,
+                f"analysis-table.js mengimpor lapisan tak terduga: {target}",
+            )
+        analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("function analysisRender(", analysis)
+        self.assertIn('from "./analysis-table.js"', analysis)
+
 
 class SyncSeparationTests(unittest.TestCase):
     """Admin API dan upload snapshot hanya milik paket ``sync``."""
