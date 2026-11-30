@@ -15,7 +15,7 @@ import re
 
 APP_NAME = "BI Tools"
 REPOSITORY = "bayuokta/bi-tools"
-__version__ = "0.11.2"
+__version__ = "0.11.3"
 
 _VERSION_RE = re.compile(r"^(?P<num>\d+\.\d+\.\d+)(?:-(?P<tag>[0-9A-Za-z.-]+))?$")
 
