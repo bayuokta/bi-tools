@@ -9,6 +9,15 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 ## Belum dirilis
 
+### Uji
+
+- Smoke browser menambah empat uji UI analisa: dialog raw metadata
+  (`TMSCHEMA_*` dari job), detail function/hierarchy, payload submenu
+  `Exports` tabel (`table-export-object`, `table-export-uses-xlsx`), dan
+  dialog Rules Health/Best practice. Uji All results/Tables kini memeriksa
+  sort nyata dan ekspor menunggu request (`expect_request`) alih-alih jeda
+  tetap; total smoke 25 -> 29 uji.
+
 ### Perbaikan
 
 - Analisa CLI kini menyiapkan skema lineage di database bersama

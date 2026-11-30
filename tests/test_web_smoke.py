@@ -1386,6 +1386,246 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("usage groups", usage)
         self.assertIn("used in visuals", usage)
 
+    def test_analysis_raw_metadata_dialog_with_stub(self) -> None:
+        """Dialog raw metadata menampilkan baris TMSCHEMA dari job."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        payload = {
+            "dmv": "TMSCHEMA_COLUMNS",
+            "table": "QQ",
+            "name": "EngineNo",
+            "found": True,
+            "row": {"ID": 12, "ExplicitName": "EngineNo", "DataType": 2},
+        }
+        page.evaluate(
+            """async (payload) => {
+                const jobs = await import('/js/core/jobs.js');
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                let job = null;
+                jobs.setJobRunner((options) => {
+                    job = options;
+                    options.onDone({ result: payload });
+                });
+                view.analysisOpenRawMetadata(
+                    {kind: 'column', table: 'QQ', name: 'EngineNo'}
+                );
+                window.__rawJob = job;
+            }""",
+            payload,
+        )
+        self.assertTrue(page.is_visible("#analysisRawMetaDialog"))
+        job = page.evaluate("() => window.__rawJob")
+        self.assertEqual(job["path"], "/api/analysis/raw-metadata")
+        self.assertEqual(job["body"]["kind"], "column")
+        self.assertEqual(job["body"]["name"], "EngineNo")
+        status = page.evaluate(
+            "() => document.getElementById('analysisRawMetaStatus').textContent"
+        )
+        body = page.evaluate(
+            "() => document.getElementById('analysisRawMetaJson').textContent"
+        )
+        self.assertIn("TMSCHEMA_COLUMNS", status)
+        self.assertIn("EngineNo", status)
+        self.assertIn("ExplicitName", body)
+
+    def test_analysis_function_and_hierarchy_details(self) -> None:
+        """Dialog detail memakai payload function dan hierarchy."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+
+        def route_details(route) -> None:
+            url = route.request.url
+            if "kind=function" in url:
+                payload = {
+                    "details": {
+                        "kind": "function",
+                        "name": "PercentageGrowth",
+                        "model_name": "Model Uji",
+                        "type": "User-defined function",
+                        "id": 7,
+                        "is_hidden": False,
+                        "status": "Used",
+                        "reason": "",
+                        "description": "",
+                        "lineage_tag": "function-guid",
+                    }
+                }
+            else:
+                payload = {
+                    "details": {
+                        "kind": "hierarchy",
+                        "name": "Date Hierarchy",
+                        "table_name": "Date",
+                        "model_name": "Model Uji",
+                        "type": "Hierarchy",
+                        "levels": "Year > Month",
+                        "level_count": 2,
+                        "display_folder": "",
+                        "is_hidden": False,
+                        "status": "Used",
+                        "reason": "",
+                        "description": "",
+                        "lineage_tag": "hierarchy-guid",
+                    }
+                }
+            route.fulfill(json=payload, status=200)
+
+        page.route(re.compile(r".*/api/analysis/details.*"), route_details)
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisOpenItemDetails(
+                    {kind: 'function', table: '', name: 'PercentageGrowth'},
+                    'properties'
+                );
+            }"""
+        )
+        page.wait_for_selector("#analysisItemDialog[open]")
+        self.assertEqual(
+            page.inner_text("#analysisItemTitle"), "User-defined function details"
+        )
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("PercentageGrowth", pane)
+        self.assertIn("function-guid", pane)
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenItemDetails(
+                    {kind: 'hierarchy', table: 'Date', name: 'Date Hierarchy'},
+                    'properties'
+                );
+            }"""
+        )
+        page.wait_for_function(
+            "() => document.getElementById('analysisItemTitle').textContent"
+            ".indexOf('Hierarchy details') !== -1"
+        )
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("Date Hierarchy", pane)
+        self.assertIn("Year > Month", pane)
+
+    def test_analysis_table_export_submenu_payloads(self) -> None:
+        """Submenu Exports tabel mengirim mode dan jenis objek yang benar."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        page.route(
+            re.compile(r".*/api/analysis/export/object$"),
+            lambda route: route.fulfill(json={"path": "C:/tmp/object.json"}, status=200),
+        )
+        page.route(
+            re.compile(r".*/api/analysis/export/uses$"),
+            lambda route: route.fulfill(json={"path": "C:/tmp/uses.xlsx"}, status=200),
+        )
+        page.route(
+            re.compile(r".*/api/files/open$"),
+            lambda route: route.fulfill(json={}, status=200),
+        )
+
+        with page.expect_request(
+            re.compile(r".*/api/analysis/export/object$")
+        ) as object_request:
+            page.evaluate(
+                """async () => {
+                    const view = await import('/js/views/analysis.js');
+                    view.analysisOpenMenu(
+                        {kind: 'mtable', table: 'Sales', name: 'Sales'},
+                        {x: 32, y: 32}
+                    );
+                    document.querySelector(
+                        '#analysisMenu [data-menu-action="table-exports"]'
+                    ).click();
+                    document.querySelector(
+                        '#analysisSubmenu [data-menu-action="table-export-object:simple"]'
+                    ).click();
+                }"""
+            )
+        body = object_request.value.post_data_json
+        self.assertEqual(body["kind"], "table")
+        self.assertEqual(body["table"], "Sales")
+        self.assertEqual(body["mode"], "simple")
+
+        with page.expect_request(
+            re.compile(r".*/api/analysis/export/uses$")
+        ) as uses_request:
+            page.evaluate(
+                """async () => {
+                    const view = await import('/js/views/analysis.js');
+                    view.analysisOpenMenu(
+                        {kind: 'mtable', table: 'Sales', name: 'Sales'},
+                        {x: 32, y: 32}
+                    );
+                    document.querySelector(
+                        '#analysisMenu [data-menu-action="table-exports"]'
+                    ).click();
+                    document.querySelector(
+                        '#analysisSubmenu [data-menu-action="table-export-uses-xlsx"]'
+                    ).click();
+                }"""
+            )
+        uses = uses_request.value.post_data_json
+        self.assertEqual(uses["kind"], "table")
+        self.assertEqual(uses["table"], "Sales")
+
+    def test_analysis_rules_dialogs_render(self) -> None:
+        """Dialog Rules Health dan Best practice memuat daftar aturan."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                view.analysisOpenHealthRules('large_dictionary');
+            }"""
+        )
+        self.assertTrue(page.is_visible("#analysisHealthRulesDialog"))
+        health = page.evaluate(
+            "() => document.getElementById('analysisHealthRulesBody').textContent"
+        )
+        self.assertIn("Large column dictionary", health)
+
+        page.keyboard.press("Escape")
+        page.evaluate(
+            """async () => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.analysis.best_practice = {
+                    rules: [{
+                        name: 'Visible objects with no description',
+                        category: 'Maintenance',
+                        status: 'violation',
+                        score: 10,
+                        severity: 1
+                    }]
+                };
+                view.analysisOpenBpRules();
+            }"""
+        )
+        self.assertTrue(page.is_visible("#analysisBpRulesDialog"))
+        best = page.evaluate(
+            "() => document.getElementById('analysisBpRulesBody').textContent"
+        )
+        self.assertIn("Visible objects with no description", best)
+
     def test_analysis_lineage_dialog_with_stub_graph(self) -> None:
         """Dialog lineage merender kartu, edge, dan outline dari payload server."""
 
