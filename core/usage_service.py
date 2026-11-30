@@ -18,8 +18,10 @@ diuji tanpa jaringan dengan menyuntikkan ``stats``, ``reports``, dan
 ``definition_loader``.
 """
 
+from __future__ import annotations
 
 import json
+import sqlite3
 import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
@@ -31,7 +33,12 @@ from .errors import ExtractionError
 from .fabric_api import (
     ReportDefinition,
 )
-from .lineage_store import DEFAULT_DB, close_quietly, connect
+from .lineage_store import (
+    DEFAULT_DB,
+    close_quietly,
+    connect,
+    initialize as initialize_lineage,
+)
 from .model import (
     LiveModel,
     read_model_metadata,
@@ -248,6 +255,20 @@ BEST_PRACTICE_RULE_COLUMNS = [
 # ---------------------------------------------------------------------------
 # Entry point jaringan
 # ---------------------------------------------------------------------------
+def prepare_analysis_database(database: Path | str) -> "sqlite3.Connection":
+    """Buka database bersama dan siapkan skema lineage + cache analisa.
+
+    Analisa CLI menulis cache ``usage_*`` ke ``data\\bi_tools.db`` yang sama
+    dengan katalog lineage. Skema lineage ikut dibuat supaya database tidak
+    terlihat "tidak terbaca" oleh halaman Pengaturan/Lineage dan picker
+    workspace sebelum sinkronisasi pertama.
+    """
+    conn = connect(database)
+    initialize_lineage(conn)
+    initialize(conn)
+    return conn
+
+
 def analyze_dataset(
     *,
     workspace_id: str,
@@ -381,7 +402,9 @@ def analyze_dataset(
         ]
         log(notes[0])
 
-    conn = session if session is not None else connect(database)
+    conn = (
+        session if session is not None else prepare_analysis_database(database)
+    )
     owns_connection = session is None
     try:
         initialize(conn)

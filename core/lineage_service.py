@@ -74,6 +74,9 @@ def database_summary(database: Path | str) -> DatabaseSummary:
         modified = datetime.fromtimestamp(path.stat().st_mtime).strftime(
             "%Y-%m-%d %H:%M"
         )
+    except LineageNotInitialized:
+        # Database valid (mis. hanya cache analisa) tetapi belum disinkronkan.
+        return DatabaseSummary(path=path, exists=True, readable=False)
     except (ExtractionError, OSError) as exc:
         return DatabaseSummary(
             path=path, exists=True, readable=False, error=str(exc)
@@ -140,13 +143,16 @@ def workspace_options(
     path = Path(database).expanduser()
     if not path.exists():
         return []
-    with _workspace_connection(path) as conn:
-        try:
-            rows = workspace_list(
-                conn, active_only=active_only, include_personal=include_personal
-            )
-        except sqlite3.OperationalError:
-            return []
+    try:
+        with _workspace_connection(path) as conn:
+            try:
+                rows = workspace_list(
+                    conn, active_only=active_only, include_personal=include_personal
+                )
+            except sqlite3.OperationalError:
+                return []
+    except LineageNotInitialized:
+        return []
     return [_option(row) for row in rows]
 
 

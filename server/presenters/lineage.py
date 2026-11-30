@@ -46,8 +46,10 @@ def build_state(store: SettingsStore) -> dict[str, Any]:
     summary = database_summary(database)
     if not summary.exists:
         status = "The database does not exist yet. Run Data sync in Settings."
-    elif not summary.readable:
+    elif not summary.readable and summary.error:
         status = f"Database could not be read: {summary.error}"
+    elif not summary.readable:
+        status = "No lineage data yet. Run Data sync in Settings."
     else:
         status = f"{summary.items} item · {summary.workspaces} workspace"
     return {

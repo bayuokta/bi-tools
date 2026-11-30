@@ -20,6 +20,7 @@ from core.lineage_service import (
     two_way_lineage,
     workspace_detail,
     workspace_lookup,
+    workspace_options,
     workspace_status,
 )
 
@@ -79,9 +80,11 @@ class LineageServiceTests(unittest.TestCase):
             self.assertEqual(workspace_status(path)["total"], 0)
             self.assertEqual(workspace_lookup(path, "Contoh"), [])
             self.assertIsNone(workspace_detail(path, "ws"))
+            self.assertEqual(workspace_options(path), [])
             summary = database_summary(path)
             self.assertFalse(summary.readable)
             self.assertTrue(summary.exists)
+            self.assertEqual(summary.error, "")
 
     def test_search_filters_query_workspace_and_type(self) -> None:
         rows = search_nodes(self.db, "Sales")

@@ -7,6 +7,23 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Perbaikan
+
+- Analisa CLI kini menyiapkan skema lineage di database bersama
+  (`prepare_analysis_database`), sehingga `data\bi_tools.db` yang baru
+  berisi cache `usage_*` tidak lagi dilaporkan "tidak terbaca". Picker
+  workspace menampilkan ajakan sinkronisasi katalog, bukan pesan error
+  "no lineage tables yet".
+- `workspace_options()` dan `database_summary()` memperlakukan database
+  tanpa tabel lineage sebagai "belum disinkronkan" (bukan rusak);
+  halaman Lineage dan Pengaturan menampilkan "No data yet. Run Data sync
+  in Settings." tanpa tone error.
+- Uji smoke dirapikan: sort kolom memakai header `data-analysis-sort` dan
+  ekspor menunggu request sungguhan (`expect_request`) alih-alih jeda
+  tetap.
+
 ## 2026-11-29 - Rilis 0.11.2
 
 ### Perbaikan

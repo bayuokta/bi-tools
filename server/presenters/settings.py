@@ -99,11 +99,17 @@ def catalog_status(store: SettingsStore) -> dict[str, Any]:
     payload["exists"] = database.exists
     payload["readable"] = database.readable
     if database.exists and not database.readable:
-        payload.update(
-            text=f"Database could not be read: {database.error}",
-            tone="error",
-            error=database.error,
-        )
+        if database.error:
+            payload.update(
+                text=f"Database could not be read: {database.error}",
+                tone="error",
+                error=database.error,
+            )
+        else:
+            payload.update(
+                text="No data yet. Run Data sync in Settings.",
+                tone="idle",
+            )
         return payload
 
     total = int(summary.get("total") or 0)

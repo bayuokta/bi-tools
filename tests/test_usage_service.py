@@ -16,6 +16,7 @@ from core.auth import ServicePrincipal
 from core.column_stats import ColumnStat, FunctionStat, MeasureStat, ModelStats, TableStat
 from core.errors import ExtractionError
 from core.fabric_api import PBIR, DefinitionPart, ReportDefinition
+from core.lineage_service import database_summary, workspace_options
 from core.lineage_store import (
     close_quietly,
     connect,
@@ -28,6 +29,7 @@ from core.report_usage import ReportUsage, UsageRecord
 from core.analysis_snapshot import load_snapshot, snapshot_from_connection
 from core.analysis_workbook import write_workbook
 from core.usage_service import (
+    prepare_analysis_database,
     STATUS_BLOCKER,
     STATUS_UNKNOWN,
     STATUS_UNUSED,
@@ -155,6 +157,29 @@ def definition(*, prop: str = "Customer") -> ReportDefinition:
             for path, body in payload.items()
         ),
     )
+
+
+class PrepareAnalysisDatabaseTests(unittest.TestCase):
+    def test_database_gets_lineage_schema(self) -> None:
+        """Cache analisa dan katalog lineage berbagi satu database yang valid."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bi_tools.db"
+            conn = prepare_analysis_database(path)
+            try:
+                tables = {
+                    row["name"]
+                    for row in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+            finally:
+                conn.close()
+            self.assertIn("nodes", tables)
+            self.assertIn("usage_report", tables)
+            summary = database_summary(path)
+            self.assertTrue(summary.readable)
+            self.assertEqual(workspace_options(path), [])
 
 
 class FormatTests(unittest.TestCase):

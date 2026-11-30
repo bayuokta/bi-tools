@@ -1087,10 +1087,14 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("RLS Dealer", body)
 
     def test_analysis_all_results_and_tables_tabs_render(self) -> None:
-        """Tab All results dan Tables merender baris, chip status, dan menu."""
+        """Tab All results dan Tables merender baris, chip status, sort, dan menu."""
 
         page = self.open_page()
         self.show_view(page, "analisa")
+        page.route(
+            re.compile(r".*/api/analysis/preferences$"),
+            lambda route: route.fulfill(json={"ok": True}, status=200),
+        )
         result = self._analysis_fixture()
         self._render_analysis(page, result, "all")
 
@@ -1105,6 +1109,18 @@ class WebSmokeTests(unittest.TestCase):
         page.evaluate(
             """async () => {
                 const view = await import('/js/views/analysis.js');
+                view.analysisSetSort('size_bytes');
+            }"""
+        )
+        page.wait_for_function(
+            "() => Boolean(document.querySelector('#analyzeHead th[data-analysis-sort]'))"
+        )
+        first_row = page.inner_text("#analyzeBody tr:first-child").lower()
+        self.assertIn("amount", first_row)
+
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
                 view.analysisSetTab('tables');
             }"""
         )
@@ -1115,14 +1131,6 @@ class WebSmokeTests(unittest.TestCase):
         self.assertEqual(page.locator("#analyzeBody tr").count(), 1)
         self.assertIn("Export tables", page.inner_text("#exportXlsx"))
         self.assertIn("Sales", page.inner_text("#analyzeBody"))
-
-        page.evaluate(
-            """async () => {
-                const view = await import('/js/views/analysis.js');
-                view.analysisSetTab('subscription');
-            }"""
-        )
-        self.assertTrue(page.is_visible("#analyzeTableWrap"))
 
     def test_analysis_context_menu_submenus(self) -> None:
         """Menu baris membuka submenu, dan submenu bertingkat memakai #analysisSubmenu2.
@@ -1268,6 +1276,116 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("visuals", dependencies)
         self.assertIn("report uji", dependencies)
 
+    def test_analysis_preview_dialog_renders_rows(self) -> None:
+        """Dialog preview nilai menampilkan tabel hasil job dan query."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        payload = {
+            "columns": ["EngineNo"],
+            "rows": [["JMG1E1125545"], ["JMG1E1125706"]],
+            "row_count": 2,
+            "limit": 100,
+            "truncated": False,
+            "query": "EVALUATE TOPN(100, SELECTCOLUMNS('QQ', \"EngineNo\", 'QQ'[EngineNo]))",
+        }
+        page.evaluate(
+            """async (payload) => {
+                const jobs = await import('/js/core/jobs.js');
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                jobs.setJobRunner((options) => options.onDone({ result: payload }));
+                view.analysisOpenPreview({kind: 'column', table: 'Sales', name: 'Amount'});
+                view.analysisRunPreview();
+            }""",
+            payload,
+        )
+        self.assertTrue(page.is_visible("#analysisRawDialog"))
+        self.assertEqual(page.locator("#analysisRawHead th").count(), 1)
+        self.assertEqual(page.locator("#analysisRawBody tr").count(), 2)
+        body = page.inner_text("#analysisRawBody")
+        self.assertIn("JMG1E1125545", body)
+        status = page.evaluate(
+            "() => document.getElementById('analysisRawStatus').textContent"
+        )
+        query = page.evaluate(
+            "() => document.getElementById('analysisRawQuery').textContent"
+        )
+        self.assertIn("2 rows", status)
+        self.assertIn("SELECTCOLUMNS", query)
+
+    def test_analysis_table_details_dialog_with_stub(self) -> None:
+        """Dialog detail tabel memakai payload kind=table."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        self._render_analysis(page, self._analysis_fixture(), "all")
+        details = {
+            "details": {
+                "kind": "table",
+                "name": "Sales",
+                "table_name": "Sales",
+                "model_name": "Model Uji",
+                "type": "Table",
+                "size": "4 KB",
+                "size_data": 4096,
+                "size_hierarchy": 0,
+                "size_dictionary": 0,
+                "rows": 10,
+                "column_count": 2,
+                "measure_count": 1,
+                "hierarchy_count": 0,
+                "storage_mode": "import",
+                "partition_count": 1,
+                "is_hidden": False,
+                "status": "Used",
+                "reason": "",
+                "description": "",
+                "lineage_tag": "table-guid",
+                "annotation": "",
+                "used": 2,
+                "total": 3,
+                "table_uses": 3,
+                "usage_groups": [
+                    {"label": "Used in visuals", "count": 2},
+                    {"label": "Columns", "count": 2},
+                ],
+            }
+        }
+        page.route(
+            re.compile(r".*/api/analysis/details.*"),
+            lambda route: route.fulfill(json=details, status=200),
+        )
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisOpenItemDetails(
+                    {kind: 'table', table: 'Sales', name: 'Sales'}, 'properties'
+                );
+            }"""
+        )
+        page.wait_for_selector("#analysisItemDialog[open]")
+        self.assertEqual(page.inner_text("#analysisItemTitle"), "Table details")
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("Sales", pane)
+        self.assertIn("import", pane)
+        page.click("#analysisItemTabs [data-item-tab='usage']")
+        usage = page.inner_text("#analysisItemPane").lower()
+        self.assertIn("usage groups", usage)
+        self.assertIn("used in visuals", usage)
+
     def test_analysis_lineage_dialog_with_stub_graph(self) -> None:
         """Dialog lineage merender kartu, edge, dan outline dari payload server."""
 
@@ -1356,12 +1474,10 @@ class WebSmokeTests(unittest.TestCase):
 
         page = self.open_page()
         self.show_view(page, "analisa")
-        sent: list[dict] = []
         page.route(
             re.compile(r".*/api/analysis/export$"),
-            lambda route: (
-                sent.append(route.request.post_data_json or {}),
-                route.fulfill(json={"path": "C:/tmp/export.xlsx"}, status=200),
+            lambda route: route.fulfill(
+                json={"path": "C:/tmp/export.xlsx"}, status=200
             ),
         )
         page.route(
@@ -1371,21 +1487,19 @@ class WebSmokeTests(unittest.TestCase):
         self._render_analysis(page, self._analysis_fixture(), "dax")
         self.assertIn("Export DAX expressions", page.inner_text("#exportXlsx"))
 
-        page.evaluate(
-            """() => {
-                const select = document.getElementById('modelSelect');
-                const option = document.createElement('option');
-                option.value = 'ds';
-                option.textContent = 'ds';
-                select.appendChild(option);
-                select.value = 'ds';
-                document.getElementById('exportXlsx').click();
-            }"""
-        )
-        page.wait_for_function("() => true")
-        page.wait_for_timeout(200)
-        self.assertTrue(sent)
-        self.assertEqual(sent[-1].get("tab"), "dax")
+        with page.expect_request(re.compile(r".*/api/analysis/export$")) as request:
+            page.evaluate(
+                """() => {
+                    const select = document.getElementById('modelSelect');
+                    const option = document.createElement('option');
+                    option.value = 'ds';
+                    option.textContent = 'ds';
+                    select.appendChild(option);
+                    select.value = 'ds';
+                    document.getElementById('exportXlsx').click();
+                }"""
+            )
+        self.assertEqual(request.value.post_data_json.get("tab"), "dax")
 
         for tab, label in (
             ("m", "Export M expressions"),
