@@ -19,6 +19,7 @@ from ..auth_state import status as auth_status
 from ..shared_db import (
     active_database_path,
     download_snapshot as _download_snapshot,
+    ensure_local_snapshot,
     snapshot_status,
 )
 from ..settings_store import SettingsStore
@@ -239,6 +240,8 @@ def save_shared_db(
             keys.SHARED_DB_AUTO_KEY: bool(auto_download),
         }
     )
+    if text:
+        ensure_local_snapshot(store)
     return build_state(store)
 
 

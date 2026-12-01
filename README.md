@@ -117,7 +117,7 @@ python sync_main.py --database data\bi_tools_sync.db --snapshot-out "D:\Share\bi
 # bi-tools-sync.exe --env-file "D:\sync\.env" --snapshot-out "D:\Share\bi_tools_snapshot.db"
 ```
 
-Aplikasi interaktif mengunduh snapshot ke cache lokal dan membukanya read-only.
+Aplikasi interaktif menyalin snapshot ke cache lokal (`data\shared\bi_tools.db`) dan membukanya read-only. Salinan diperbarui otomatis ketika file sumber berubah (dicek saat server start dan saat database diakses); tombol **Refresh now** memaksa salinan ulang, dan toggle **Refresh automatically** bisa dimatikan.
 Jangan membuka SQLite langsung dari folder SharePoint/OneDrive. Laporan report
 dibaca dari tabel `report_catalog`; definisi report tetap diunduh live dengan
 akun user.

@@ -243,6 +243,24 @@ function setSource(source) {
   }
 
 
+  function snapshotStatusText(snapshot) {
+    if (snapshot.error) return "Copy failed: " + snapshot.error;
+    if (!snapshot.exists) {
+      return snapshot.configured
+        ? "The shared snapshot has not been copied yet."
+        : "No shared snapshot configured.";
+    }
+    var text = "Snapshot " + (snapshot.generated_at || "-") +
+      " · local cache " + (snapshot.local_mtime || "-");
+    if (snapshot.source_mtime) text += " · source " + snapshot.source_mtime;
+    if (snapshot.stale) {
+      text += snapshot.auto
+        ? " · source is newer, refreshing on next access"
+        : " · source is newer, use Refresh now";
+    }
+    return text;
+  }
+
   function showSettingsTab(name) {
     $$("#view-pengaturan .tabs [role='tab']").forEach(function (tab) {
       tab.setAttribute("aria-selected", tab.dataset.tab === name ? "true" : "false");
@@ -378,15 +396,21 @@ function savePreference(part, payload) {
     if (data.snapshot) {
       $("#snapshotSource").value = data.snapshot.source || "";
       $("#snapshotLocal").value = data.snapshot.local || "";
-      $("#snapshotStatus").textContent = data.snapshot.exists
-        ? "Snapshot: " + (data.snapshot.generated_at || "-") +
-          " - " + (data.snapshot.local || "")
-        : "No shared snapshot loaded.";
-      setChip(
-        $("#snapshotChip"),
-        data.snapshot.exists ? "ok" : "idle",
-        data.snapshot.exists ? "Loaded" : "Not loaded"
-      );
+      $("#snapshotAuto").checked = data.snapshot.auto !== false;
+      $("#snapshotStatus").textContent = snapshotStatusText(data.snapshot);
+      var snapshotTone = "idle";
+      var snapshotLabel = "Not configured";
+      if (data.snapshot.error) {
+        snapshotTone = "warn";
+        snapshotLabel = "Copy failed";
+      } else if (data.snapshot.exists && data.snapshot.stale) {
+        snapshotTone = "warn";
+        snapshotLabel = "Stale";
+      } else if (data.snapshot.exists) {
+        snapshotTone = "ok";
+        snapshotLabel = "Loaded";
+      }
+      setChip($("#snapshotChip"), snapshotTone, snapshotLabel);
     }
     $("#connResult").textContent = (data.auth.status);
     $("#showConsole").checked = data.ui.show_console;
@@ -1863,11 +1887,21 @@ function openFilePicker(start, ext, onChoose) {
     $("#saveSnapshot").addEventListener("click", function () {
       savePreference("shared-db", {
         source: $("#snapshotSource").value.trim(),
-        auto_download: true
+        auto_download: $("#snapshotAuto").checked
       }).then(function (data) {
         if (!data) return;
         renderSettings(data);
         toast("Snapshot source saved");
+      });
+    });
+    $("#snapshotAuto").addEventListener("change", function () {
+      savePreference("shared-db", {
+        source: $("#snapshotSource").value.trim(),
+        auto_download: $("#snapshotAuto").checked
+      }).then(function (data) {
+        if (data) toast($("#snapshotAuto").checked
+          ? "Automatic snapshot refresh enabled"
+          : "Automatic snapshot refresh disabled");
       });
     });
     $("#downloadSnapshot").addEventListener("click", function () {
@@ -1884,7 +1918,7 @@ function openFilePicker(start, ext, onChoose) {
         $("#snapshotSource").value = path;
         savePreference("shared-db", {
           source: path,
-          auto_download: true
+          auto_download: $("#snapshotAuto").checked
         }).then(function (data) {
           if (data) renderSettings(data);
         });

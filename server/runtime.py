@@ -228,13 +228,15 @@ def run(
 
         store = SettingsStore(settings_path)
         store.reset_session()
-        if store.shared_db_source() and store.shared_db_auto():
-            from .shared_db import download_snapshot
+        if store.shared_db_source():
+            from .shared_db import ensure_local_snapshot
 
-            try:
-                download_snapshot(store)
-            except Exception as exc:  # noqa: BLE001 - snapshot opsional saat start
-                print(f"Shared database snapshot could not be loaded: {exc}")
+            result = ensure_local_snapshot(store)
+            if result.get("reason") == "failed":
+                print(
+                    "Shared database snapshot could not be loaded: "
+                    f"{result.get('error')}"
+                )
         chosen = choose_port(int(port) if port else DEFAULT_PORT)
         token = new_token()
         hosts, origins = allowed_for(chosen)

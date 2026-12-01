@@ -7,6 +7,19 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Fitur
+
+- Halaman Pengaturan (Catalog database) tidak lagi memerlukan klik **Download snapshot**:
+  cache lokal `data\shared\bi_tools.db` disalin otomatis ketika file snapshot di
+  folder OneDrive/SharePoint berubah. Perubahan dideteksi lewat `mtime`+ukuran
+  (`snapshot_changed`), salinan tetap atomik + verifikasi checksum, dan kegagalan
+  tidak menghapus salinan terakhir. Tombol menjadi **Refresh now** dan ada toggle
+  **Refresh automatically** (`shared_db/auto_download`). Status chip membedakan
+  `Loaded`, `Stale`, dan `Copy failed`; aplikasi tetap tidak membuka SQLite dari
+  folder share.
+
 ## 2026-11-30 - Rilis 0.11.3
 
 ### Uji

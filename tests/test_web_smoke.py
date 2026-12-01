@@ -494,6 +494,29 @@ class WebSmokeTests(unittest.TestCase):
         self.assertTrue(page.is_visible("#shotRlsFields"))
         self.assertIn("no access", page.inner_text("#shotRlsStatus"))
 
+    def test_settings_snapshot_auto_refresh_controls(self) -> None:
+        """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""
+
+        page = self.open_page()
+        self.show_view(page, "pengaturan")
+        page.click("#tab-katalog")
+        self.assertTrue(page.is_visible("#snapshotAuto"))
+        self.assertTrue(page.is_checked("#snapshotAuto"))
+        self.assertIn("Refresh now", page.inner_text("#downloadSnapshot"))
+        note = page.inner_text("#set-katalog .note")
+        self.assertIn("refreshes it automatically", note)
+
+        with page.expect_request(
+            re.compile(r".*/api/settings/shared-db$")
+        ) as disabled:
+            page.uncheck("#snapshotAuto")
+        self.assertFalse(disabled.value.post_data_json["auto_download"])
+        with page.expect_request(
+            re.compile(r".*/api/settings/shared-db$")
+        ) as enabled:
+            page.check("#snapshotAuto")
+        self.assertTrue(enabled.value.post_data_json["auto_download"])
+
     def test_interface_is_english_only(self) -> None:
         page = self.open_page()
         self.show_view(page, "pengaturan")

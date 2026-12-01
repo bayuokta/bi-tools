@@ -1426,11 +1426,15 @@
                   </div>
                 </div>
                 <div class="form-row">
-                  <label for="snapshotLocal">Local copy</label>
+                  <span></span>
+                  <label class="check"><input type="checkbox" id="snapshotAuto" checked> <span>Refresh automatically when the shared file changes</span></label>
+                </div>
+                <div class="form-row">
+                  <label for="snapshotLocal">Local cache</label>
                   <input class="input mono" id="snapshotLocal" type="text" readonly>
                 </div>
                 <div class="row-actions">
-                  <button class="btn btn-primary" id="downloadSnapshot" type="button">Download snapshot</button>
+                  <button class="btn btn-primary" id="downloadSnapshot" type="button">Refresh now</button>
                 </div>
                 <p class="helper" id="snapshotStatus">Loading snapshot status.</p>
                 <div hidden>
@@ -1442,7 +1446,7 @@
                 </div>
                 <div class="note">
                   <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"></use></svg>
-                  <span>Sync runs separately with a service principal. Download a read-only snapshot; SQLite is never opened directly from SharePoint.</span>
+                  <span>Sync runs separately with a service principal. The app reads a local copy and refreshes it automatically when the shared file changes; SQLite is never opened directly from SharePoint.</span>
                 </div>
               </div>
             </div>

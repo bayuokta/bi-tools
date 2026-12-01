@@ -136,6 +136,35 @@ def publish_snapshot(
     }
 
 
+def _copy_timestamp(source: Path, target: Path) -> None:
+    """Samakan mtime salinan dengan sumber agar cek perubahan cukup ``stat``."""
+    try:
+        stat = source.stat()
+        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    except OSError:
+        pass
+
+
+def snapshot_signature(path: Path | str) -> tuple[int, int]:
+    """``(mtime_ns, size)`` file snapshot; ``(0, 0)`` bila tidak bisa dibaca."""
+    try:
+        stat = Path(path).expanduser().stat()
+    except OSError:
+        return (0, 0)
+    return (int(stat.st_mtime_ns), int(stat.st_size))
+
+
+def snapshot_changed(source: Path | str, local: Path | str) -> bool:
+    """True bila salinan lokal tidak ada atau berbeda dari sumber."""
+    target = Path(local).expanduser()
+    if not target.exists():
+        return True
+    origin = Path(source).expanduser()
+    if not origin.exists():
+        return False
+    return snapshot_signature(origin) != snapshot_signature(target)
+
+
 def prepare_local_snapshot(
     source: Path | str, local: Path | str
 ) -> dict[str, Any]:
@@ -164,6 +193,7 @@ def prepare_local_snapshot(
     _quick_check(temporary)
     meta = ensure_schema(temporary)
     os.replace(temporary, destination)
+    _copy_timestamp(origin, destination)
     return {
         "path": str(destination),
         "updated": True,
