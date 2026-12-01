@@ -7,7 +7,7 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
-## Belum dirilis
+## 2026-12-01 - Rilis 0.12.0
 
 ### Fitur
 
@@ -19,8 +19,6 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   **Refresh automatically** (`shared_db/auto_download`). Status chip membedakan
   `Loaded`, `Stale`, dan `Copy failed`; aplikasi tetap tidak membuka SQLite dari
   folder share.
-
-## Belum dirilis
 
 ### Perbaikan
 
