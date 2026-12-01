@@ -1,6 +1,6 @@
 import { getSelectValue, setSelectOptions } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
-import { fmtInt } from "../core/format.js";
+import { fmtInt, localDateTime } from "../core/format.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
 import { api, apiReady } from "../core/api.js";
@@ -21,8 +21,7 @@ import { addLog, startJob, reportError } from "../core/jobs.js";
   }
 
   function partitionTime(value) {
-    var text = String(value || "").replace("T", " ");
-    return text ? text.slice(0, 19) : "-";
+    return localDateTime(value) || "-";
   }
 
   function partitionRefreshLabel(value) {
@@ -866,7 +865,7 @@ import { addLog, startJob, reportError } from "../core/jobs.js";
     add("Type", type);
     add("Workspace", workspace);
     add("Owner", payload.owner);
-    var modified = String(payload.last_modified_at || "").replace("T", " ").slice(0, 16);
+    var modified = localDateTime(payload.last_modified_at);
     add("Modified", modified);
     add("Endorsement", payload.endorsement && payload.endorsement !== "None" ? payload.endorsement : "");
     add("Sensitivity", payload.sensitivity_label);

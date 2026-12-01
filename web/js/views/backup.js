@@ -6,7 +6,7 @@ import {
   setSelectValue
 } from "../core/combo.js";
 import { $, escapeHtml } from "../core/dom.js";
-import { fmtInt, sizeText } from "../core/format.js";
+import { fmtInt, localDateTime, sizeText } from "../core/format.js";
 import { state } from "../core/state.js";
 import { api, apiReady } from "../core/api.js";
 import { toast } from "../core/ui.js";
@@ -45,10 +45,7 @@ function backupState() {
 }
 
 function backupTime(value) {
-  if (!value) return "-";
-  var date = new Date(value);
-  if (isNaN(date.getTime())) return String(value);
-  return date.toLocaleString();
+  return localDateTime(value) || "-";
 }
 
 function backupKey(item) {

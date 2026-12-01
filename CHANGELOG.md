@@ -20,6 +20,16 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `Loaded`, `Stale`, dan `Copy failed`; aplikasi tetap tidak membuka SQLite dari
   folder share.
 
+## Belum dirilis
+
+### Perbaikan
+
+- Timestamp di UI tidak lagi ditampilkan sebagai UTC mentah. Nilai ber-offset
+  (`Z`/`+00:00`) dikonversi ke waktu lokal: server lewat
+  `format_time`/`format_local`, browser lewat `localDateTime` (zona mesin).
+  Nilai naive (mis. `ModifiedTime` TOM, `generated_at` compare) dibiarkan agar
+  tidak bergeser. Format tetap `YYYY-MM-DD HH:MM`.
+
 ## 2026-11-30 - Rilis 0.11.3
 
 ### Uji

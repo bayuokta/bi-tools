@@ -1,6 +1,6 @@
 import { state, store } from "./js/core/state.js";
 import { $, $$, escapeHtml } from "./js/core/dom.js";
-import { decimalText, fmtInt, sizeText, fileMeta } from "./js/core/format.js";
+import { decimalText, fmtInt, localDateTime, sizeText, fileMeta } from "./js/core/format.js";
 import {
   enhanceAllSelects,
   getSelectItem,
@@ -250,9 +250,11 @@ function setSource(source) {
         ? "The shared snapshot has not been copied yet."
         : "No shared snapshot configured.";
     }
-    var text = "Snapshot " + (snapshot.generated_at || "-") +
-      " · local cache " + (snapshot.local_mtime || "-");
-    if (snapshot.source_mtime) text += " · source " + snapshot.source_mtime;
+    var text = "Snapshot " + (localDateTime(snapshot.generated_at) || "-") +
+      " · local cache " + (localDateTime(snapshot.local_mtime) || "-");
+    if (snapshot.source_mtime) {
+      text += " · source " + localDateTime(snapshot.source_mtime);
+    }
     if (snapshot.stale) {
       text += snapshot.auto
         ? " · source is newer, refreshing on next access"

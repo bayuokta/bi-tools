@@ -5,7 +5,7 @@
 
 import { getSelectValue } from "../core/combo.js";
 import { $, escapeHtml } from "../core/dom.js";
-import { fmtInt } from "../core/format.js";
+import { fmtInt, localDateTime } from "../core/format.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
 import {
@@ -1434,7 +1434,7 @@ import {
             "—",
             escapeHtml(member.member_id || "—"),
             "—",
-            escapeHtml(member.modified || "—")
+            escapeHtml(localDateTime(member.modified) || "—")
           ]
         });
       });

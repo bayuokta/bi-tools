@@ -165,10 +165,13 @@ class WebSmokeTests(unittest.TestCase):
             thread.join(timeout=10)
 
     # -- helper -----------------------------------------------------------
-    def open_page(self, width: int = 1366, height: int = 768):
-        context = self._browser.new_context(
-            viewport={"width": width, "height": height}
-        )
+    def open_page(
+        self, width: int = 1366, height: int = 768, timezone_id: str | None = None
+    ):
+        options: dict = {"viewport": {"width": width, "height": height}}
+        if timezone_id:
+            options["timezone_id"] = timezone_id
+        context = self._browser.new_context(**options)
         self.addCleanup(context.close)
         page = context.new_page()
         # Deteksi instance Desktop memakai ADOMD/.NET. Smoke test tidak boleh
@@ -493,6 +496,26 @@ class WebSmokeTests(unittest.TestCase):
         )
         self.assertTrue(page.is_visible("#shotRlsFields"))
         self.assertIn("no access", page.inner_text("#shotRlsStatus"))
+
+    def test_analysis_note_uses_local_timezone(self) -> None:
+        """Timestamp UTC ditampilkan dalam zona waktu browser."""
+
+        result = self._analysis_fixture()
+        result["analyzed_at"] = "2026-11-27T06:48:26+00:00"
+        for zone, expected in (
+            ("Asia/Jakarta", "2026-11-27 13:48"),
+            ("UTC", "2026-11-27 06:48"),
+        ):
+            page = self.open_page(timezone_id=zone)
+            self.show_view(page, "analisa")
+            note = page.evaluate(
+                """async (result) => {
+                    const view = await import('/js/views/analysis.js');
+                    return view.analysisNote(result);
+                }""",
+                result,
+            )
+            self.assertIn("Updated " + expected, note, zone)
 
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""

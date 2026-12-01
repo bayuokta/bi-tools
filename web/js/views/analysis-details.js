@@ -4,7 +4,7 @@
 
 import { getSelectValue } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
-import { fmtInt } from "../core/format.js";
+import { fmtInt, localDateTime } from "../core/format.js";
 import { highlightCode } from "../core/highlight.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
@@ -228,7 +228,7 @@ import {
         ["Pages", pages.length],
         ["Visuals", detail.container_count || 0],
         ["Broken visuals", detail.broken_visuals || 0],
-        ["Modified", report.modified_at || "\\u2014"],
+        ["Modified", localDateTime(report.modified_at) || "\u2014"],
         ["Location", report.source_path || report.report_url || "\\u2014"]
       ];
       var html = '<div class="detail-grid">' + rows.map(function (row) {

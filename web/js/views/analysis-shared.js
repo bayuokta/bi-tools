@@ -5,7 +5,7 @@
 import { api, apiReady } from "../core/api.js";
 import { getSelectValue, setSelectOptions, setSelectValue } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
-import { decimalText, fmtInt } from "../core/format.js";
+import { decimalText, fmtInt, localDateTime } from "../core/format.js";
 import { icon } from "../core/icons.js";
 import { state } from "../core/state.js";
 
@@ -385,8 +385,7 @@ import { state } from "../core/state.js";
   }
 
   export function analysisNote(result) {
-    var stamp = String(result.analyzed_at || "")
-      .replace("T", " ").slice(0, 16);
+    var stamp = localDateTime(result.analyzed_at);
     var text = "Updated " + (stamp || "-") + ".";
     if (result.reports_included === false) {
       text = "Model only — report usage not included." + " " + text;

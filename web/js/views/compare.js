@@ -6,7 +6,7 @@ import {
   setSelectValue
 } from "../core/combo.js";
 import { $, $$, escapeHtml } from "../core/dom.js";
-import { fmtInt } from "../core/format.js";
+import { fmtInt, localDateTime } from "../core/format.js";
 import { compareLanguage, highlightLine } from "../core/highlight.js";
 import { icon } from "../core/icons.js";
 import { state, store } from "../core/state.js";
@@ -459,7 +459,7 @@ function renderCompareMetrics() {
     $("#cmpStatSource").textContent = (state.compare.source && state.compare.source.label) || "—";
     $("#cmpStatTarget").textContent = (state.compare.target && state.compare.target.label) || "—";
     $("#cmpStatCompared").textContent = fmtInt(compareItems().length);
-    $("#cmpStatTime").textContent = state.compare.generated_at || "—";
+    $("#cmpStatTime").textContent = localDateTime(state.compare.generated_at) || "—";
     var warnings = state.compare.warnings || [];
     $("#cmpStatWarnings").textContent = fmtInt(warnings.length);
     $("#cmpStatWarnings").title = warnings.map(function (item) {
