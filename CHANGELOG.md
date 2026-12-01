@@ -27,6 +27,10 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `format_time`/`format_local`, browser lewat `localDateTime` (zona mesin).
   Nilai naive (mis. `ModifiedTime` TOM, `generated_at` compare) dibiarkan agar
   tidak bergeser. Format tetap `YYYY-MM-DD HH:MM`.
+- Dialog detail, preview, raw metadata, dan lineage tidak lagi kehilangan isi ketika
+  dibuka ulang cepat: event `close` yang tertunda mengosongkan state setelah
+  dialog baru tampil. Handler `close` kini melewati reset bila dialog sudah
+  terbuka kembali.
 
 ## 2026-11-30 - Rilis 0.11.3
 

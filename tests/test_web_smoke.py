@@ -1543,10 +1543,16 @@ class WebSmokeTests(unittest.TestCase):
             }"""
         )
         page.wait_for_selector("#analysisItemDialog[open]")
+        page.wait_for_function(
+            "() => document.getElementById('analysisItemPane').textContent"
+            ".indexOf('PercentageGrowth') !== -1"
+        )
         self.assertEqual(
             page.inner_text("#analysisItemTitle"), "User-defined function details"
         )
-        pane = page.inner_text("#analysisItemPane")
+        pane = page.evaluate(
+            "() => document.getElementById('analysisItemPane').textContent"
+        )
         self.assertIn("PercentageGrowth", pane)
         self.assertIn("function-guid", pane)
 
@@ -1560,10 +1566,15 @@ class WebSmokeTests(unittest.TestCase):
             }"""
         )
         page.wait_for_function(
-            "() => document.getElementById('analysisItemTitle').textContent"
-            ".indexOf('Hierarchy details') !== -1"
+            "() => document.getElementById('analysisItemPane').textContent"
+            ".indexOf('Date Hierarchy') !== -1"
         )
-        pane = page.inner_text("#analysisItemPane")
+        self.assertEqual(
+            page.inner_text("#analysisItemTitle"), "Hierarchy details"
+        )
+        pane = page.evaluate(
+            "() => document.getElementById('analysisItemPane').textContent"
+        )
         self.assertIn("Date Hierarchy", pane)
         self.assertIn("Year > Month", pane)
 

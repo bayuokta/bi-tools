@@ -1344,6 +1344,7 @@ function openFilePicker(start, ext, onChoose) {
       $("#analysisLineageDialog").close();
     });
     $("#analysisLineageDialog").addEventListener("close", function () {
+      if ($("#analysisLineageDialog").open) return;
       state.analysisLineage = null;
       state.analysisLineageTarget = null;
       state.analysisLineageHighlight = null;
@@ -1365,7 +1366,10 @@ function openFilePicker(start, ext, onChoose) {
     $("#analysisRawDialog").addEventListener("click", function (event) {
       if (event.target === event.currentTarget) $("#analysisRawDialog").close();
     });
-    $("#analysisRawDialog").addEventListener("close", analysisResetPreview);
+    $("#analysisRawDialog").addEventListener("close", function () {
+      if ($("#analysisRawDialog").open) return;
+      analysisResetPreview();
+    });
     $("#analysisItemTabs").addEventListener("click", function (event) {
       var tab = event.target.closest("[data-item-tab]");
       if (!tab) return;
@@ -1420,6 +1424,7 @@ function openFilePicker(start, ext, onChoose) {
       if (event.target === event.currentTarget) $("#analysisItemDialog").close();
     });
     $("#analysisItemDialog").addEventListener("close", function () {
+      if ($("#analysisItemDialog").open) return;
       state.analysisItem = null;
       state.analysisItemTarget = null;
       state.analysisItemRaw = null;
@@ -1468,7 +1473,10 @@ function openFilePicker(start, ext, onChoose) {
     $("#analysisRawMetaDialog").addEventListener("click", function (event) {
       if (event.target === event.currentTarget) $("#analysisRawMetaDialog").close();
     });
-    $("#analysisRawMetaDialog").addEventListener("close", analysisResetRawMetadata);
+    $("#analysisRawMetaDialog").addEventListener("close", function () {
+      if ($("#analysisRawMetaDialog").open) return;
+      analysisResetRawMetadata();
+    });
     $("#analysisLineageSearch").addEventListener("input", analysisLineageApplySearch);
     $("#analysisLineageZoomIn").addEventListener("click", function () {
       analysisLineageZoomBy(1.25);
