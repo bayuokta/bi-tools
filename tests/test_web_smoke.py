@@ -597,6 +597,76 @@ class WebSmokeTests(unittest.TestCase):
         )
         self.assertIn("Workspace Two", labels)
 
+    def test_compare_model_reload_preserves_selection(self) -> None:
+        """Reload semantic model menyegarkan daftar dan mempertahankan pilihan."""
+
+        page = self.open_page()
+        calls = {"count": 0}
+
+        def datasets_payload(route) -> None:
+            calls["count"] += 1
+            items = [{"id": "m1", "label": "Model One"}]
+            if calls["count"] >= 2:
+                items.append({"id": "m2", "label": "Model Two"})
+            route.fulfill(json={"datasets": items}, status=200)
+
+        page.route(
+            re.compile(r".*/api/analysis/workspaces/ws1/datasets.*"), datasets_payload
+        )
+        page.route(
+            re.compile(r".*/api/compare/state.*"),
+            lambda route: route.fulfill(
+                json={
+                    "database": "",
+                    "hint": "",
+                    "workspaces": [{"id": "ws1", "label": "Workspace One"}],
+                    "instances": [],
+                    "instance_hint": "",
+                },
+                status=200,
+            ),
+        )
+        self.show_view(page, "compare")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpSourceWorkspace option').length === 2"
+        )
+        self.assertTrue(
+            page.evaluate("() => document.getElementById('cmpSourceModelReload').disabled")
+        )
+
+        page.evaluate(
+            """async () => {
+                const combo = await import('/js/core/combo.js');
+                combo.setSelectValue('cmpSourceWorkspace', 'ws1');
+                document.getElementById('cmpSourceWorkspace')
+                    .dispatchEvent(new Event('change'));
+            }"""
+        )
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpSourceModel option').length === 2"
+        )
+        self.assertFalse(
+            page.evaluate("() => document.getElementById('cmpSourceModelReload').disabled")
+        )
+
+        page.evaluate(
+            """async () => {
+                const combo = await import('/js/core/combo.js');
+                combo.setSelectValue('cmpSourceModel', 'm1');
+            }"""
+        )
+        page.click("#cmpSourceModelReload")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpSourceModel option').length === 3"
+        )
+        self.assertEqual(calls["count"], 2)
+        self.assertEqual(
+            page.evaluate("() => document.getElementById('cmpSourceModel').value"), "m1"
+        )
+        self.assertFalse(
+            page.evaluate("() => document.getElementById('cmpSourceModelReload').disabled")
+        )
+
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""
 

@@ -799,7 +799,10 @@
                     </div>
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpSourceModel">Semantic model</label>
-                      <div class="select"><select id="cmpSourceModel"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpSourceModel"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpSourceModelReload" title="Reload semantic models for the selected workspace" disabled>Reload</button>
+                      </div>
                     </div>
                     <div class="field" data-cmp-kind="desktop" hidden>
                       <label for="cmpSourceDesktop">Power BI Desktop instance</label>
@@ -837,7 +840,10 @@
                     </div>
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpTargetModel">Semantic model</label>
-                      <div class="select"><select id="cmpTargetModel"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpTargetModel"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpTargetModelReload" title="Reload semantic models for the selected workspace" disabled>Reload</button>
+                      </div>
                     </div>
                     <div class="field" data-cmp-kind="desktop" hidden>
                       <label for="cmpTargetDesktop">Power BI Desktop instance</label>

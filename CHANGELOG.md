@@ -11,10 +11,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 
 ### Fitur
 
-- Halaman **Compare model** punya tombol **Reload** di Source dan Target, baik
-  untuk baris Workspace (daftar workspace + semantic model) maupun baris Power BI
-  Desktop instance. Reload memanggil `/api/compare/state` ulang, mempertahankan
-  pilihan yang masih ada, dan memberi toast bila instance/workspace lama hilang.
+- Halaman **Compare model** punya tombol **Reload** di Source dan Target untuk
+  baris Workspace, **Semantic model**, dan Power BI Desktop instance. Reload workspace/
+  instance memanggil `/api/compare/state` ulang; reload semantic model hanya membaca
+  `/api/analysis/workspaces/{id}/datasets`. Pilihan yang masih ada dipertahankan,
+  tombol model nonaktif saat workspace kosong, dan ada toast bila pilihan lama hilang.
   Tidak perlu refresh halaman dan tidak memakai job.
 
 ## 2026-12-01 - Rilis 0.12.0

@@ -172,10 +172,12 @@ function fillCompareSide(side, previous) {
   if (!previous.workspace || !getSelectValue(prefix + "Workspace")) {
     return Promise.resolve();
   }
+  syncCompareModelReload(side);
   return loadCompareDatasets(side).then(function () {
     if (previous.model) {
       setSelectValue(prefix + "Model", previous.model);
     }
+    syncCompareModelReload(side);
   });
 }
 
@@ -231,9 +233,10 @@ function refreshCompareState(button) {
   });
 }
 
-function loadCompareDatasets(side) {
+function loadCompareDatasets(side, keep) {
   var prefix = sidePrefix(side);
   var workspace = getSelectValue(prefix + "Workspace");
+  syncCompareModelReload(side);
   if (!workspace) {
     setSelectOptions(prefix + "Model", [], "Choose a semantic model…");
     return Promise.resolve();
@@ -245,9 +248,48 @@ function loadCompareDatasets(side) {
       return { value: item.id, label: item.label || item.name || item.id };
     });
     setSelectOptions(prefix + "Model", options, "Choose a semantic model…");
+    if (keep) setSelectValue(prefix + "Model", keep);
+    return options;
   }).catch(function (error) {
     setSelectOptions(prefix + "Model", [], "Choose a semantic model…");
     reportError(error);
+  });
+}
+
+function syncCompareModelReload(side) {
+  var prefix = sidePrefix(side);
+  var button = $("#" + prefix + "ModelReload");
+  if (!button) return;
+  button.disabled =
+    !getSelectValue(prefix + "Workspace") || button.dataset.busy === "true";
+}
+
+function refreshCompareModels(side, button) {
+  if (!apiReady()) return Promise.resolve();
+  var prefix = sidePrefix(side);
+  if (!getSelectValue(prefix + "Workspace")) {
+    toast("Choose a workspace first");
+    return Promise.resolve();
+  }
+  var current = getSelectValue(prefix + "Model");
+  var label = button ? button.textContent : "";
+  if (button) {
+    button.dataset.busy = "true";
+    button.disabled = true;
+    button.textContent = "Reloading…";
+  }
+  return loadCompareDatasets(side, current).then(function () {
+    if (current && !getSelectValue(prefix + "Model")) {
+      toast("The selected semantic model is no longer available.");
+    } else {
+      toast("Semantic models reloaded");
+    }
+  }).finally(function () {
+    if (button) {
+      button.textContent = label;
+      delete button.dataset.busy;
+    }
+    syncCompareModelReload(side);
   });
 }
 
@@ -744,6 +786,13 @@ export function initCompareEvents() {
         loadCompareDatasets(side);
       });
     }
+    var modelReload = $("#" + prefix + "ModelReload");
+    if (modelReload) {
+      modelReload.addEventListener("click", function () {
+        refreshCompareModels(side, modelReload);
+      });
+    }
+    syncCompareModelReload(side);
   });
   ["source", "target"].forEach(function (side) {
     var prefix = sidePrefix(side);
@@ -784,6 +833,8 @@ export function initCompareEvents() {
     setCompareType("target", sourceType);
     loadCompareDatasets("source");
     loadCompareDatasets("target");
+    syncCompareModelReload("source");
+    syncCompareModelReload("target");
     toast("Source and target swapped");
   });
   $("#cmpSearch").addEventListener("input", renderCompareTable);
