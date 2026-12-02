@@ -143,13 +143,17 @@ function setCompareType(side, type) {
   }
 }
 
-function fillCompareSide(side) {
+function fillCompareSide(side, previous) {
+  previous = previous || {};
   var prefix = sidePrefix(side);
   var data = state.compareState || {};
   var workspaces = (data.workspaces || []).map(function (item) {
     return { value: item.id, label: item.label || item.name || item.id };
   });
   setSelectOptions(prefix + "Workspace", workspaces, "Choose a workspace…");
+  if (previous.workspace) {
+    setSelectValue(prefix + "Workspace", previous.workspace);
+  }
   var instances = (data.instances || []).map(function (item) {
     return {
       value: String(item.port),
@@ -159,9 +163,72 @@ function fillCompareSide(side) {
     };
   });
   setSelectOptions(prefix + "Desktop", instances, "Choose a Desktop instance…");
+  if (previous.desktop) {
+    setSelectValue(prefix + "Desktop", previous.desktop);
+  }
   if (!instances.length) {
     setSelectOptions(prefix + "Model", [], "Choose a semantic model…");
   }
+  if (!previous.workspace || !getSelectValue(prefix + "Workspace")) {
+    return Promise.resolve();
+  }
+  return loadCompareDatasets(side).then(function () {
+    if (previous.model) {
+      setSelectValue(prefix + "Model", previous.model);
+    }
+  });
+}
+
+function sideSelection(side) {
+  var prefix = sidePrefix(side);
+  return {
+    type: sideType(side),
+    workspace: getSelectValue(prefix + "Workspace"),
+    model: getSelectValue(prefix + "Model"),
+    desktop: getSelectValue(prefix + "Desktop")
+  };
+}
+
+function refreshCompareState(button) {
+  if (!apiReady()) return Promise.resolve();
+  var previous = {
+    source: sideSelection("source"),
+    target: sideSelection("target")
+  };
+  var label = button ? button.textContent : "";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Reloading…";
+  }
+  return api().get("/api/compare/state?t=" + Date.now()).then(function (data) {
+    state.compareState = data;
+    return Promise.all([
+      fillCompareSide("source", previous.source),
+      fillCompareSide("target", previous.target)
+    ]).then(function () {
+      setCompareType("source", state.compareSourceType);
+      setCompareType("target", state.compareTargetType);
+      var lost = ["source", "target"].filter(function (side) {
+        var prefix = sidePrefix(side);
+        return previous[side].desktop &&
+          !getSelectValue(prefix + "Desktop");
+      });
+      var message = "Lists reloaded";
+      if (!(data.instances || []).length && data.instance_hint) {
+        message = data.instance_hint;
+      } else if (lost.length) {
+        message = "The selected Desktop instance is no longer open.";
+      }
+      toast(message);
+    });
+  }).catch(function (error) {
+    reportError(error);
+  }).finally(function () {
+    if (button) {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  });
 }
 
 function loadCompareDatasets(side) {
@@ -677,6 +744,16 @@ export function initCompareEvents() {
         loadCompareDatasets(side);
       });
     }
+  });
+  ["source", "target"].forEach(function (side) {
+    var prefix = sidePrefix(side);
+    ["WorkspaceReload", "DesktopReload"].forEach(function (suffix) {
+      var button = $("#" + prefix + suffix);
+      if (!button) return;
+      button.addEventListener("click", function () {
+        refreshCompareState(button);
+      });
+    });
   });
   $("#runCompare").addEventListener("click", runCompare);
   $("#cmpFromEmpty").addEventListener("click", runCompare);

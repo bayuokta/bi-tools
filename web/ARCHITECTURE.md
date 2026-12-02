@@ -192,6 +192,7 @@ Restore: `runRestore`, `restoreLoadTargets`, `restoreRenderFiles`,
 - Render: `renderCompare`, `renderCompareMetrics`, `compareGroups`, `treeRow`, `renderCompareTable`, `renderCompareDetail`, `renderCompareDiff`, `renderDiffPane`.
 - Aksi: `selectCompareRow`, `validateCompare`, `exportCompare`, `generateCompareScript`, `initCompareEvents`.
 - Halaman read-only; `#cmpApply` selalu disabled.
+- Tombol **Reload** per sisi di baris Workspace dan Power BI Desktop instance (`cmpSourceWorkspaceReload`, `cmpSourceDesktopReload`, `cmpTargetWorkspaceReload`, `cmpTargetDesktopReload`) memanggil `refreshCompareState()`: `GET /api/compare/state?t=…`, mengisi ulang ketiga combo sambil mempertahankan workspace/port/model yang masih ada, lalu menampilkan toast (hint instance kosong atau "Lists reloaded"). Tanpa reload halaman; tidak memakai job karena handler sinkron berjalan di threadpool.
 - Definisi yang ditampilkan adalah output TOM/TMDL atau TMSL persis; JS tidak menyusun/menebak definisi.
 - Diff pane memakai `.diff-code` tinggi `clamp(320px,45vh,620px)` dan highlight per baris (TMDL atau JSON/TMSL). Baris sejajar: `is-source` hijau, `is-target` merah, `is-spacer` hatch selebar panel dengan border blok (`is-block-start`/`is-block-end`), `diff-token` untuk perubahan intra-baris; semua baris memakai tinggi `1.65em` agar tidak bergeser, dan scroll kedua pane disinkronkan.
 

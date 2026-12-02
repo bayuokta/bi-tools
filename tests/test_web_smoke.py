@@ -517,6 +517,86 @@ class WebSmokeTests(unittest.TestCase):
             )
             self.assertIn("Updated " + expected, note, zone)
 
+    def test_compare_reload_buttons_refresh_lists(self) -> None:
+        """Tombol Reload di Source/Target menyegarkan instance dan workspace."""
+
+        page = self.open_page()
+        calls = {"count": 0}
+
+        def state_payload() -> dict:
+            calls["count"] += 1
+            instances = [
+                {
+                    "port": 5000,
+                    "catalog": "Model A",
+                    "file_name": "sales-a.pbix",
+                    "model_name": "Model A",
+                    "modified": "",
+                    "label": "sales-a.pbix",
+                }
+            ]
+            workspaces = [{"id": "ws1", "label": "Workspace One"}]
+            if calls["count"] >= 2:
+                instances.append(
+                    {
+                        "port": 5001,
+                        "catalog": "Model B",
+                        "file_name": "sales-b.pbix",
+                        "model_name": "Model B",
+                        "modified": "",
+                        "label": "sales-b.pbix",
+                    }
+                )
+                workspaces.append({"id": "ws2", "label": "Workspace Two"})
+            return {
+                "database": "",
+                "hint": "",
+                "workspaces": workspaces,
+                "instances": instances,
+                "instance_hint": "",
+            }
+
+        page.route(
+            re.compile(r".*/api/compare/state.*"),
+            lambda route: route.fulfill(json=state_payload(), status=200),
+        )
+        self.show_view(page, "compare")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpSourceDesktop option').length === 2"
+        )
+        self.assertEqual(calls["count"], 1)
+
+        page.click('[data-cmp-side="source"] [data-cmp-type="desktop"]')
+        page.evaluate(
+            """async () => {
+                const combo = await import('/js/core/combo.js');
+                combo.setSelectValue('cmpSourceDesktop', '5000');
+            }"""
+        )
+        page.click("#cmpSourceDesktopReload")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpSourceDesktop option').length === 3"
+        )
+        self.assertEqual(calls["count"], 2)
+        self.assertEqual(
+            page.evaluate("() => document.getElementById('cmpSourceDesktop').value"),
+            "5000",
+        )
+        self.assertFalse(
+            page.evaluate("() => document.getElementById('cmpSourceDesktopReload').disabled")
+        )
+
+        page.click("#cmpTargetWorkspaceReload")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpTargetWorkspace option').length === 3"
+        )
+        self.assertEqual(calls["count"], 3)
+        labels = page.evaluate(
+            "() => Array.from(document.querySelectorAll('#cmpTargetWorkspace option'))"
+            ".map((option) => option.textContent)"
+        )
+        self.assertIn("Workspace Two", labels)
+
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""
 

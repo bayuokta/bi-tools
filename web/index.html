@@ -792,7 +792,10 @@
                   <div class="compare-fields" data-cmp-fields="source">
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpSourceWorkspace">Workspace</label>
-                      <div class="select"><select id="cmpSourceWorkspace"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpSourceWorkspace"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpSourceWorkspaceReload" title="Reload workspace and semantic model lists">Reload</button>
+                      </div>
                     </div>
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpSourceModel">Semantic model</label>
@@ -800,7 +803,10 @@
                     </div>
                     <div class="field" data-cmp-kind="desktop" hidden>
                       <label for="cmpSourceDesktop">Power BI Desktop instance</label>
-                      <div class="select"><select id="cmpSourceDesktop"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpSourceDesktop"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpSourceDesktopReload" title="Reload Power BI Desktop instances">Reload</button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -824,7 +830,10 @@
                   <div class="compare-fields" data-cmp-fields="target">
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpTargetWorkspace">Workspace</label>
-                      <div class="select"><select id="cmpTargetWorkspace"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpTargetWorkspace"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpTargetWorkspaceReload" title="Reload workspace and semantic model lists">Reload</button>
+                      </div>
                     </div>
                     <div class="field" data-cmp-kind="dataset">
                       <label for="cmpTargetModel">Semantic model</label>
@@ -832,7 +841,10 @@
                     </div>
                     <div class="field" data-cmp-kind="desktop" hidden>
                       <label for="cmpTargetDesktop">Power BI Desktop instance</label>
-                      <div class="select"><select id="cmpTargetDesktop"></select></div>
+                      <div class="row-inline">
+                        <div class="select"><select id="cmpTargetDesktop"></select></div>
+                        <button class="btn btn-sm" type="button" id="cmpTargetDesktopReload" title="Reload Power BI Desktop instances">Reload</button>
+                      </div>
                     </div>
                   </div>
                 </div>

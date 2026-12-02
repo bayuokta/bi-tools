@@ -7,6 +7,16 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## Belum dirilis
+
+### Fitur
+
+- Halaman **Compare model** punya tombol **Reload** di Source dan Target, baik
+  untuk baris Workspace (daftar workspace + semantic model) maupun baris Power BI
+  Desktop instance. Reload memanggil `/api/compare/state` ulang, mempertahankan
+  pilihan yang masih ada, dan memberi toast bila instance/workspace lama hilang.
+  Tidak perlu refresh halaman dan tidak memakai job.
+
 ## 2026-12-01 - Rilis 0.12.0
 
 ### Fitur
