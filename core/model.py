@@ -31,6 +31,7 @@ from .metadata_common import (
     write_sheet,
 )
 from .pbix import ROOT, display_path, extract_pbix_definition
+from .table_sources import rows_from_partitions
 from .xmla_client import XmlaError, label, open_client
 
 DEFAULT_OUT = ROOT / "Semantic_Model_Metadata.xlsx"
@@ -1556,6 +1557,11 @@ def _readme_rows(
             "Peringatan lineage M: rename dinamis, rename kolom yang tidak ada, konflik nama, "
             "atau kolom yang tidak bisa dipastikan asalnya.",
         ),
+        (
+            "24_Table_Source_Mapping",
+            "Peta tabel Power BI ke tabel sumber hasil parsing query M: semantic model, "
+            "tabel Power BI, source table (objek asli), connector, dan mode partisi.",
+        ),
         ("Catatan DAX/M", "Teks DAX & M disimpan utuh dalam satu sel. Lihat lewat formula bar."),
         ("Catatan usage", "direct_visual_usage = jumlah visual yang memakai objek langsung, bukan pemakaian di measure lain."),
         ("Catatan enum", "Nilai enum diterjemahkan memakai enum resmi Microsoft.AnalysisServices.Tabular."),
@@ -1684,6 +1690,9 @@ def run_model(
         measures = build_measures(model)
         partitions = build_partitions(model)
         expressions = build_expressions(model)
+        table_sources = rows_from_partitions(
+            partitions, expressions, semantic_model=catalog
+        )
         relationships = build_relationships(model)
         roles, ols_count = build_roles(model)
         query_groups = build_query_groups(model)
@@ -2162,6 +2171,30 @@ def run_model(
                 ["step", "column", "status", "detail"],
             ),
             {"step": 30, "column": 42, "status": 20, "detail": 90},
+        ),
+        (
+            "24_Table_Source_Mapping",
+            frame(
+                table_sources,
+                [
+                    "workspace",
+                    "semantic_model",
+                    "power_bi_table",
+                    "source_table",
+                    "connector",
+                    "mode",
+                    "warnings",
+                ],
+            ),
+            {
+                "workspace": 24,
+                "semantic_model": 32,
+                "power_bi_table": 40,
+                "source_table": 48,
+                "connector": 20,
+                "mode": 16,
+                "warnings": 70,
+            },
         ),
     ]
 
