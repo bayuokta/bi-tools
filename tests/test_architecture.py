@@ -816,9 +816,9 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("highlightCode", highlight)
         self.assertIn("highlightLine", highlight)
 
-    def test_web_analysis_has_nine_tabs_and_no_mock_model_data(self) -> None:
+    def test_web_analysis_has_eleven_tabs_and_no_mock_model_data(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-        for tab in ("all", "tables", "relationships", "roles", "report", "dax", "m", "health", "bestpractice"):
+        for tab in ("all", "tables", "relationships", "roles", "report", "dax", "m", "unloaded", "health", "bestpractice", "sources"):
             self.assertIn(f'data-analysis-tab="{tab}"', html)
         js = web_script_text()
         self.assertIn("function analysisRoleRows(", js)
@@ -1280,12 +1280,22 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("export function analysisBody(", table)
         allowed = {
             "./analysis-shared.js", "./analysis-rows.js", "./analysis-menu.js",
-            "./analysis-graph.js",
+            "./analysis-graph.js", "./analysis-sources.js",
         }
         for target in re.findall(r'from\s+"([^"]+)"', table):
             self.assertTrue(
                 target.startswith("../core/") or target in allowed,
                 f"analysis-table.js mengimpor lapisan tak terduga: {target}",
+            )
+        sources = (
+            ROOT / "web" / "js" / "views" / "analysis-sources.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("export function analysisSourcesInit(", sources)
+        self.assertIn("export function analysisSourcesRender(", sources)
+        for target in re.findall(r'from\s+"([^"]+)"', sources):
+            self.assertTrue(
+                target.startswith("../core/") or target == "./analysis-shared.js",
+                f"analysis-sources.js mengimpor lapisan tak terduga: {target}",
             )
         analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
             encoding="utf-8"
