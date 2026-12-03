@@ -732,7 +732,7 @@ def extract_report(
 
         visual_dirs = sorted(
             [p for p in (page_dir / "visuals").iterdir() if p.is_dir()]
-        )
+        ) if (page_dir / "visuals").is_dir() else []
         group_names: dict[str, str] = {}
         group_hidden: dict[str, bool] = {}
         group_parent: dict[str, str] = {}
@@ -1279,7 +1279,7 @@ def run_report(
         ("Catatan visual calculation", "field_kind=VisualCalculation berasal dari NativeVisualCalculation; nama ada di kolom field, DAX ada di kolom expression, dan query_ref memakai nama visual calculation (bukan 'select')."),
         ("Catatan sync slicer", "Sync dibaca dari visual.syncGroup pada visual.json: groupName sama = satu grup sync; field_changes = sync saat kolom berubah; filter_changes = sync saat seleksi berubah. group_pages berisi halaman lain dalam grup yang sama; baris tanpa anggota lain diberi catatan."),
         ("Catatan bookmark", "Bookmark disimpan PBIR di definition/bookmarks/<name>.bookmark.json; urutan & grup di bookmarks.json."),
-        ("Catatan sumber report", "Report dibaca langsung dari Report/definition di dalam file .pbix (PBIR GA). File .pbix legacy yang masih memakai Report/Layout tidak didukung; simpan ulang dari Power BI Desktop."),
+        ("Catatan sumber report", "Report dibaca dari Report/definition (PBIR) atau Report/Layout/report.json legacy yang dinormalisasi ke struktur PBIR oleh core/legacy_report.py sebelum ekstraksi."),
         ("Catatan validasi model", "Validasi field memakai workbook Semantic_Model_Metadata.xlsx (--model-workbook), atau dilewati dengan --no-model."),
         ("Catatan nama visual", "Jika visual tidak punya judul, dipakai fallback '(untitled) <type> <id>'."),
         ("Catatan kolom", "page_id & visual_id selalu diisi agar visual bernama sama tidak tertukar."),

@@ -221,15 +221,23 @@ def _safe_relative_path(value: str) -> PurePosixPath:
 
 
 def materialize_definition(definition: ReportDefinition, target_root: Path) -> Path:
-    """Tulis part PBIR ke folder kerja dan kembalikan folder `definition`."""
+    """Tulis part PBIR ke folder kerja dan kembalikan folder `definition`.
+
+    PBIR-Legacy (satu ``report.json``) dinormalisasi ke struktur PBIR oleh
+    :mod:`core.legacy_report` agar ekstraktor workbook, usage model, dan TSD
+    memakai jalur yang sama.
+    """
     paths = definition.paths()
     if not any(path.startswith("definition/") for path in paths):
-        if "report.json" in paths:
-            raise ExtractionError(
-                "The Power BI Service report still uses PBIR-Legacy "
-                "(a single report.json). Open it in Power BI Desktop, save it "
-                "again as PBIR, then publish again before extraction."
-            )
+        legacy = next(
+            (part for part in definition.parts if part.path == "report.json"),
+            None,
+        )
+        if legacy is not None:
+            from .legacy_report import decode_legacy_report, write_legacy_definition
+
+            report = decode_legacy_report(legacy.payload)
+            return write_legacy_definition(report, Path(target_root))
         raise ExtractionError(
             "The report definition has no definition/ folder (PBIR). "
             "The report format from the service was not recognized."

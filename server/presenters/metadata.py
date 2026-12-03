@@ -93,7 +93,7 @@ def _pbix_detail(info: PbixSourceInfo) -> str:
             f"Thin report to a remote dataset.{dataset} Model metadata is not "
             "available in the file; only the report is extracted."
         )
-    return "Source type was not recognized. The report can still be tried when PBIR is available."
+    return "Source type was not recognized. The report can still be tried when PBIR or Report/Layout is available."
 
 
 def pbix_payload(path: str) -> dict[str, Any]:
@@ -106,6 +106,8 @@ def pbix_payload(path: str) -> dict[str, Any]:
         "label": "No .pbix file selected yet.",
         "detail": "",
         "has_pbir": False,
+        "has_report": False,
+        "report_format": "",
         "has_local_model": False,
         "is_live_connection": False,
         "dataset_id": "",
@@ -129,8 +131,8 @@ def pbix_payload(path: str) -> dict[str, Any]:
             "label": f"Cannot read: {exc}",
         }
     label = info.label
-    if not info.has_pbir:
-        label += " - Report/definition not found (legacy format?)"
+    if not info.has_report:
+        label += " - Report definition not found (PBIR or Report/Layout)"
     return {
         "path": str(info.path),
         "exists": True,
@@ -138,6 +140,8 @@ def pbix_payload(path: str) -> dict[str, Any]:
         "label": label,
         "detail": _pbix_detail(info),
         "has_pbir": info.has_pbir,
+        "has_report": info.has_report,
+        "report_format": info.report_format,
         "has_local_model": info.has_local_model,
         "is_live_connection": info.is_live_connection,
         "dataset_id": info.dataset_id,
@@ -256,10 +260,10 @@ def _local_request(
         raise ExtractionError(f".pbix file cannot be read: {exc}") from exc
 
     wants_report, wants_model = split_scope(scope)
-    if wants_report and not info.has_pbir:
+    if wants_report and not info.has_report:
         raise ExtractionError(
-            "Report/definition was not found in this .pbix; only PBIR reports "
-            "can be extracted."
+            "Report definition was not found in this .pbix. Expected "
+            "Report/definition (PBIR) or Report/Layout (PBIR-Legacy)."
         )
     if wants_model and not info.has_local_model:
         raise ExtractionError(
@@ -284,7 +288,7 @@ def _local_request(
         pbix=path,
         port=port,
         catalog=str(payload.get("catalog") or "").strip() or None,
-        include_usage=info.has_pbir,
+        include_usage=info.has_report,
     )
 
 

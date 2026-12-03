@@ -621,8 +621,10 @@ def run_metadata_job(
         log(f"Model            : not available (live connection to dataset{dataset})")
     else:
         log("Model            : not available (source type not recognized)")
-    if not source.has_pbir:
-        log("WARNING: Report/definition not found; the file may still use legacy Report/Layout.")
+    if source.report_format:
+        log(f"Report format    : {source.report_format}")
+    if not source.has_report:
+        log("WARNING: Report definition not found (PBIR or Report/Layout).")
     if not extract_report:
         log("Report           : skipped (semantic model scope only)")
 

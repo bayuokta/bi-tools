@@ -174,7 +174,7 @@ class MetadataPresenterTests(unittest.TestCase):
                 )
         self.assertIn("Power BI Desktop instance", str(ctx.exception))
 
-    def test_build_request_local_report_requires_pbir(self) -> None:
+    def test_build_request_local_report_requires_definition(self) -> None:
         info = PbixSourceInfo(
             path=self.pbix, kind=LOCAL_MODEL, has_datamodel=True, has_pbir=False
         )
@@ -185,6 +185,23 @@ class MetadataPresenterTests(unittest.TestCase):
                     {"source": "local", "scope": "report", "pbix": str(self.pbix)},
                 )
         self.assertIn("Report/definition", str(ctx.exception))
+
+    def test_build_request_local_legacy_report_is_accepted(self) -> None:
+        info = PbixSourceInfo(
+            path=self.pbix,
+            kind=LOCAL_MODEL,
+            has_datamodel=True,
+            has_pbir=False,
+            has_legacy_report=True,
+        )
+        with patch.object(presenter, "detect_pbix_source", return_value=info):
+            request = presenter.build_request(
+                self.store,
+                {"source": "local", "scope": "report", "pbix": str(self.pbix)},
+            )
+        self.assertTrue(request.extract_report)
+        self.assertTrue(request.include_usage)
+        self.assertEqual(request.scope, "report")
 
     def test_build_request_service_endpoint_derived(self) -> None:
         request = presenter.build_request(

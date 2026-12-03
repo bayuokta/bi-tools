@@ -1,4 +1,4 @@
-"""Sumber report: ekstraksi Report/definition (PBIR GA) dan deteksi jenis .pbix."""
+"""Sumber report: ekstraksi Report/definition (PBIR) atau Report/Layout legacy, deteksi jenis .pbix."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .errors import ExtractionError
+from .legacy_report import decode_legacy_report, write_legacy_definition
 from .paths import APP_DIR
 
 ROOT = APP_DIR
@@ -36,6 +37,7 @@ class PbixSourceInfo:
     kind: str
     has_datamodel: bool
     has_pbir: bool
+    has_legacy_report: bool = False
     connection_type: str = ""
     dataset_id: str = ""
     report_id: str = ""
@@ -43,6 +45,19 @@ class PbixSourceInfo:
     @property
     def label(self) -> str:
         return KIND_LABELS.get(self.kind, KIND_LABELS[UNSUPPORTED])
+
+    @property
+    def has_report(self) -> bool:
+        """True bila report bisa dibaca (PBIR atau legacy Report/Layout)."""
+        return self.has_pbir or self.has_legacy_report
+
+    @property
+    def report_format(self) -> str:
+        if self.has_pbir:
+            return "PBIR"
+        if self.has_legacy_report:
+            return "PBIR-Legacy"
+        return ""
 
     @property
     def has_local_model(self) -> bool:
@@ -105,6 +120,7 @@ def detect_pbix_source(pbix_path: Path) -> PbixSourceInfo:
             f"{PBIR_PREFIX}report.json" in members
             and f"{PBIR_PREFIX}pages/pages.json" in members
         )
+        has_legacy_report = not has_pbir and "Report/Layout" in members
         has_datamodel = "DataModel" in members
         connections = _decode_json(archive.read("Connections")) if "Connections" in members else {}
 
@@ -139,6 +155,7 @@ def detect_pbix_source(pbix_path: Path) -> PbixSourceInfo:
         kind=kind,
         has_datamodel=has_datamodel,
         has_pbir=has_pbir,
+        has_legacy_report=has_legacy_report,
         connection_type=connection_type,
         dataset_id=dataset_id,
         report_id=report_id,
@@ -146,7 +163,11 @@ def detect_pbix_source(pbix_path: Path) -> PbixSourceInfo:
 
 
 def extract_pbix_definition(pbix_path: Path, target_root: Path) -> Path:
-    """Ekstrak hanya Report/definition/** dari .pbix ke target_root."""
+    """Ekstrak Report/definition/** atau normalisasi Report/Layout legacy.
+
+    Keduanya menghasilkan folder PBIR di ``target_root/Report/definition``
+    sehingga ekstraktor workbook dan usage memakai jalur yang sama.
+    """
     try:
         archive = zipfile.ZipFile(pbix_path)
     except zipfile.BadZipFile as exc:
@@ -158,11 +179,17 @@ def extract_pbix_definition(pbix_path: Path, target_root: Path) -> Path:
             for name in archive.namelist()
             if name.startswith(PBIR_PREFIX) and not name.endswith("/")
         ]
-        if f"{PBIR_PREFIX}report.json" not in members or f"{PBIR_PREFIX}pages/pages.json" not in members:
+        has_pbir = (
+            f"{PBIR_PREFIX}report.json" in members
+            and f"{PBIR_PREFIX}pages/pages.json" in members
+        )
+        if not has_pbir:
+            if "Report/Layout" in archive.namelist():
+                report = decode_legacy_report(archive.read("Report/Layout"))
+                return write_legacy_definition(report, target_root / "Report")
             raise ExtractionError(
-                "PBIR definition was not found inside the .pbix. "
-                "This file probably still uses legacy Report/Layout; "
-                "save it again with a Power BI Desktop version that supports PBIR GA."
+                "Report definition was not found inside the .pbix. "
+                "Expected Report/definition (PBIR) or Report/Layout (PBIR-Legacy)."
             )
 
         for member in members:
@@ -189,7 +216,9 @@ def resolve_pbix(report_path: Path | None, workdir: Path) -> tuple[Path, str]:
 
     report_path = _validate_pbix_path(report_path.resolve())
     definition = extract_pbix_definition(report_path, workdir)
-    return definition, f"pbix {display_path(report_path)} (Report/definition)"
+    info = detect_pbix_source(report_path)
+    label = info.report_format or "Report/definition"
+    return definition, f"pbix {display_path(report_path)} ({label})"
 
 
 @contextlib.contextmanager

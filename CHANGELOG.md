@@ -17,6 +17,17 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   `/api/analysis/workspaces/{id}/datasets`. Pilihan yang masih ada dipertahankan,
   tombol model nonaktif saat workspace kosong, dan ada toast bila pilihan lama hilang.
   Tidak perlu refresh halaman dan tidak memakai job.
+- Halaman **Extraction & TSD** berganti nama menjadi **Generate TSD** dengan satu
+  alur utama: **Generate TSD** mengekstrak report + semantic model, menangkap
+  screenshot (default aktif, toggle di samping tombol), lalu merender HTML. Cakupan
+  diotomatiskan (`effectiveScope()`); **Workbooks only** dan batch dipindah ke
+  **Advanced** bersama Document options, manual context, dan detail screenshot.
+  Tombol **Rebuild document** menggantikan **Generate TSD only**.
+- Dukungan **PBIR-Legacy** untuk ekstraksi workbook dan TSD: definisi Service
+  (`report.json`) maupun `.pbix` `Report/Layout` dinormalisasi ke struktur PBIR oleh
+  `core\legacy_report.py` (halaman, visual, posisi/group, field/aggregation, filter,
+  slicer, sync, interaksi, bookmark). Report legacy kini bisa diekstrak, bukan hanya
+  dianalisa; fitur yang tidak tersimpan di definisi legacy tampil sebagai empty state.
 
 ## 2026-12-01 - Rilis 0.12.0
 

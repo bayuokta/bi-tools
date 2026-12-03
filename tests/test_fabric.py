@@ -214,12 +214,24 @@ class DefinitionParsingTests(unittest.TestCase):
             visual = report_def / "pages" / "p1" / "visuals" / "v1" / "visual.json"
             self.assertTrue(visual.exists())
 
-    def test_legacy_definition_is_rejected(self) -> None:
+    def test_legacy_definition_is_normalized(self) -> None:
+        legacy_report = {
+            "config": json.dumps({"activeSectionIndex": 0}),
+            "sections": [
+                {
+                    "name": "p1",
+                    "displayName": "Page 1",
+                    "width": 1280,
+                    "height": 720,
+                    "visualContainers": [],
+                }
+            ],
+        }
         legacy = parse_definition_response(
             {
                 "definition": {
                     "parts": [
-                        _part("report.json", "{}"),
+                        _part("report.json", json.dumps(legacy_report)),
                         _part("definition.pbir", "{}"),
                     ]
                 }
@@ -227,9 +239,15 @@ class DefinitionParsingTests(unittest.TestCase):
         )
         self.assertEqual(legacy.report_format, "PBIR-Legacy")
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ExtractionError) as ctx:
-                materialize_definition(legacy, Path(tmp))
-        self.assertIn("PBIR-Legacy", str(ctx.exception))
+            report_def = materialize_definition(legacy, Path(tmp))
+            self.assertEqual(report_def, Path(tmp) / "definition")
+            pages = json.loads(
+                (report_def / "pages" / "pages.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(pages["pageOrder"], ["p1"])
+            self.assertTrue(
+                (report_def / "pages" / "p1" / "page.json").exists()
+            )
 
     def test_unsafe_path_is_rejected(self) -> None:
         definition = parse_definition_response(
