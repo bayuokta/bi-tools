@@ -239,6 +239,40 @@ def run(request: Request, payload: dict[str, Any] | None = None) -> dict[str, An
     )
 
 
+@router.post("/table-sources/run", status_code=202)
+def table_sources_run(
+    request: Request, payload: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    store = settings_of(request)
+    data = payload or {}
+    targets = data.get("targets") or []
+    workspaces = data.get("workspaces") or []
+    if not targets and not (data.get("all_datasets") and workspaces):
+        raise HTTPException(
+            status_code=400,
+            detail="Choose at least one workspace and semantic model.",
+        )
+    try:
+        store.auth().validate()
+    except ExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return submit_job(
+        request,
+        "analysis-table-sources",
+        "Table sources",
+        lambda log, cancel: presenter.run_table_sources_job(
+            store, data, log, cancel
+        ),
+    )
+
+
+@router.post("/table-sources/export")
+def table_sources_export(
+    request: Request, payload: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    return presenter.export_table_sources(settings_of(request), payload or {})
+
+
 @router.post("/preferences")
 def preferences(
     request: Request, payload: dict[str, Any] | None = None
