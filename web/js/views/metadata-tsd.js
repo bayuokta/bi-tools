@@ -484,9 +484,17 @@ function syncDocumentPanels() {
       } else {
         $("#runExtract").disabled = !canRunAll();
       }
-      $("#runExtract").title = $("#runExtract").disabled
-        ? "Choose the source, model workspace, and catalog first."
-        : "";
+      if ($("#runExtract").disabled) {
+        if (state.batchMode) {
+          $("#runExtract").title = "Select at least two reports from the same dataset.";
+        } else if (state.source === "desktop") {
+          $("#runExtract").title = "Choose the .pbix file and Desktop instance first.";
+        } else {
+          $("#runExtract").title = "Choose the report, model workspace, and catalog first.";
+        }
+      } else {
+        $("#runExtract").title = "";
+      }
     }
     if ($("#runTsd")) $("#runTsd").hidden = workbooksOnly || !hasReportWorkbook();
     syncDocumentPanels();
