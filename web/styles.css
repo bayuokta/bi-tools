@@ -1652,3 +1652,17 @@ table.data--compare tr.is-current td:first-child{ box-shadow:inset 2px 0 0 var(-
 .source-catalog{ margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
 .combo-button:disabled{ opacity:.55; cursor:not-allowed; }
 @media (max-width:900px){ .meta-steps{ grid-template-columns:1fr; } }
+
+/* Table sources */
+.dialog--sources{ width:min(980px,92vw); }
+.ts-panel{ display:flex; flex-direction:column; gap:10px; padding:12px 16px 16px; }
+.ts-toolbar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ts-helper{ margin:0; }
+.ts-pick-body{ display:grid; grid-template-columns:1fr 1fr; gap:14px; min-height:280px; }
+.ts-pick-column{ display:flex; flex-direction:column; gap:8px; min-width:0; }
+.ts-pick-all{ margin:0; }
+.ts-list{ min-height:150px; max-height:46vh; overflow:auto; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); padding:6px; }
+.ts-list .ts-option{ display:flex; align-items:center; gap:8px; white-space:normal; cursor:pointer; }
+.ts-list .ts-option input{ accent-color:var(--accent); }
+.ts-group-head{ margin:8px 4px 2px; font-size:10.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--text-3); }
+@media (max-width:820px){ .ts-pick-body{ grid-template-columns:1fr; } }

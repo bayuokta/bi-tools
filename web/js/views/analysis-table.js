@@ -43,6 +43,7 @@ import {
 import {
   analysisCloseMenu,
 } from "./analysis-menu.js";
+import { analysisSourcesRender } from "./analysis-sources.js";
 import {
   analysisRenderGraph,
 } from "./analysis-graph.js";
@@ -488,6 +489,12 @@ import {
     var graph = $("#relGraph");
     var empty = $("#analyzeEmpty");
     var bpSummary = $("#bpSummary");
+    var sourcePanel = $("#tableSourcesPanel");
+    if (sourcePanel) sourcePanel.hidden = state.analysisTab !== "sources";
+    if (state.analysisTab === "sources") {
+      analysisSourcesRender();
+      return;
+    }
     if (!result) {
       tableWrap.hidden = true;
       graph.hidden = true;
