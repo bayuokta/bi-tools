@@ -359,6 +359,7 @@ html[data-theme="light"] .segmented button[aria-pressed="true"]{ box-shadow:0 1p
   font-size:11.5px; font-weight:600; white-space:nowrap;
 }
 .chip .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+.chip .chip-ico{ width:12px; height:12px; flex:none; }
 .chip-ok{ color:var(--ok); background:var(--ok-soft); }
 .chip-warn{ color:var(--warn); background:var(--warn-soft); }
 .chip-danger{ color:var(--danger); background:var(--danger-soft); }
@@ -681,6 +682,10 @@ table.data tbody tr.group-row[data-level="2"].row-unused:hover td{ background:va
 #analyzeTable{ table-layout:fixed; font-size:12px; }
 tr.row-unused td{ background:var(--danger-soft); }
 table.data tbody tr.row-unused:hover td{ background:var(--danger-soft); box-shadow:inset 0 0 0 999px rgba(255,255,255,.03); }
+tr.row-warn td{ background:var(--warn-soft); }
+table.data tbody tr.row-warn:hover td{ background:var(--warn-soft); box-shadow:inset 0 0 0 999px rgba(255,255,255,.03); }
+table.data tbody tr.group-row[data-level="2"].row-warn td{ background:var(--warn-soft); }
+table.data tbody tr.group-row[data-level="2"].row-warn:hover td{ background:var(--warn-soft); box-shadow:inset 0 0 0 999px rgba(255,255,255,.03); }
 
 tr.code-row td{ padding:0; background:var(--console-bg); }
 .code-cell{ position:relative; }

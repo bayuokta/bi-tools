@@ -2188,6 +2188,62 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("radial-gradient", background)
         self.assertEqual(page.locator("#relGraphSvg [data-rel-table]").count(), 2)
 
+    def test_relationship_rows_expand_used_in(self) -> None:
+        """Relationship inactive bisa dibuka dan menampilkan measure used_in."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        page.evaluate(
+            """async () => {
+              const s = await import('/js/core/state.js');
+              s.state.analysis = {
+                dataset: {id: 'ds', name: 'Model Uji'},
+                tables: [
+                  {name: 'Fact', column_count: 2, measure_count: 1},
+                  {name: 'Dim', column_count: 1, measure_count: 0}
+                ],
+                relationships: [{
+                  name: 'rel1', relationship_id: 'rel1',
+                  label: "'Fact'[DateKey] N <- 1 'Dim'[DateKey]",
+                  from_table: 'Fact', from_column: 'DateKey',
+                  to_table: 'Dim', to_column: 'DateKey',
+                  is_active: false, cross: 'Single', cardinality: 'N <- 1',
+                  auto: 'No', status: 'Used by unused', used: 3,
+                  used_in: [
+                    {name: 'Ach Sales', type: 'Measure', table: '_Measures',
+                     status: 'Used by unused', uses: 1},
+                    {name: 'Total Sales', type: 'Measure', table: '_Measures',
+                     status: 'Used by unused', uses: 1}
+                  ]
+                }],
+                measures: [], columns: [], m_queries: [], roles: [], reports: [],
+                totals: {}, coverage_complete: true, coverage: '',
+                reports_included: true
+              };
+              s.state.analysisTab = 'relationships';
+              s.state.relView = 'table';
+              s.state.analysisOpen = {'rel:rel1': true, 'rel:rel1:used': true};
+              s.state.analysisForceOpen = null;
+              s.state.analysisSort = 'default';
+              const analysis = await import('/js/views/analysis.js');
+              analysis.analysisRender();
+            }"""
+        )
+        headers = [
+            text.lower() for text in page.locator("#analyzeHead th").all_inner_texts()
+        ]
+        self.assertEqual(len(headers), 9)
+        self.assertNotIn("id", headers)
+        self.assertEqual(
+            page.locator("#analyzeBody tr[data-item-kind='measure']").count(), 2
+        )
+        body = page.inner_text("#analyzeBody")
+        self.assertIn("Used in artifacts (2)", body)
+        self.assertIn("Used by unused", body)
+        self.assertIn("Ach Sales", body)
+        self.assertIn("_Measures", body)
+        self.assertGreaterEqual(page.locator("#analyzeBody tr.row-warn").count(), 3)
+
     def test_no_failed_assets_and_no_body_overflow(self) -> None:
         failed: list[str] = []
         page = self.open_page()

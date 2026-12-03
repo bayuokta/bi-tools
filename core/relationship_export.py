@@ -199,6 +199,52 @@ def _relationship_usage(result: Any) -> dict[str, list[dict[str, Any]]]:
     return usage
 
 
+def relationship_status_and_usage(result: Any) -> dict[str, dict[str, Any]]:
+    """Status efektif per relationship + daftar measure ``used_in``.
+
+    Status measure memakai ``effective_status_map`` agar ``Used by unused``
+    (ukuran hanya dipakai objek tak terpakai) tidak dilaporkan sebagai
+    ``Used``. Tanpa pemakaian measure, status mengikuti aktif/tidaknya relasi.
+    """
+    from .export_status import effective_status_map
+
+    usage = _relationship_usage(result)
+    status_map = effective_status_map(result)
+    output: dict[str, dict[str, Any]] = {}
+    for relationship in getattr(result, "relationships", []) or []:
+        if not isinstance(relationship, Mapping):
+            continue
+        key = _relationship_key(relationship)
+        entries: list[dict[str, Any]] = []
+        statuses: list[str] = []
+        for entry in usage.get(key, []):
+            effective = status_map.get(
+                (
+                    "measure",
+                    str(entry.get("table") or "").casefold(),
+                    str(entry.get("name") or "").casefold(),
+                ),
+                str(entry.get("status") or ""),
+            )
+            item = dict(entry)
+            item["status"] = effective
+            entries.append(item)
+            statuses.append(effective)
+        if statuses:
+            if any(status in {"Used", "Must keep"} for status in statuses):
+                status = "Used"
+            elif "Used by unused" in statuses:
+                status = "Used by unused"
+            elif "Needs review" in statuses:
+                status = "Needs review"
+            else:
+                status = "Unused"
+        else:
+            status = "Used" if bool(relationship.get("is_active")) else "Unused"
+        output[key] = {"status": status, "used_in": entries}
+    return output
+
+
 def build_relationship_rows(result: Any) -> list[dict[str, Any]]:
     """Susun 16 kolom template; satu baris per pemakaian measure."""
     relationships = [
@@ -207,19 +253,15 @@ def build_relationship_rows(result: Any) -> list[dict[str, Any]]:
         if isinstance(item, Mapping)
     ]
     relationships.sort(key=lambda item: item["label"].casefold())
-    usage = _relationship_usage(result)
+    info = relationship_status_and_usage(result)
     rows: list[dict[str, Any]] = []
     for item in relationships:
-        entries = usage.get(item["relationship_id"], [])
-        status = item["status"]
+        details = info.get(item["relationship_id"], {})
+        entries = details.get("used_in", [])
+        status = details.get("status", item["status"])
         dax_uses = int(item["used"])
         if entries:
             dax_uses = max(dax_uses, len(entries))
-            status = (
-                "Used"
-                if any(entry["status"] != "Unused" for entry in entries)
-                else "Used by unused"
-            )
         base = {
             "Name": item["label"],
             "ID": item["relationship_id"],

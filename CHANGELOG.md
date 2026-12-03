@@ -40,6 +40,10 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 - Kolom **Expression** dihapus dari UI tab **DAX expressions** dan **M queries**;
   ekspresi tetap tersedia saat baris dibuka. Ekspor XLSX tetap memakai 11/5 kolom
   reference export template.
+- Tab **Relationships** kini memakai status efektif: relationship inactive yang
+  hanya dipakai measure tak terpakai tampil **Used by unused** di UI dan ekspor,
+  barisnya bisa dibuka menjadi grup **Used in artifacts** berisi measure `used_in`,
+  dan kolom ID dihapus dari tabel UI (tetap ada di menu details dan ekspor).
 
 ## 2026-12-01 - Rilis 0.12.0
 

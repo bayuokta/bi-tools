@@ -173,7 +173,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `braces` | 2 | analysis.js:33, compare.js:58 |
 | `chart-column` | 4 | index.html:81, 347, 782; analysis.js:20 |
 | `chart-line` | 1 | index.html:71 |
-| `check` | 4 | index.html:318, 1512, 1529, 1939 |
+| `check` | 5 | index.html:318, 1512, 1529, 1939; analysis-rows.js status **Used** |
 | `chevron-down` | 1 | analysis.js:26 |
 | `chevron-right` | 4 | analysis.js:9, 40; compare.js:383; partitions-lineage.js:8 |
 | `chevron-up` | 2 | index.html:1568; analysis.js:27 |
@@ -199,7 +199,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `info` | 6 | index.html:585, 953, 1312, 1387, 1451, 1488 |
 | `layers` | 2 | index.html:89; compare.js:61 |
 | `link-2` | 2 | analysis.js:15; compare.js:57 |
-| `lock` | 1 | index.html:367 |
+| `lock` | 2 | index.html:367; analysis-rows.js status **Must keep** |
 | `maximize-2` | 1 | index.html:1706 |
 | `minus` | 1 | index.html:1028 |
 | `network` | 1 | analysis.js:31 |
@@ -216,9 +216,10 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `table-2` | 1 | index.html:1181 |
 | `table-columns-split` | 1 | analysis.js:13 |
 | `table-properties` | 1 | analysis.js:32 |
+| `triangle-alert` | 1 | analysis-rows.js status **Used by unused** |
 | `users` | 1 | compare.js:59 |
 | `workflow` | 1 | partitions-lineage.js:441 |
-| `x` | 11 | index.html:1591, 1629, 1655, 1675, 1709, 1727, 1813, 1845, 1870, 1889, 1907 |
+| `x` | 12 | index.html:1591, 1629, 1655, 1675, 1709, 1727, 1813, 1845, 1870, 1889, 1907; analysis-rows.js status **Unused** |
 
 <!-- icon-inventory:end -->
 

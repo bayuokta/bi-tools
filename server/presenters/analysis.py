@@ -74,7 +74,11 @@ from core.best_practice_export import write_best_practice_export
 from core.dax_export import write_dax_export
 from core.health_export import write_health_export
 from core.m_export import write_m_export
-from core.relationship_export import relationship_row, write_relationship_export
+from core.relationship_export import (
+    relationship_row,
+    relationship_status_and_usage,
+    write_relationship_export,
+)
 from core.roles_export import write_roles_export
 from core.unloaded_export import write_unloaded_export
 from core.unloaded_queries import build_unloaded_queries
@@ -1246,8 +1250,27 @@ def _table_rows(result: Any) -> list[dict[str, Any]]:
     return rows
 
 
-def _relationship_row(item: Mapping[str, Any]) -> dict[str, Any]:
-    return relationship_row(item)
+def _relationship_row(
+    item: Mapping[str, Any], info: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    row = relationship_row(item)
+    details = (info or {}).get(row["relationship_id"], {})
+    entries = list(details.get("used_in") or [])
+    if details:
+        row["status"] = details.get("status", row["status"])
+        row["used"] = max(int(row.get("used") or 0), len(entries))
+    row["used_in"] = [
+        {
+            "name": entry.get("name", ""),
+            "id": entry.get("id", 0),
+            "type": entry.get("type", "Measure"),
+            "table": entry.get("table", ""),
+            "status": entry.get("status", ""),
+            "uses": entry.get("uses", 0),
+        }
+        for entry in entries
+    ]
+    return row
 
 
 def serialize_result(
@@ -1345,8 +1368,9 @@ def serialize_result(
     page_total = sum(int(item.get("page_count") or 0) for item in reports)
     visual_total = sum(int(item.get("visual_count") or 0) for item in reports)
     table_rows = _table_rows(result)
+    relationship_info = relationship_status_and_usage(result)
     relationship_rows = [
-        _relationship_row(item)
+        _relationship_row(item, relationship_info)
         for item in (getattr(result, "relationships", []) or [])
         if isinstance(item, Mapping)
     ]

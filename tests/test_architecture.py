@@ -977,7 +977,7 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("Export relationships", js)
         self.assertIn('label: "Is active"', js)
         self.assertIn('label: "DAX uses"', js)
-        self.assertIn('label: "ID"', js)
+        self.assertNotIn('label: "ID"', js)
 
     def test_web_dax_export_uses_template_columns(self) -> None:
         js = web_script_text()

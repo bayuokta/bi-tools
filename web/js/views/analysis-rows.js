@@ -317,6 +317,27 @@ import {
         .join(" ").toLowerCase().indexOf(query) !== -1;
     });
   }
+  function analysisRelationshipChip(status) {
+    var map = {
+      "Used": "chip-ok",
+      "Used by unused": "chip-warn",
+      "Needs review": "chip-warn",
+      "Unused": "chip-danger",
+      "Must keep": "chip-accent"
+    };
+    var glyph;
+    if (status === "Used") glyph = icon("check", "chip-ico", 1.8);
+    else if (status === "Unused") glyph = icon("x", "chip-ico", 1.8);
+    else if (status === "Must keep") glyph = icon("lock", "chip-ico", 1.8);
+    else if (status === "Used by unused" || status === "Needs review") {
+      glyph = icon("triangle-alert", "chip-ico", 1.8);
+    } else {
+      glyph = '<span class="dot"></span>';
+    }
+    return '<span class="chip ' + (map[status] || "chip-idle") + '">' + glyph +
+      escapeHtml(status || "-") + "</span>";
+  }
+
   export function analysisRelationshipRows() {
     var items = analysisSortItems(analysisFilteredRelationships());
     if (!state.analysisSort || state.analysisSort === "default") {
@@ -324,26 +345,30 @@ import {
         return String(left.label || "").localeCompare(String(right.label || ""));
       });
     }
-    var rows = items.map(function (rel) {
+    var rows = [];
+    items.forEach(function (rel) {
+      var relationshipId = rel.relationship_id || rel.name || "—";
       var fromText = (rel.from_table || "—") + "[" + (rel.from_column || "—") + "]";
       var toText = (rel.to_table || "—") + "[" + (rel.to_column || "—") + "]";
-      var relationshipId = rel.relationship_id || rel.name || "—";
-      return {
+      var usedIn = rel.used_in || [];
+      var status = rel.status || "Unused";
+      var rowId = "rel:" + relationshipId;
+      var open = analysisIsOpen(rowId, false);
+      var warn = status === "Used by unused" || status === "Needs review";
+      rows.push({
         level: 0,
-        cls: rel.is_active ? "" : "row-unused",
+        cls: warn ? "row-warn" : (rel.is_active ? "" : "row-unused"),
         item: { kind: "relationship", table: "", name: relationshipId },
         cells: [
           analysisNameCell(rel.label || rel.name || "(relationship)", "link", {
-            level: 0, menu: true
+            level: 0, toggleId: usedIn.length ? rowId : "", open: open, menu: true
           }),
-          '<span class="mono-trunc" title="' + escapeHtml(relationshipId) + '">' +
-            escapeHtml(relationshipId) + "</span>",
           rel.is_active
             ? '<span class="chip chip-ok"><span class="dot"></span>' + "Active" + "</span>"
             : '<span class="chip chip-idle"><span class="dot"></span>' + "Inactive" + "</span>",
           escapeHtml(rel.cross || "—"),
           escapeHtml(rel.cardinality || "—"),
-          analysisStatusChip(rel.status || "Unused"),
+          analysisRelationshipChip(status),
           escapeHtml(rel.auto || "No"),
           String(rel.used || 0),
           '<span class="mono-trunc" title="' + escapeHtml(fromText) + '">' +
@@ -351,14 +376,43 @@ import {
           '<span class="mono-trunc" title="' + escapeHtml(toText) + '">' +
             escapeHtml(toText) + "</span>"
         ],
-        numCols: [7]
-      };
+        numCols: [6]
+      });
+      if (!open || !usedIn.length) return;
+      var groupId = rowId + ":used";
+      var groupOpen = analysisIsOpen(groupId, false);
+      var groupCells = [];
+      for (var i = 0; i < 9; i += 1) groupCells.push("");
+      groupCells[0] = analysisNameCell(
+        "Used in artifacts (" + usedIn.length + ")", "group", {
+          level: 1, toggleId: groupId, open: groupOpen
+        }
+      );
+      rows.push({ level: 1, group: true, cells: groupCells });
+      if (!groupOpen) return;
+      usedIn.forEach(function (entry) {
+        var childCells = [];
+        for (var j = 0; j < 9; j += 1) childCells.push("");
+        var childWarn = entry.status === "Used by unused" || entry.status === "Needs review";
+        childCells[0] = analysisNameCell(entry.name || "—", "measure", {
+          level: 2, menu: true
+        });
+        childCells[1] = escapeHtml(entry.type || "Measure");
+        childCells[2] = escapeHtml(entry.table || "—");
+        childCells[4] = analysisRelationshipChip(entry.status || "");
+        childCells[6] = String(entry.uses || 0);
+        rows.push({
+          level: 2,
+          item: { kind: "measure", table: entry.table || "", name: entry.name || "" },
+          cells: childCells,
+          cls: childWarn ? "row-warn" : ""
+        });
+      });
     });
     var active = items.filter(function (rel) { return rel.is_active; }).length;
     return {
       headers: [
         { label: "Name", key: "label" },
-        { label: "ID", key: "relationship_id" },
         { label: "Is active", key: "is_active" },
         { label: "Cross filter", key: "cross" },
         { label: "Cardinality", key: "cardinality" },
@@ -374,7 +428,7 @@ import {
         { label: "From column", key: "from_column" },
         { label: "To column", key: "to_column" }
       ],
-      widths: ["24%", "13%", "7%", "7%", "7%", "6%", "7%", "6%", "11%", "12%"],
+      widths: ["28%", "7%", "7%", "7%", "9%", "7%", "6%", "12%", "17%"],
       rows: rows,
       summary: items.length + " relationships · " + active + " active · " +
         (items.length - active) + " inactive" + analysisCoverageSuffix(state.analysis)

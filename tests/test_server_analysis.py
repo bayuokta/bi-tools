@@ -442,6 +442,7 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(relation["cross"], "Single")
         self.assertEqual(relation["cardinality"], "N <- 1")
         self.assertEqual(relation["status"], "Used")
+        self.assertEqual(relation["used_in"], [])
         self.assertEqual(relation["auto"], "Yes")
         self.assertEqual(relation["used"], 2)
         self.assertEqual(data["m_queries"][0]["kind"], "Table")

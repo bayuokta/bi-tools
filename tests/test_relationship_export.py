@@ -84,6 +84,58 @@ class RelationshipExportTests(unittest.TestCase):
             "'Master Dealer New'[Dealer Code New]",
         )
 
+    def test_used_by_unused_status_uses_effective_measure_status(self) -> None:
+        relationship = {
+            "name": "rel-1",
+            "relationship_id": "rel-1",
+            "from_table": "Report",
+            "from_column": "DateKey",
+            "to_table": "Previous",
+            "to_column": "DateKey",
+            "cross_filtering": "oneDirection",
+            "is_active": False,
+            "is_auto": False,
+            "from_cardinality": "many",
+            "to_cardinality": "one",
+            "dependent_count": 3,
+        }
+        unused = SimpleNamespace(
+            measure=SimpleNamespace(table="_Measures", measure="Unused Measure"),
+            status="Unused",
+            report_records=[],
+            model_refs=[],
+            use_count=0,
+        )
+        caller = SimpleNamespace(
+            measure=SimpleNamespace(
+                table="_Measures",
+                measure="Ach Sales",
+                expression=(
+                    "CALCULATE(1, USERELATIONSHIP('Report'[DateKey], "
+                    "'Previous'[DateKey]))"
+                ),
+            ),
+            status="Unused",
+            report_records=[],
+            model_refs=[
+                SimpleNamespace(
+                    kind="measure",
+                    object="'_Measures'[Unused Measure]",
+                    depth=1,
+                    blocking=False,
+                )
+            ],
+            use_count=1,
+        )
+        result = SimpleNamespace(
+            relationships=[relationship], measures=[unused, caller]
+        )
+        rows = build_relationship_rows(result)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Status"], "Used by unused")
+        self.assertEqual(rows[0]["used_in_status"], "Used by unused")
+        self.assertEqual(rows[0]["DAX_uses"], 3)
+
     def test_rows_match_template(self) -> None:
         rows = build_relationship_rows(result())
         self.assertEqual(len(rows), 3)
