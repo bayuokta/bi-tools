@@ -120,7 +120,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 81 | `chart-column` | Nav **Model analysis** |
 | 85 | `git-compare` | Nav **Compare model** |
 | 89 | `layers` | Nav **Partitions** |
-| 93 | `database` | Nav **Extraction & TSD** |
+| 93 | `database` | Nav **Generate TSD** |
 | 97 | `git-fork` | Nav **Lineage** |
 | 101 | `download` | Nav **Backup and Restore** |
 | 106 | `sliders-horizontal` | Nav **Settings** |
@@ -132,7 +132,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 318, 1512, 1529, 1939 | `check` | Extraction selesai, kartu tema, toast |
 | 782 | `chart-column` | Empty state Analisa |
 
-### Extraction & TSD — `web/index.html`
+### Generate TSD — `web/index.html`
 
 | Baris | Ikon | Dipakai untuk |
 |---|---|---|

@@ -44,7 +44,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\views\analysis-details.js` | Dialog detail item/tabel/relationship/report/visual/bookmark, raw metadata, preview nilai, TMSL model. |
 | `web\js\views\analysis-export.js` | Ekspor halaman Analisa: lineage, dependensi, objek JSON/XLSX, uses, seluruh tab, Mermaid. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
-| `web\js\views\metadata-tsd.js` | Ekstraksi metadata + TSD: instance, workspace, picker, batch, payload, render TSD, capture/cache, sidecar, preview. |
+| `web\js\views\metadata-tsd.js` | Generate TSD: source, auto scope, instance/workspace, picker, workbooks-only/batch, payload, render TSD, capture/cache, sidecar, preview. |
 | `web\js\views\partitions-lineage.js` | Halaman Partisi dan Lineage SQLite: inventory/refresh, tabel partisi, pencarian, grafik lineage, ekspor. |
 | `web\js\views\backup.js` | Halaman **Backup and Restore**: tab Backup (multi-select model/report) dan Restore (pilih ZIP, validasi, create/overwrite). |
 | `web\ARCHITECTURE.md` | Dokumen ini. |
@@ -114,12 +114,14 @@ Catatan: `finishJob` memanggil `inspectTsd`, `loadCatalogStatus`, dan
 ## Peta `js\views\metadata-tsd.js`
 
 Ekstraksi: `loadInstances`, `renderModelAvailability`, `loadWorkspaces`,
-`loadModelContents`, `loadReportContents`, `applyReportDefaults`, `refreshPbix`,
-`batchReports`, `batchSelectedIds`, `batchDatasetIds`, `renderBatchHint`,
-`renderBatchReports`, `setBatchMode`, `buildMetadataPayload`,
-`renderExtractResult`, `startExtractProgress`, `runExtraction`, `runAll`,
-`renderPipelineResult`, `screenshotTarget`, `renderScreenshotTarget`,
-`canRunAll`, `hasReportWorkbook`, `renderRunAction`, `autoFillReportName`.
+`loadModelContents`, `loadReportContents`, `applyReportDefaults`,
+`autoSelectCatalog`, `refreshPbix`, `batchReports`, `batchSelectedIds`,
+`batchDatasetIds`, `renderBatchHint`, `renderBatchReports`, `setBatchMode`,
+`buildMetadataPayload`, `renderExtractResult`, `startExtractProgress`,
+`runExtraction`, `runAll`, `renderPipelineResult`, `screenshotTarget`,
+`renderScreenshotTarget`, `canRunAll`, `canExtract`, `hasReportWorkbook`,
+`renderRunAction`, `isWorkbooksOnly`, `effectiveScope`, `syncDocumentPanels`,
+`autoFillReportName`.
 
 TSD: `tsdPayload`, `markChecklist`, `renderTsdState`, `loadTsdState`,
 `inspectTsd`, `scheduleTsdInspect`, `startTsdProgress`, `renderTsdResult`,
@@ -127,12 +129,17 @@ TSD: `tsdPayload`, `markChecklist`, `renderTsdState`, `loadTsdState`,
 `openTsdFolder`, `loadTsdManual`, `saveTsdManualFile`, `tsdManualPath`,
 `openJsonDialog`, `saveJsonDialog`.
 
-`runExtraction()` membuat workbook saja; `runAll()` menjalankan
-`POST /api/tsd/run-all` (extraction + TSD + screenshot) untuk satu report dan
-otomatis jatuh ke `runExtraction()` untuk batch/model-only. Tombol
-`#runExtract` memanggil `runAll`; `#runTsd` hanya untuk render ulang. Screenshot
-tidak punya picker sendiri: `tsdPayload()` menurunkan `workspace_id`/`report_id`
-dari combo `reportWorkspace`/`serviceReport` lewat `screenshotTarget()`.
+`runAll()` menjalankan `POST /api/tsd/run-all` (report + model + TSD +
+screenshot) untuk satu report; `isWorkbooksOnly()`/batch atau sumber yang
+belum siap jatuh ke `runExtraction()` (workbook saja). `effectiveScope()`
+mengisi `#scope` tersembunyi: Service `both`, Desktop model lokal `both`,
+Desktop live `report`; nilai `#scope` hanya dipakai mode Workbooks only.
+`#shotEnabled` berada di samping tombol dan default aktif untuk Service satu
+report. `#runTsd` adalah **Rebuild document**. Panel Document/Screenshot ada
+di `<details id="advancedOptions">`; batch dan scope ada di
+`<details id="advancedWorkbooks">`. Screenshot tidak punya picker sendiri:
+`tsdPayload()` menurunkan `workspace_id`/`report_id` dari combo
+`reportWorkspace`/`serviceReport` lewat `screenshotTarget()`.
 
 Modul ini memanggil helper UI lintas view lewat impor langsung dari
 `js/core/api.js`, `ui.js`, `jobs.js`, `nav.js`, dan `files.js`; tidak ada lagi
@@ -295,8 +302,10 @@ Satu objek `state` dimutasi in-place. Kelompok penting:
 - View: `#view-ekstraksi`, `#view-analisa`, `#view-partisi`,
   `#view-pengaturan`, `#view-lineage`; navigasi `data-view`.
 - Alur TSD: `#metaSteps` (fase `extract`/`shots`/`document`), `#tsdLock`,
-  `#runExtractLabel`, dan `#shotTarget`. Tidak ada `#view-tsd`,
-  `#goTsd`, `#doneToTsd`, atau `#backToExtract`.
+  `#runExtractLabel`, `#shotTarget`, `#shotEnabled` (header),
+  `#extractionOnly`/`#scopeRow` (Workbooks only), `#advancedOptions`,
+  `#advancedWorkbooks`. Tidak ada `#view-tsd`, `#goTsd`, `#doneToTsd`,
+  atau `#backToExtract`.
 - Combo: `<select>` asli disembunyikan (`.combo-native`), tombol
   `.combo-button`, popup bersama `#comboPopup` + `#comboSearch` + `#comboList`.
 - Analisa: tabel `#analyzeTable`, tab `data-tab`, baris membawa

@@ -8,6 +8,30 @@ import { addLog, startJob, reportError } from "../core/jobs.js";
 import { applyWorkflowPhases } from "../core/nav.js";
 import { loadOutputs, parentDir } from "../core/files.js";
 
+function isWorkbooksOnly() {
+  var box = $("#extractionOnly");
+  return Boolean(box && box.checked);
+}
+
+function effectiveScope() {
+  if (isWorkbooksOnly()) return $("#scope").value || "both";
+  if (state.source === "service") return "both";
+  if (state.pbix && !state.pbix.has_local_model) return "report";
+  return "both";
+}
+
+function syncDocumentPanels() {
+  var only = isWorkbooksOnly() || state.batchMode;
+  var documentPanel = $("#documentPanel");
+  if (documentPanel) documentPanel.hidden = only;
+  var shotPanel = $("#shotPanel");
+  if (shotPanel) shotPanel.hidden = only;
+  var quick = $("#shotQuickRow");
+  if (quick) quick.hidden = only;
+  var scopeRow = $("#scopeRow");
+  if (scopeRow) scopeRow.hidden = !isWorkbooksOnly();
+}
+
   export function loadInstances() {
     if (!apiReady()) return Promise.resolve();
     return api().get("/api/metadata/instances").then(function (data) {
@@ -32,7 +56,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
   }
 
   export function renderModelAvailability() {
-    var scope = $("#scope").value;
+    var scope = effectiveScope();
     var supportsModel = !state.pbix || state.pbix.has_local_model;
     var needed = scope !== "report" && supportsModel;
     $("#desktopInstance").disabled = !needed;
@@ -80,6 +104,8 @@ import { loadOutputs, parentDir } from "../core/files.js";
       $("#workspaceHint").textContent = state.datasets.length
         ? ""
         : "This model workspace has no readable datasets.";
+      var current = getSelectItem("serviceReport");
+      if (current && current.data) autoSelectCatalog(current.data);
       return data;
     }).catch(function (error) {
       $("#workspaceHint").textContent = (error.message);
@@ -113,6 +139,17 @@ import { loadOutputs, parentDir } from "../core/files.js";
     });
   }
 
+  function autoSelectCatalog(report) {
+    if (!report || !report.dataset_id) return;
+    if (getSelectValue("catalog")) return;
+    var match = (state.datasets || []).filter(function (item) {
+      return String(item.id) === String(report.dataset_id);
+    })[0];
+    if (!match) return;
+    setSelectValue("catalog", match.name);
+    $("#workspaceHint").textContent = "";
+  }
+
   export function applyReportDefaults(report) {
     if (report.is_paginated) {
       $("#reportHint").textContent =
@@ -120,6 +157,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
       return;
     }
     autoFillReportName(report.name || "");
+    autoSelectCatalog(report);
     var dataset = null;
     state.datasets.forEach(function (item) {
       if (String(item.id) === String(report.dataset_id)) dataset = item;
@@ -164,25 +202,16 @@ import { loadOutputs, parentDir } from "../core/files.js";
         workspace: workspace || "",
         reportId: "",
         name: data.name || "",
-        label: "Choose a report workspace and report in Source & scope."
+        label: "Choose a report workspace and report in Source."
       };
     }
-    if (state.batchMode) {
+    if (state.batchMode || isWorkbooksOnly()) {
       return {
         available: false,
         workspace: workspace,
         reportId: "",
         name: data.name || "",
-        label: "Screenshots are not available for batch extraction."
-      };
-    }
-    if ($("#scope").value === "model") {
-      return {
-        available: false,
-        workspace: workspace,
-        reportId: "",
-        name: data.name || "",
-        label: "Screenshots are not available for semantic model only."
+        label: "Screenshots are not available when only workbooks are generated."
       };
     }
     return {
@@ -200,7 +229,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
     var helper = $("#shotTarget");
     if (helper) {
       helper.innerHTML = available
-        ? "Target: <strong>" + escapeHtml(target.label) + "</strong> from Source &amp; scope."
+        ? "Target: <strong>" + escapeHtml(target.label) + "</strong> from Source."
         : escapeHtml(target.label);
     }
     var enabled = $("#shotEnabled");
@@ -224,7 +253,9 @@ import { loadOutputs, parentDir } from "../core/files.js";
     setChip(
       $("#shotChip"),
       active ? "ok" : "idle",
-      active ? "Active" : (available ? "Inactive" : "Service only")
+      active ? "Active" : (available ? "Inactive" : (
+        isWorkbooksOnly() || state.batchMode ? "Not used" : "Service only"
+      ))
     );
     maybeLoadDatasetRls();
   }
@@ -234,8 +265,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
     var workspace = getSelectValue("reportWorkspace");
     var report = getSelectValue("serviceReport");
     if (!workspace || !report) return "";
-    if (state.batchMode) return "";
-    if ($("#scope").value === "model") return "";
+    if (state.batchMode || isWorkbooksOnly()) return "";
     return workspace + "|" + report;
   }
 
@@ -399,13 +429,38 @@ import { loadOutputs, parentDir } from "../core/files.js";
   }
 
   function canRunAll() {
-    if (state.batchMode) return false;
-    if ($("#scope").value === "model") return false;
+    if (state.batchMode || isWorkbooksOnly()) return false;
     if (state.source === "service") {
       return Boolean(getSelectValue("reportWorkspace")) &&
-        Boolean(getSelectValue("serviceReport"));
+        Boolean(getSelectValue("serviceReport")) &&
+        Boolean(getSelectValue("modelWorkspace")) &&
+        Boolean(getSelectValue("catalog"));
     }
-    return Boolean($("#pbixPath").value.trim());
+    if (!$("#pbixPath").value.trim()) return false;
+    if (state.pbix && !state.pbix.has_local_model) return true;
+    return Boolean($("#desktopInstance").value);
+  }
+
+  function canExtract() {
+    var scope = effectiveScope();
+    if (state.source === "service") {
+      var wantsReport = scope !== "model";
+      var wantsModel = scope !== "report";
+      var reportReady = !wantsReport || (
+        Boolean(getSelectValue("reportWorkspace")) &&
+        Boolean(getSelectValue("serviceReport"))
+      );
+      var modelReady = !wantsModel || (
+        Boolean(getSelectValue("modelWorkspace")) &&
+        Boolean(getSelectValue("catalog"))
+      );
+      return Boolean(reportReady && modelReady);
+    }
+    if (!$("#pbixPath").value.trim()) return false;
+    if (scope !== "report" && state.pbix && state.pbix.has_local_model) {
+      return Boolean($("#desktopInstance").value);
+    }
+    return true;
   }
 
   function hasReportWorkbook() {
@@ -415,14 +470,26 @@ import { loadOutputs, parentDir } from "../core/files.js";
   }
 
   export function renderRunAction() {
-    var canTsd = canRunAll();
+    var workbooksOnly = isWorkbooksOnly() || state.batchMode;
     var label = $("#runExtractLabel");
-    if (label) label.textContent = canTsd ? "Run extraction + TSD" : "Run extraction";
-    if ($("#runExtract")) {
-      $("#runExtract").disabled = state.batchMode &&
-        (batchSelectedIds().length < 2 || batchDatasetIds().length > 1);
+    if (label) {
+      label.textContent = workbooksOnly ? "Extract workbooks" : "Generate TSD";
     }
-    if ($("#runTsd")) $("#runTsd").hidden = !hasReportWorkbook();
+    if ($("#runExtract")) {
+      if (state.batchMode) {
+        $("#runExtract").disabled =
+          batchSelectedIds().length < 2 || batchDatasetIds().length > 1;
+      } else if (workbooksOnly) {
+        $("#runExtract").disabled = !canExtract();
+      } else {
+        $("#runExtract").disabled = !canRunAll();
+      }
+      $("#runExtract").title = $("#runExtract").disabled
+        ? "Choose the source, model workspace, and catalog first."
+        : "";
+    }
+    if ($("#runTsd")) $("#runTsd").hidden = workbooksOnly || !hasReportWorkbook();
+    syncDocumentPanels();
     renderScreenshotTarget();
     applyWorkflowPhases();
   }
@@ -524,6 +591,9 @@ import { loadOutputs, parentDir } from "../core/files.js";
   export function setBatchMode(enabled) {
     state.batchMode = Boolean(enabled);
     if (!state.batchMode) state.batchSelected = {};
+    if (state.batchMode && $("#extractionOnly")) {
+      $("#extractionOnly").checked = true;
+    }
     $("#batchRow").hidden = !state.batchMode;
     renderBatchReports();
   }
@@ -531,7 +601,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
   function buildMetadataPayload() {
     var payload = {
       source: state.source === "service" ? "service" : "local",
-      scope: $("#scope").value,
+      scope: effectiveScope(),
       out_dir: $("#outFolder").value.trim()
     };
     if (payload.source === "service") {
@@ -687,7 +757,7 @@ import { loadOutputs, parentDir } from "../core/files.js";
 
   export function runAll() {
     if (!apiReady()) return;
-    if (state.batchMode || !canRunAll()) {
+    if (state.batchMode || isWorkbooksOnly() || !canRunAll()) {
       runExtraction();
       return;
     }
@@ -747,7 +817,8 @@ import { loadOutputs, parentDir } from "../core/files.js";
       generated_at: $("#docDate").value,
       draft: $("#tsdDraft").checked,
       expand_all: $("#tsdExpandAll").checked,
-      screenshots: Boolean($("#shotEnabled").checked) && target.available,
+      screenshots: Boolean($("#shotEnabled").checked) && target.available &&
+        !isWorkbooksOnly() && !state.batchMode,
       workspace_id: target.workspace,
       rls_username: useRls ? $("#shotRlsUser").value.trim() : "",
       rls_roles: useRls ? $("#shotRlsRoles").value.trim() : "",

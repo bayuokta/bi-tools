@@ -1,4 +1,4 @@
-// Navigasi halaman dan indikator fase alur Extraction & TSD.
+// Navigasi halaman dan indikator fase alur Generate TSD.
 // Loader per halaman didaftarkan app.js supaya modul view tidak saling impor.
 
 import { $, $$ } from "./dom.js";
@@ -18,11 +18,12 @@ export function configureNav(next) {
 }
 
 export function tsdAvailable() {
-  var scope = $("#scope") ? $("#scope").value : "both";
-  return !state.batchMode && scope !== "model";
+  var only = $("#extractionOnly");
+  return !state.batchMode && !(only && only.checked);
 }
 
 export function applyWorkflowPhases() {
+  var workbooksOnly = !tsdAvailable();
   var hasReport = Boolean(state.extractReady) ||
     Boolean(state.tsd && state.tsd.checklist && state.tsd.checklist.report);
   var hasResult = Boolean(state.tsdLastResult);
@@ -30,7 +31,9 @@ export function applyWorkflowPhases() {
   var shotsActive = Boolean(shotsField && shotsField.checked && !shotsField.disabled);
   var shotsState = $("#phaseStateShots");
   if (shotsState) {
-    if (shotsActive) {
+    if (workbooksOnly) {
+      shotsState.textContent = "Not used";
+    } else if (shotsActive) {
       shotsState.textContent = hasResult && state.tsdLastResult.screenshot_root
         ? "Captured"
         : (state.tsdRunning ? "Capturing…" : "Will run");
@@ -40,13 +43,14 @@ export function applyWorkflowPhases() {
   }
   var docState = $("#phaseStateDoc");
   if (docState && !state.tsdRunning) {
-    if (hasResult) docState.textContent = "Document ready";
+    if (workbooksOnly) docState.textContent = "Not used";
+    else if (hasResult) docState.textContent = "Document ready";
     else if (state.tsdFailed) docState.textContent = "Failed";
     else if (hasReport) docState.textContent = "Ready";
     else docState.textContent = "Waiting for extraction";
   }
   var lock = $("#tsdLock");
-  if (lock) lock.hidden = tsdAvailable() || hasReport;
+  if (lock) lock.hidden = !workbooksOnly && (tsdAvailable() || hasReport);
   $$("#metaSteps [data-meta-step]").forEach(function (button) {
     var active = button.dataset.metaStep === state.metaStep;
     button.classList.toggle("is-active", active);

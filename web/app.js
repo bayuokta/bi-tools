@@ -212,6 +212,10 @@ function applyTheme(mode, announce) {
 function scrollToPhase(name) {
     state.metaStep = name;
     applyWorkflowPhases();
+    if (name === "shots" || name === "document") {
+      var advanced = $("#advancedOptions");
+      if (advanced && !advanced.open) advanced.open = true;
+    }
     var target = name === "extract"
       ? $("#sourcePanel")
       : (name === "shots" ? $("#shotPanel") : $("#documentPanel"));
@@ -642,6 +646,10 @@ function openFilePicker(start, ext, onChoose) {
         renderRunAction();
         return;
       }
+      if (!$("#modelWorkspace").value) {
+        setSelectValue("modelWorkspace", this.value);
+        loadModelContents();
+      }
       loadReportContents();
     });
 
@@ -663,6 +671,16 @@ function openFilePicker(start, ext, onChoose) {
     $("#batchMode").addEventListener("change", function () {
       setBatchMode($("#batchMode").checked);
     });
+    if ($("#extractionOnly")) {
+      $("#extractionOnly").addEventListener("change", function () {
+        if (!this.checked && $("#batchMode").checked) {
+          $("#batchMode").checked = false;
+          setBatchMode(false);
+        }
+        renderModelAvailability();
+        renderRunAction();
+      });
+    }
     $("#batchReports").addEventListener("change", function (event) {
       var target = event.target;
       if (!target || !target.getAttribute("data-batch-id")) return;

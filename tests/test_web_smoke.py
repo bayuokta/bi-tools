@@ -31,7 +31,7 @@ from pathlib import Path
 RUN_SMOKE = os.environ.get("RUN_WEB_SMOKE") == "1"
 
 VIEWS = {
-    "ekstraksi": "Extraction & TSD",
+    "ekstraksi": "Generate TSD",
     "analisa": "Semantic model analysis",
     "compare": "Compare model",
     "lineage": "Lineage",
@@ -303,13 +303,31 @@ class WebSmokeTests(unittest.TestCase):
         self.assertEqual(page.locator("#metaSteps [data-meta-step]").count(), 3)
         self.assertTrue(page.is_visible("#runExtract"))
         self.assertTrue(page.is_visible("#runExtractLabel"))
-        self.assertTrue(page.is_visible("#shotPanel"))
-        # The screenshot target follows Source & scope; there is no separate picker.
+        self.assertEqual(page.inner_text("#runExtractLabel"), "Generate TSD")
+        self.assertTrue(page.is_visible("#shotEnabled"))
+        self.assertTrue(page.is_hidden("#scope"))
+        page.click("#advancedWorkbooks summary")
+        self.assertTrue(page.is_visible("#extractionOnly"))
+        self.assertEqual(page.locator("#advancedOptions").get_attribute("open"), None)
+        # The screenshot target follows Source; there is no separate picker.
         self.assertEqual(page.locator("#shotWorkspace").count(), 0)
         self.assertEqual(page.locator("#shotReport").count(), 0)
+        page.click("#advancedOptions summary")
         page.click("#srcBtnDesktop")
         self.assertTrue(page.is_disabled("#shotEnabled"))
         self.assertIn("Desktop", page.inner_text("#shotTarget"))
+
+    def test_workbooks_only_switches_the_action_label(self) -> None:
+        page = self.open_page()
+        self.show_view(page, "ekstraksi")
+        page.click("#advancedWorkbooks summary")
+        page.check("#extractionOnly")
+        self.assertEqual(page.inner_text("#runExtractLabel"), "Extract workbooks")
+        self.assertFalse(page.is_hidden("#scopeRow"))
+        self.assertTrue(page.is_hidden("#shotEnabled"))
+        page.uncheck("#extractionOnly")
+        self.assertEqual(page.inner_text("#runExtractLabel"), "Generate TSD")
+        self.assertTrue(page.is_visible("#shotEnabled"))
 
     def test_run_all_inherits_source_and_report(self) -> None:
         page = self.open_page()
@@ -317,7 +335,6 @@ class WebSmokeTests(unittest.TestCase):
         page.evaluate(
             """async () => {
                 const combo = await import('/js/core/combo.js');
-                const stateModule = await import('/js/core/state.js');
                 const jobs = await import('/js/core/jobs.js');
                 const view = await import('/js/views/metadata-tsd.js');
                 document.querySelector('#srcBtnService').click();
@@ -335,10 +352,19 @@ class WebSmokeTests(unittest.TestCase):
                   'Choose a report…'
                 );
                 combo.setSelectValue('serviceReport', 'r1');
-                document.querySelector('#scope').value = 'report';
+                combo.setSelectOptions(
+                  'modelWorkspace',
+                  [{ value: 'ws', label: 'Workspace', data: { id: 'ws', name: 'Workspace' } }],
+                  'Choose a model workspace…'
+                );
+                combo.setSelectValue('modelWorkspace', 'ws');
+                combo.setSelectOptions(
+                  'catalog',
+                  [{ value: 'Model', label: 'Model' }],
+                  'Choose a dataset…'
+                );
+                combo.setSelectValue('catalog', 'Model');
                 document.querySelector('#outFolder').value = 'C:/out';
-                stateModule.state.shotTouched = true;
-                stateModule.state.shotPreferred = true;
                 view.renderRunAction();
                 window.__pipelineJobs = [];
                 jobs.setJobRunner((options) => {
@@ -380,6 +406,18 @@ class WebSmokeTests(unittest.TestCase):
                   'Choose a report…'
                 );
                 combo.setSelectValue('serviceReport', 'r1');
+                combo.setSelectOptions(
+                  'modelWorkspace',
+                  [{ value: 'ws', label: 'Workspace', data: { id: 'ws', name: 'Workspace' } }],
+                  'Choose a model workspace…'
+                );
+                combo.setSelectValue('modelWorkspace', 'ws');
+                combo.setSelectOptions(
+                  'catalog',
+                  [{ value: 'Model', label: 'Model' }],
+                  'Choose a dataset…'
+                );
+                combo.setSelectValue('catalog', 'Model');
                 document.querySelector('#scope').value = 'report';
                 let captured = null;
                 jobs.setJobRunner((options) => {
@@ -437,6 +475,7 @@ class WebSmokeTests(unittest.TestCase):
     def test_rls_fields_follow_dataset_status(self) -> None:
         page = self.open_page()
         self.show_view(page, "ekstraksi")
+        page.click("#advancedOptions summary")
         page.evaluate(
             """async () => {
                 const combo = await import('/js/core/combo.js');

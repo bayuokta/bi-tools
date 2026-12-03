@@ -89,9 +89,9 @@
           <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-layers"></use></svg>
           <span class="label">Partitions</span>
         </button>
-        <button class="nav-item" type="button" data-view="ekstraksi" title="Extraction &amp; TSD">
+        <button class="nav-item" type="button" data-view="ekstraksi" title="Generate TSD">
           <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
-          <span class="label">Extraction &amp; TSD</span>
+          <span class="label">Generate TSD</span>
         </button>
         <button class="nav-item" type="button" data-view="lineage" title="Lineage">
           <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-git-fork"></use></svg>
@@ -126,18 +126,22 @@
         <section class="view" id="view-ekstraksi" aria-labelledby="titleEkstraksi" hidden="">
           <div class="view-head">
             <div>
-              <div class="view-eyebrow">Workflow · metadata</div>
-              <h1 class="view-title" id="titleEkstraksi" tabindex="-1">Extraction &amp; TSD</h1>
-              <p class="view-sub">Choose the source once. One run extracts the workbooks, captures screenshots when available, and renders the TSD document.</p>
+              <div class="view-eyebrow">Workflow · document</div>
+              <h1 class="view-title" id="titleEkstraksi" tabindex="-1">Generate TSD</h1>
+              <p class="view-sub">One run extracts the report and semantic model metadata, captures screenshots when available, and renders the TSD document.</p>
             </div>
             <div class="view-actions">
+              <label class="check view-action-check" id="shotQuickRow" title="Capture page, visual, and mobile screenshots from Power BI Service">
+                <input type="checkbox" id="shotEnabled" checked="">
+                <span>Capture screenshots</span>
+              </label>
               <button class="btn" id="runTsd" type="button" hidden="">
                 <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-file"></use></svg>
-                <span>Generate TSD only</span>
+                <span>Rebuild document</span>
               </button>
               <button class="btn btn-primary" id="runExtract" type="button">
                 <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><use href="#i-play"></use></svg>
-                <span id="runExtractLabel">Run extraction + TSD</span>
+                <span id="runExtractLabel">Generate TSD</span>
               </button>
             </div>
           </div>
@@ -147,7 +151,7 @@
               <button class="meta-step is-active" type="button" data-meta-step="extract" aria-current="step">
                 <span class="meta-step-num" aria-hidden="true">1</span>
                 <span class="meta-step-text">
-                  <span class="meta-step-title">Metadata extraction</span>
+                  <span class="meta-step-title">Report &amp; model</span>
                   <span class="meta-step-state" id="phaseStateExtract">Not run yet</span>
                 </span>
               </button>
@@ -165,7 +169,7 @@
               <button class="meta-step" type="button" data-meta-step="document">
                 <span class="meta-step-num" aria-hidden="true">3</span>
                 <span class="meta-step-text">
-                  <span class="meta-step-title">Document</span>
+                  <span class="meta-step-title">TSD document</span>
                   <span class="meta-step-state" id="phaseStateDoc">Not generated yet</span>
                 </span>
               </button>
@@ -176,7 +180,7 @@
             <div class="od-stack" style="--od-gap:16px">
               <div class="panel" id="sourcePanel">
                 <div class="panel-head">
-                  <span class="panel-title">Source &amp; scope</span>
+                  <span class="panel-title">Source</span>
                   <div class="spacer"></div>
                   <div class="segmented" role="group" aria-label="Metadata source">
                     <button type="button" id="srcBtnService" aria-pressed="true">Service</button>
@@ -184,17 +188,6 @@
                   </div>
                 </div>
                 <div class="panel-body">
-                  <div class="form-row">
-                    <label for="scope">Extraction scope</label>
-                    <div class="select">
-                      <select id="scope">
-                        <option value="both">Report + semantic model</option>
-                        <option value="model">Semantic model only</option>
-                        <option value="report">Report only</option>
-                      </select>
-                    </div>
-                  </div>
-
                   <div id="paneDesktop" hidden="">
                     <div class="form-row">
                       <label for="pbixPath">.pbix file</label>
@@ -263,15 +256,34 @@
                       </div>
                     </div>
                     <p class="helper" id="reportHint"></p>
-                    <div class="form-row">
-                      <label class="check"><input type="checkbox" id="batchMode"> <span>Extract several reports</span></label>
-                    </div>
-                    <div class="form-row" id="batchRow" hidden="">
-                      <label>Reports in this batch</label>
-                      <div class="batch-list" id="batchReports"></div>
-                      <p class="helper" id="batchHint"></p>
-                    </div>
                   </div>
+
+                  <p class="helper source-catalog">Local catalog <strong id="catalogCount">-</strong> workspaces · last sync <span id="catalogSync">-</span></p>
+
+                  <details class="form-advanced" id="advancedWorkbooks">
+                    <summary>Workbooks only</summary>
+                    <div class="advanced-body">
+                      <label class="check"><input type="checkbox" id="extractionOnly"> <span>Extract workbooks only (no document or screenshots)</span></label>
+                      <div class="form-row" id="scopeRow" hidden="">
+                        <label for="scope">Extraction scope</label>
+                        <div class="select">
+                          <select id="scope">
+                            <option value="both">Report + semantic model</option>
+                            <option value="model">Semantic model only</option>
+                            <option value="report">Report only</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row">
+                        <label class="check"><input type="checkbox" id="batchMode"> <span>Extract several reports</span></label>
+                      </div>
+                      <div class="form-row" id="batchRow" hidden="">
+                        <label>Reports in this batch</label>
+                        <div class="batch-list" id="batchReports"></div>
+                        <p class="helper" id="batchHint"></p>
+                      </div>
+                    </div>
+                  </details>
                 </div>
               </div>
 
@@ -331,136 +343,137 @@
                     <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-lock"></use></svg>
                   </span>
                   <div>
-                    <div class="meta-lock-title">Generate TSD runs per single report</div>
-                    <p class="helper">Choose a single report with Report or Report + semantic model scope. Batch and model-only extraction create workbooks only.</p>
+                    <div class="meta-lock-title">Workbooks only</div>
+                    <p class="helper">The document and screenshots are skipped. Clear the option in Advanced to generate a TSD.</p>
                   </div>
                 </div>
               </div>
 
-              <div class="panel" id="documentPanel">
-                <div class="panel-head">
-                  <span class="panel-title">Document options</span>
-                  <div class="spacer"></div>
-                  <span class="chip chip-idle">Optional</span>
-                </div>
-                <div class="panel-body">
-                  <div class="form-grid">
-                    <div class="field">
-                      <label for="reportName">Report name</label>
-                      <input class="input" id="reportName" type="text" placeholder="Report name for the document title">
+              <details class="panel advanced-panel" id="advancedOptions">
+                <summary class="advanced-summary">
+                  <span>Advanced options</span>
+                  <span class="helper">Document, manual context, screenshot detail</span>
+                </summary>
+                <div class="panel-body advanced-body">
+                  <div class="advanced-group" id="documentPanel">
+                    <div class="advanced-group-head">
+                      <span class="advanced-group-title">Document options</span>
+                      <span class="chip chip-idle">Optional</span>
                     </div>
-                    <div class="field">
-                      <label for="docDate">Document date</label>
-                      <input class="input" id="docDate" type="date">
-                    </div>
-                  </div>
-                  <div class="form-row">
-                    <label for="tsdFileName">File name</label>
-                    <input class="input mono" id="tsdFileName" type="text" placeholder="Automatic from the report name">
-                  </div>
-                  <div class="form-row">
-                    <label for="template">Template</label>
-                    <input class="input mono" id="template" type="text" value="templates/tsd.template.html" readonly="">
-                    <button class="btn btn-sm" type="button" id="pickTemplate">Choose…</button>
-                  </div>
-                  <div class="check-row" style="padding-left:160px">
-                    <label class="check"><input type="checkbox" id="tsdDraft" checked=""> <span>Draft mode (empty fields become TODO)</span></label>
-                    <label class="check"><input type="checkbox" id="tsdExpandAll"> <span>Expand all panels</span></label>
-                  </div>
-                  <div class="form-row">
-                    <label for="contextJson">Manual context</label>
-                    <input class="input mono" id="contextJson" type="text" readonly="" placeholder="TSD_&lt;report name&gt;.json (automatic)">
-                    <button class="btn btn-sm" type="button" id="pickContext">Choose…</button>
-                  </div>
-                  <div class="row-actions">
-                    <button class="btn btn-sm" id="loadContext" type="button">Load</button>
-                    <button class="btn btn-sm" id="saveContext" type="button">Save</button>
-                    <button class="btn btn-sm" id="editContext" type="button">Edit JSON…</button>
-                    <span class="helper" id="contextStatus">Not created yet · uses the output name automatically.</span>
-                  </div>
-                  <details class="form-advanced">
-                    <summary>Document source (advanced)</summary>
-                    <div class="form-row">
-                      <label for="reportWorkbook">Report workbook</label>
-                      <input class="input mono" id="reportWorkbook" type="text" readonly="" placeholder="Choose Report_Metadata.xlsx">
-                      <button class="btn btn-sm" type="button" id="pickReportWorkbook">Choose…</button>
-                    </div>
-                    <p class="helper form-note" id="reportWorkbookStatus">No workbook selected yet.</p>
-                    <div class="form-row">
-                      <label for="modelWorkbook">Model workbook</label>
-                      <input class="input mono" id="modelWorkbook" type="text" readonly="" placeholder="Choose Semantic_Model_Metadata.xlsx (optional)">
-                      <button class="btn btn-sm" type="button" id="pickModelWorkbook">Choose…</button>
-                    </div>
-                    <p class="helper form-note" id="modelWorkbookStatus">The model section shows an empty state when omitted.</p>
-                  </details>
-                </div>
-              </div>
-
-              <div class="panel" id="shotPanel">
-                <div class="panel-head">
-                  <span class="panel-title">Screenshots (Power BI Service)</span>
-                  <div class="spacer"></div>
-                  <span class="chip chip-idle" id="shotChip"><span class="dot"></span><span>Inactive</span></span>
-                </div>
-                <div class="panel-body">
-                  <label class="check"><input type="checkbox" id="shotEnabled"> <span>Capture page, visual, and mobile screenshots from Power BI Service</span></label>
-                  <p class="helper" id="shotTarget">Choose a report in Source &amp; scope to enable screenshots.</p>
-                  <div class="row-inline" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
-                    <label class="check"><input type="checkbox" id="shotDatasetRls" checked> <span>Dataset uses RLS</span></label>
-                    <span class="chip chip-idle" id="shotRlsChip"><span class="dot"></span><span>Checking…</span></span>
-                  </div>
-                  <p class="helper" id="shotRlsStatus">Checking RLS status…</p>
-                  <div class="form-grid" id="shotRlsFields">
-                    <div class="field">
-                      <label for="shotRlsUser">RLS username</label>
-                      <input class="input mono" id="shotRlsUser" type="text" placeholder="Uses the signed-in account">
-                    </div>
-                    <div class="field" id="shotRlsRolesField">
-                      <label for="shotRlsRoles">RLS roles</label>
-                      <input class="input mono" id="shotRlsRoles" type="text" placeholder="HO,Region">
-                    </div>
-                  </div>
-                  <div class="form-grid">
-                    <div class="field">
-                      <label for="shotScope">Scope</label>
-                      <div class="select">
-                        <select id="shotScope">
-                          <option value="both">Page + visual</option>
-                          <option value="pages">Pages only</option>
-                          <option value="visuals">Visuals only</option>
-                        </select>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="reportName">Report name</label>
+                        <input class="input" id="reportName" type="text" placeholder="Report name for the document title">
+                      </div>
+                      <div class="field">
+                        <label for="docDate">Document date</label>
+                        <input class="input" id="docDate" type="date">
                       </div>
                     </div>
-                    <div class="field">
-                      <label for="shotScale">Scale</label>
-                      <div class="select">
-                        <select id="shotScale">
-                          <option value="1">1x (standard)</option>
-                          <option value="2" selected>2x (sharper)</option>
-                          <option value="3">3x (maximum)</option>
-                        </select>
-                      </div>
+                    <div class="form-row">
+                      <label for="tsdFileName">File name</label>
+                      <input class="input mono" id="tsdFileName" type="text" placeholder="Automatic from the report name">
                     </div>
-                  </div>
-                  <div class="check-row" style="flex-direction:column;gap:9px;align-items:flex-start">
-                    <label class="check"><input type="checkbox" id="shotMobile" checked> <span>Include mobile layout in 2.2.7.2 (when the report has a phone layout)</span></label>
-                    <label class="check"><input type="checkbox" id="shotDebug"> <span>Show browser during capture (debug)</span></label>
-                    <label class="check"><input type="checkbox" id="shotDecorative"> <span>Include shapes/images/buttons as visual rows</span></label>
-                    <label class="check"><input type="checkbox" id="shotAutoInstall" checked> <span>Download Chromium automatically when missing (about 150 MB)</span></label>
-                  </div>
-                  <div class="shot-cache">
-                    <div>
-                      <div class="shot-cache-title">Cache</div>
-                      <p class="helper" id="shotCacheStatus">No cache yet; screenshots are captured during generation.</p>
-                      <div class="shot-cache-path" id="shotCachePath">outputs\TSD_assets\&lt;report name&gt;_&lt;id8&gt;</div>
+                    <div class="form-row">
+                      <label for="template">Template</label>
+                      <input class="input mono" id="template" type="text" value="templates/tsd.template.html" readonly="">
+                      <button class="btn btn-sm" type="button" id="pickTemplate">Choose…</button>
+                    </div>
+                    <div class="check-row" style="padding-left:160px">
+                      <label class="check"><input type="checkbox" id="tsdDraft" checked=""> <span>Draft mode (empty fields become TODO)</span></label>
+                      <label class="check"><input type="checkbox" id="tsdExpandAll"> <span>Expand all panels</span></label>
+                    </div>
+                    <div class="form-row">
+                      <label for="contextJson">Manual context</label>
+                      <input class="input mono" id="contextJson" type="text" readonly="" placeholder="TSD_&lt;report name&gt;.json (automatic)">
+                      <button class="btn btn-sm" type="button" id="pickContext">Choose…</button>
                     </div>
                     <div class="row-actions">
-                      <button class="btn btn-sm" id="captureScreenshots" type="button">Capture now</button>
-                      <button class="btn btn-sm" id="clearShotCache" type="button" disabled>Clear cache</button>
+                      <button class="btn btn-sm" id="loadContext" type="button">Load</button>
+                      <button class="btn btn-sm" id="saveContext" type="button">Save</button>
+                      <button class="btn btn-sm" id="editContext" type="button">Edit JSON…</button>
+                      <span class="helper" id="contextStatus">Not created yet · uses the output name automatically.</span>
+                    </div>
+                    <details class="form-advanced">
+                      <summary>Document source (advanced)</summary>
+                      <div class="form-row">
+                        <label for="reportWorkbook">Report workbook</label>
+                        <input class="input mono" id="reportWorkbook" type="text" readonly="" placeholder="Choose Report_Metadata.xlsx">
+                        <button class="btn btn-sm" type="button" id="pickReportWorkbook">Choose…</button>
+                      </div>
+                      <p class="helper form-note" id="reportWorkbookStatus">No workbook selected yet.</p>
+                      <div class="form-row">
+                        <label for="modelWorkbook">Model workbook</label>
+                        <input class="input mono" id="modelWorkbook" type="text" readonly="" placeholder="Choose Semantic_Model_Metadata.xlsx (optional)">
+                        <button class="btn btn-sm" type="button" id="pickModelWorkbook">Choose…</button>
+                      </div>
+                      <p class="helper form-note" id="modelWorkbookStatus">The model section shows an empty state when omitted.</p>
+                    </details>
+                  </div>
+
+                  <div class="advanced-group" id="shotPanel">
+                    <div class="advanced-group-head">
+                      <span class="advanced-group-title">Screenshot options</span>
+                      <span class="chip chip-idle" id="shotChip"><span class="dot"></span><span>Inactive</span></span>
+                    </div>
+                    <p class="helper" id="shotTarget">Choose a report in Source to enable screenshots.</p>
+                    <div class="row-inline" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+                      <label class="check"><input type="checkbox" id="shotDatasetRls" checked> <span>Dataset uses RLS</span></label>
+                      <span class="chip chip-idle" id="shotRlsChip"><span class="dot"></span><span>Checking…</span></span>
+                    </div>
+                    <p class="helper" id="shotRlsStatus">Checking RLS status…</p>
+                    <div class="form-grid" id="shotRlsFields">
+                      <div class="field">
+                        <label for="shotRlsUser">RLS username</label>
+                        <input class="input mono" id="shotRlsUser" type="text" placeholder="Uses the signed-in account">
+                      </div>
+                      <div class="field" id="shotRlsRolesField">
+                        <label for="shotRlsRoles">RLS roles</label>
+                        <input class="input mono" id="shotRlsRoles" type="text" placeholder="HO,Region">
+                      </div>
+                    </div>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="shotScope">Scope</label>
+                        <div class="select">
+                          <select id="shotScope">
+                            <option value="both">Page + visual</option>
+                            <option value="pages">Pages only</option>
+                            <option value="visuals">Visuals only</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="shotScale">Scale</label>
+                        <div class="select">
+                          <select id="shotScale">
+                            <option value="1">1x (standard)</option>
+                            <option value="2" selected>2x (sharper)</option>
+                            <option value="3">3x (maximum)</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="check-row" style="flex-direction:column;gap:9px;align-items:flex-start">
+                      <label class="check"><input type="checkbox" id="shotMobile" checked> <span>Include mobile layout in 2.2.7.2 (when the report has a phone layout)</span></label>
+                      <label class="check"><input type="checkbox" id="shotDebug"> <span>Show browser during capture (debug)</span></label>
+                      <label class="check"><input type="checkbox" id="shotDecorative"> <span>Include shapes/images/buttons as visual rows</span></label>
+                      <label class="check"><input type="checkbox" id="shotAutoInstall" checked> <span>Download Chromium automatically when missing (about 150 MB)</span></label>
+                    </div>
+                    <div class="shot-cache">
+                      <div>
+                        <div class="shot-cache-title">Cache</div>
+                        <p class="helper" id="shotCacheStatus">No cache yet; screenshots are captured during generation.</p>
+                        <div class="shot-cache-path" id="shotCachePath">outputs\TSD_assets\&lt;report name&gt;_&lt;id8&gt;</div>
+                      </div>
+                      <div class="row-actions">
+                        <button class="btn btn-sm" id="captureScreenshots" type="button">Capture now</button>
+                        <button class="btn btn-sm" id="clearShotCache" type="button" disabled>Clear cache</button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </details>
 
               <div class="run-card" id="extractRun" hidden="">
                 <div class="run-label"><span id="extractRunLabel">Preparing workflow…</span><span id="extractRunPct">0%</span></div>
@@ -486,16 +499,6 @@
             </div>
 
             <div class="od-stack" style="--od-gap:16px">
-              <div class="panel">
-                <div class="panel-head"><span class="panel-title">Catalog &amp; sync</span></div>
-                <div class="panel-body">
-                  <div class="stat-list">
-                    <div class="stat-row"><span class="stat-key">Local catalog</span><span class="stat-val" id="catalogCount">-</span></div>
-                    <div class="stat-row"><span class="stat-key">Last sync</span><span class="stat-val" id="catalogSync">-</span></div>
-                  </div>
-                </div>
-              </div>
-
               <div class="panel">
                 <div class="panel-head"><span class="panel-title">Result summary</span></div>
                 <div class="panel-body">
