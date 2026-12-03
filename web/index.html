@@ -222,14 +222,17 @@
                       <button class="btn btn-sm" type="button" id="reloadWorkspaces">Reload</button>
                     </div>
                     <p class="helper" id="workspaceHint"></p>
-                    <div class="form-row">
-                      <label for="xmlaEndpoint">Endpoint XMLA</label>
-                      <div class="input-with-info">
-                        <input class="input mono" id="xmlaEndpoint" type="text" readonly="" placeholder="Derived from the model workspace" aria-describedby="xmlaEndpointHelp">
-                        <button class="info-tip" type="button" aria-label="XMLA endpoint explanation" data-tooltip="The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.">!</button>
-                        <span class="sr-only" id="xmlaEndpointHelp">The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.</span>
+                    <details class="form-advanced" id="advancedConnection">
+                      <summary>Connection details</summary>
+                      <div class="form-row">
+                        <label for="xmlaEndpoint">Endpoint XMLA</label>
+                        <div class="input-with-info">
+                          <input class="input mono" id="xmlaEndpoint" type="text" readonly="" placeholder="Derived from the model workspace" aria-describedby="xmlaEndpointHelp">
+                          <button class="info-tip" type="button" aria-label="XMLA endpoint explanation" data-tooltip="The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.">!</button>
+                          <span class="sr-only" id="xmlaEndpointHelp">The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.</span>
+                        </div>
                       </div>
-                    </div>
+                    </details>
                     <div class="form-row">
                       <label for="catalog">Catalog</label>
                       <div class="select">

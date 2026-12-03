@@ -37,8 +37,12 @@ export function applyWorkflowPhases() {
       shotsState.textContent = hasResult && state.tsdLastResult.screenshot_root
         ? "Captured"
         : (state.tsdRunning ? "Capturing…" : "Will run");
+    } else if (shotsField && shotsField.disabled) {
+      shotsState.textContent = state.source === "desktop"
+        ? "Service only"
+        : "Choose a report";
     } else {
-      shotsState.textContent = tsdAvailable() ? "Not selected" : "Service only";
+      shotsState.textContent = "Not selected";
     }
   }
   var docState = $("#phaseStateDoc");
