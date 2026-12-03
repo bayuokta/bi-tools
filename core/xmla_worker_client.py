@@ -67,6 +67,19 @@ class WorkerXmlaClient(JsonWorkerClient):
         rows = response.get("rows")
         return rows if isinstance(rows, list) else []
 
+    def change_catalog(self, catalog: str) -> None:
+        """Pindah catalog pada worker yang sama (satu login per workspace)."""
+        name = str(catalog or "").strip()
+        if not name:
+            raise XmlaError("Catalog is required.")
+        if name == self.catalog:
+            return
+        self._request({"op": "change_catalog", "catalog": name}, timeout=120)
+        self.catalog = name
+        self.connection_string = (
+            f"Data Source={self.endpoint}; Initial Catalog={name}"
+        )
+
 
 _WORKERS: dict[tuple[str, str], WorkerXmlaClient] = {}
 _WORKERS_LOCK = threading.RLock()
@@ -88,6 +101,41 @@ def get_worker_client(
             log(LOGIN_WAIT_MESSAGE)
         try:
             worker = WorkerXmlaClient(str(endpoint), str(catalog))
+        except Exception:
+            if log is not None:
+                log("XMLA login failed.")
+            raise
+        _WORKERS[key] = worker
+        if log is not None:
+            log(LOGIN_DONE_MESSAGE)
+        return worker
+
+
+def get_workspace_worker_client(
+    endpoint: str, catalog: str, *, log: Callable[[str], None] | None = None
+) -> WorkerXmlaClient:
+    """Worker yang dipakai ulang lintas catalog dalam satu workspace.
+
+    Login MSOLAP hanya sekali per workspace; catalog berikutnya dipindah lewat
+    ``AdomdConnection.ChangeDatabase``. Kunci cache memakai ``"*"`` agar tidak
+    bertabrakan dengan worker per catalog yang dipakai analisa biasa.
+    """
+    endpoint = str(endpoint)
+    catalog = str(catalog)
+    key = (endpoint, "*")
+    with _WORKERS_LOCK:
+        worker = _WORKERS.get(key)
+        if worker is not None:
+            process = getattr(worker, "_process", None)
+            if process is not None and process.poll() is None:
+                worker.change_catalog(catalog)
+                return worker
+            worker.terminate()
+            _WORKERS.pop(key, None)
+        if log is not None:
+            log(LOGIN_WAIT_MESSAGE)
+        try:
+            worker = WorkerXmlaClient(endpoint, catalog)
         except Exception:
             if log is not None:
                 log("XMLA login failed.")
