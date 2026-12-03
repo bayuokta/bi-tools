@@ -32,6 +32,12 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   slicer, sync, interaksi, bookmark). Report legacy kini bisa diekstrak, bukan hanya
   dianalisa; fitur yang tidak tersimpan di definisi legacy tampil sebagai empty state.
 
+### Perbaikan
+
+- Tooltip properti di dialog **Column details** dan **Measure details** tidak lagi
+  muncul dua kali: tombol info hanya memakai tooltip kustom `data-tooltip`, bukan
+  `title` native browser.
+
 ## 2026-12-01 - Rilis 0.12.0
 
 ### Fitur

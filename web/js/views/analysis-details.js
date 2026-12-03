@@ -1104,8 +1104,8 @@ import {
       escapeHtml(label) + "</span>";
     if (help) {
       key += '<button type="button" class="detail-info" data-tooltip="' +
-        escapeHtml(help) + '" title="' + escapeHtml(help) +
-        '" aria-label="' + escapeHtml(label + ": " + help) +
+        escapeHtml(help) + '" aria-label="' +
+        escapeHtml(label + ": " + help) +
         '">' + icon("info", "detail-info-icon", 1.8) + "</button>";
     }
     key += "</span>";

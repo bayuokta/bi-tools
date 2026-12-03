@@ -1502,6 +1502,12 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Model Uji", pane)
         self.assertIn("column-guid", pane)
         self.assertIn("Used", pane)
+        self.assertGreater(
+            page.locator("#analysisItemPane .detail-info[data-tooltip]").count(), 0
+        )
+        self.assertEqual(
+            page.locator("#analysisItemPane .detail-info[title]").count(), 0
+        )
 
         page.click("#analysisItemTabs [data-item-tab='usage']")
         usage = page.inner_text("#analysisItemPane")
