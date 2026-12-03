@@ -1631,7 +1631,8 @@ table.data--compare tr.is-current td:first-child{ box-shadow:inset 2px 0 0 var(-
 .form-advanced > summary{ cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-2); }
 .form-advanced > summary:hover{ color:var(--text); }
 .form-advanced[open] > summary{ margin-bottom:10px; }
-.form-advanced .advanced-body{ display:flex; flex-direction:column; gap:12px; padding-top:4px; }
+.form-advanced .advanced-body{ display:flex; flex-direction:column; gap:12px; padding:6px 0 2px; }
+.form-advanced + .form-row{ margin-top:12px; }
 .view-action-check{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--text-2); white-space:nowrap; }
 .view-action-check input{ margin:0; }
 .advanced-panel{ padding:0; }

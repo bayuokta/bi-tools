@@ -23,6 +23,9 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   diotomatiskan (`effectiveScope()`); **Workbooks only** dan batch dipindah ke
   **Advanced** bersama Document options, manual context, dan detail screenshot.
   Tombol **Rebuild document** menggantikan **Generate TSD only**.
+- Ikon nav **Generate TSD** memakai ikon dokumen (`file-text`), bukan database.
+  Form screenshot mengisi **RLS roles** dengan `HO` bila belum ada nilai tersimpan,
+  dan isi **Connection details** diberi jarak agar tidak menempel ke baris Catalog.
 - Dukungan **PBIR-Legacy** untuk ekstraksi workbook dan TSD: definisi Service
   (`report.json`) maupun `.pbix` `Report/Layout` dinormalisasi ke struktur PBIR oleh
   `core\legacy_report.py` (halaman, visual, posisi/group, field/aggregation, filter,

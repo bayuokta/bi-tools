@@ -120,7 +120,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 81 | `chart-column` | Nav **Model analysis** |
 | 85 | `git-compare` | Nav **Compare model** |
 | 89 | `layers` | Nav **Partitions** |
-| 93 | `database` | Nav **Generate TSD** |
+| 93 | `file-text` | Nav **Generate TSD** |
 | 97 | `git-fork` | Nav **Lineage** |
 | 101 | `download` | Nav **Backup and Restore** |
 | 106 | `sliders-horizontal` | Nav **Settings** |
@@ -136,7 +136,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 
 | Baris | Ikon | Dipakai untuk |
 |---|---|---|
-| 131 | `play` | **Run extraction** |
+| 131 | `play` | **Generate TSD** |
 | 197 | `refresh-cw` | **Reload** instance |
 | 275 | `file-spreadsheet` | `Report_Metadata.xlsx` |
 | 283 | `file-spreadsheet` | `Semantic_Model_Metadata.xlsx` |
@@ -144,7 +144,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 301 | `folder` | **Open folder** |
 | 347 | `chart-column` | Empty state **Result summary** |
 | 367 | `lock` | Langkah 2 TSD terkunci |
-| 388 | `file` | **Generate TSD** |
+| 388 | `file` | **Rebuild document** |
 | 569 | `file-text` | Empty state **Document preview** |
 
 ### Compare, Partisi, Lineage — `web/index.html`
@@ -181,7 +181,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `code-xml` | 1 | analysis.js:16 |
 | `columns-2` | 1 | index.html:933 |
 | `copy` | 1 | analysis.js:28 |
-| `database` | 4 | index.html:93; analysis.js:17; compare.js:60; partitions-lineage.js:440 |
+| `database` | 3 | analysis.js:17; compare.js:60; partitions-lineage.js:440 |
 | `download` | 4 | index.html:101, 967, 1204; analysis.js:37 |
 | `ellipsis-vertical` | 1 | analysis.js:25 |
 | `eye-off` | 1 | analysis.js:22 |
@@ -189,7 +189,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `file-chart-column` | 1 | analysis.js:19 |
 | `file-code` | 1 | index.html:291 |
 | `file-spreadsheet` | 2 | index.html:275, 283 |
-| `file-text` | 2 | index.html:569; partitions-lineage.js:445 |
+| `file-text` | 3 | index.html:93, 569; partitions-lineage.js:445 |
 | `filter` | 1 | analysis.js:21 |
 | `folder` | 1 | index.html:301 |
 | `git-branch` | 1 | analysis.js:30 |

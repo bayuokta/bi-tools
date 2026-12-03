@@ -90,7 +90,7 @@
           <span class="label">Partitions</span>
         </button>
         <button class="nav-item" type="button" data-view="ekstraksi" title="Generate TSD">
-          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-file-text"></use></svg>
           <span class="label">Generate TSD</span>
         </button>
         <button class="nav-item" type="button" data-view="lineage" title="Lineage">
@@ -224,12 +224,14 @@
                     <p class="helper" id="workspaceHint"></p>
                     <details class="form-advanced" id="advancedConnection">
                       <summary>Connection details</summary>
-                      <div class="form-row">
-                        <label for="xmlaEndpoint">Endpoint XMLA</label>
-                        <div class="input-with-info">
-                          <input class="input mono" id="xmlaEndpoint" type="text" readonly="" placeholder="Derived from the model workspace" aria-describedby="xmlaEndpointHelp">
-                          <button class="info-tip" type="button" aria-label="XMLA endpoint explanation" data-tooltip="The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.">!</button>
-                          <span class="sr-only" id="xmlaEndpointHelp">The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.</span>
+                      <div class="advanced-body">
+                        <div class="form-row">
+                          <label for="xmlaEndpoint">Endpoint XMLA</label>
+                          <div class="input-with-info">
+                            <input class="input mono" id="xmlaEndpoint" type="text" readonly="" placeholder="Derived from the model workspace" aria-describedby="xmlaEndpointHelp">
+                            <button class="info-tip" type="button" aria-label="XMLA endpoint explanation" data-tooltip="The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.">!</button>
+                            <span class="sr-only" id="xmlaEndpointHelp">The XMLA endpoint is derived from the model workspace; choose a dataset for the catalog.</span>
+                          </div>
                         </div>
                       </div>
                     </details>

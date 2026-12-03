@@ -105,7 +105,8 @@ def defaults(store: SettingsStore) -> dict[str, Any]:
         or username
         or account,
         "rls_roles": store.get_str(keys.SETTINGS_TSD_RLS_ROLES_KEY)
-        or ",".join(roles),
+        or ",".join(roles)
+        or "HO",
         "shot_scope": scope,
         "shot_scale": scale,
         "shot_mobile": store.get_bool(keys.SETTINGS_TSD_SHOT_MOBILE_KEY, True),

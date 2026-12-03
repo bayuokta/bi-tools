@@ -117,6 +117,16 @@ class TsdPresenterTests(unittest.TestCase):
         data = presenter.defaults(self.store)
         self.assertEqual(data["rls_username"], "tester@example.com")
 
+    def test_rls_roles_default_to_ho(self) -> None:
+        self.store.set_rls("", "")
+        data = presenter.defaults(self.store)
+        self.assertEqual(data["rls_roles"], "HO")
+
+    def test_saved_rls_roles_win_over_default(self) -> None:
+        self.store.set_rls("", "Dealer")
+        data = presenter.defaults(self.store)
+        self.assertEqual(data["rls_roles"], "Dealer")
+
     def test_dataset_rls_status_reads_dataset_flags(self) -> None:
         client = FakeRlsClient(
             {
