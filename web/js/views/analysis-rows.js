@@ -14,7 +14,6 @@ import {
   HEALTH_RULE_HELP,
   analysisCoverageSuffix,
   analysisDaxObjects,
-  analysisExpressionPreview,
   analysisFmtBytes,
   analysisIsOpen,
   analysisItemMatches,
@@ -404,7 +403,6 @@ import {
       var icon = row.kind === "measure" ? "measure"
         : (row.kind === "function" ? "code"
           : (row.kind === "table" ? "table" : "column"));
-      var expression = analysisExpressionPreview(row.expression);
       var item = row.kind === "table"
         ? { kind: "table", table: row.name, name: row.name }
         : {
@@ -428,11 +426,7 @@ import {
           '<span class="mono-trunc" title="' + escapeHtml(row.lineage_tag) + '">' +
             escapeHtml(row.lineage_tag || "—") + "</span>",
           escapeHtml(row.display_folder || "—"),
-          escapeHtml(row.description || "—"),
-          expression
-            ? '<span class="mono-trunc" title="' + escapeHtml(row.expression) +
-              '">' + escapeHtml(expression) + "</span>"
-            : "—"
+          escapeHtml(row.description || "—")
         ],
         numCols: [4]
       });
@@ -449,10 +443,9 @@ import {
         { label: "Source type" },
         { label: "Lineage tag", key: "lineage_tag" },
         { label: "Display folder" },
-        { label: "Description" },
-        { label: "Expression" }
+        { label: "Description" }
       ],
-      widths: ["14%", "8%", "10%", "6%", "7%", "11%", "8%", "12%", "6%", "8%", "10%"],
+      widths: ["15%", "8%", "10%", "6%", "7%", "12%", "8%", "13%", "7%", "14%"],
       rows: viewRows,
       summary: rows.length + " expressions · " + unused + " unused" +
         analysisCoverageSuffix(state.analysis)
@@ -476,7 +469,6 @@ import {
       var warning = row.warning
         ? '<span class="chip chip-warn"><span class="dot"></span>' + escapeHtml(row.warning) + "</span>"
         : "\u2014";
-      var expression = analysisMPreview(row.expression);
       var item = row.kind === "Table"
         ? { kind: "mtable", table: row.name, name: id }
         : { kind: "mexpression", table: id, name: row.name };
@@ -489,11 +481,7 @@ import {
           }),
           escapeHtml(row.kind || "\u2014"),
           escapeHtml(source || "\u2014"),
-          warning,
-          expression
-            ? '<span class="mono-trunc" title="' + escapeHtml(row.expression) + '">' +
-              escapeHtml(expression) + "</span>"
-            : "\u2014"
+          warning
         ]
       });
       if (open && row.expression) viewRows.push({ kind: "code", code: row.expression, language: "m" });
@@ -504,10 +492,9 @@ import {
         { label: "Name", key: "name" },
         { label: "Type", key: "kind" },
         { label: "Source" },
-        { label: "Warnings", key: "warning" },
-        { label: "Expression" }
+        { label: "Warnings", key: "warning" }
       ],
-      widths: ["24%", "12%", "24%", "16%", "24%"],
+      widths: ["32%", "14%", "32%", "22%"],
       rows: viewRows,
       summary: items.length + " M expressions \u00b7 " + tableCount + " tables" +
         analysisCoverageSuffix(state.analysis)

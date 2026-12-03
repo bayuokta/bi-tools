@@ -745,7 +745,7 @@ class WebSmokeTests(unittest.TestCase):
         self.assertTrue(text)
 
     def test_analysis_dax_tab_renders_template_columns(self) -> None:
-        """Tab DAX expressions memakai 11 kolom template dengan state palsu."""
+        """Tab DAX expressions memakai 10 kolom UI (Expression dihapus)."""
 
         page = self.open_page()
         self.show_view(page, "analisa")
@@ -839,21 +839,22 @@ class WebSmokeTests(unittest.TestCase):
             result,
         )
 
-        self.assertEqual(page.locator("#analyzeHead th").count(), 11)
+        self.assertEqual(page.locator("#analyzeHead th").count(), 10)
         headers = [text.lower() for text in page.locator("#analyzeHead th").all_inner_texts()]
         self.assertEqual(headers[0], "name")
         self.assertIn("best practices violations", headers[4])
-        self.assertEqual(headers[10], "expression")
+        self.assertEqual(headers[9], "description")
+        self.assertNotIn("expression", headers)
         self.assertEqual(page.locator("#analyzeBody tr").count(), 5)
         self.assertIn("Export DAX expressions", page.inner_text("#exportXlsx"))
         body = page.inner_text("#analyzeBody")
         self.assertIn("PercentageGrowth", body)
         self.assertIn("Parameter Posisi", body)
-        self.assertIn("GENERATESERIES(3, 6, 3)", body)
+        self.assertNotIn("GENERATESERIES(3, 6, 3)", body)
         self.assertNotIn("Time Intelligence", body)
 
     def test_analysis_m_tab_renders_template_columns(self) -> None:
-        """Tab M queries memakai 5 kolom template, termasuk baris duplikat."""
+        """Tab M queries memakai 4 kolom UI (Expression dihapus), termasuk duplikat."""
 
         page = self.open_page()
         self.show_view(page, "analisa")
@@ -931,9 +932,10 @@ class WebSmokeTests(unittest.TestCase):
             result,
         )
 
-        self.assertEqual(page.locator("#analyzeHead th").count(), 5)
+        self.assertEqual(page.locator("#analyzeHead th").count(), 4)
         headers = [text.lower() for text in page.locator("#analyzeHead th").all_inner_texts()]
-        self.assertEqual(headers, ["name", "type", "source", "warnings", "expression"])
+        self.assertEqual(headers, ["name", "type", "source", "warnings"])
+        self.assertNotIn("expression", headers)
         self.assertEqual(page.locator("#analyzeBody tr:not(.code-row)").count(), 5)
         self.assertEqual(page.locator("#analyzeBody tr.code-row").count(), 1)
         self.assertIn("Export M expressions", page.inner_text("#exportXlsx"))

@@ -37,6 +37,9 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 - Tooltip properti di dialog **Column details** dan **Measure details** tidak lagi
   muncul dua kali: tombol info hanya memakai tooltip kustom `data-tooltip`, bukan
   `title` native browser.
+- Kolom **Expression** dihapus dari UI tab **DAX expressions** dan **M queries**;
+  ekspresi tetap tersedia saat baris dibuka. Ekspor XLSX tetap memakai 11/5 kolom
+  reference export template.
 
 ## 2026-12-01 - Rilis 0.12.0
 
