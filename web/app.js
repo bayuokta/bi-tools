@@ -103,6 +103,7 @@ import {
   applyAnalysisZoom,
   copyTextValue
 } from "./js/views/analysis.js";
+import { analysisSourcesInit } from "./js/views/analysis-sources.js";
 import {
   applyReportDefaults,
   batchReports,
@@ -601,6 +602,7 @@ function browseRow(name, target, isDir, selected) {
     initCompareEvents();
     initBackupEvents();
     installActionLogging();
+    analysisSourcesInit();
     applyTheme(state.theme, false);
     applyMotion(state.motion, false);
     setSource(state.source);
@@ -893,7 +895,7 @@ function browseRow(name, target, isDir, selected) {
     $("#searchAnalyze").addEventListener("input", function () {
       state.analysisQueries[state.analysisTab] = $("#searchAnalyze").value;
       state.analysisOpen = {};
-      if (state.analysis) analysisRender();
+      if (state.analysisTab === "sources" || state.analysis) analysisRender();
     });
     $("#typeAnalyze").addEventListener("change", function () {
       var value = getSelectValue("typeAnalyze") || "all";
