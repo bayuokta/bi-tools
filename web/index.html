@@ -664,6 +664,7 @@
               <button role="tab" id="tab-unloaded" data-analysis-tab="unloaded" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Unloaded M queries</span><span class="tab-count" id="tabCountUnloaded"></span></button>
               <button role="tab" id="tab-health" data-analysis-tab="health" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Health</span><span class="tab-count" id="tabCountHealth"></span></button>
               <button role="tab" id="tab-bestpractice" data-analysis-tab="bestpractice" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Best practice</span><span class="tab-count" id="tabCountBestPractice"></span></button>
+              <button role="tab" id="tab-sources" data-analysis-tab="sources" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Table sources</span><span class="tab-count" id="tabCountSources"></span></button>
             </div>
             <div role="tabpanel" id="analyzePanel" aria-labelledby="tab-all">
               <div class="table-tools">
@@ -740,6 +741,52 @@
                     <button class="btn btn-sm graph-zoom-btn" id="relZoomIn" type="button" aria-label="Zoom in">+</button>
                     <button class="btn btn-sm graph-zoom-fit" id="relZoomReset" type="button">Fit</button>
                   </div>
+                </div>
+              </div>
+              <div class="ts-panel" id="tableSourcesPanel" hidden>
+                <div class="ts-toolbar">
+                  <button class="btn btn-sm" id="tsWorkspaceTrigger" type="button" aria-haspopup="dialog">
+                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-folder"></use></svg>
+                    <span id="tsWorkspaceLabel">Choose workspaces</span>
+                  </button>
+                  <button class="btn btn-sm" id="tsDatasetTrigger" type="button" aria-haspopup="dialog" disabled>
+                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
+                    <span id="tsDatasetLabel">All semantic models</span>
+                  </button>
+                  <button class="btn btn-primary btn-sm" id="tsRun" type="button">Build mapping</button>
+                </div>
+                <p class="helper ts-helper" id="tsSummary">Choose one or more workspaces, then build the mapping.</p>
+                <div class="table-scroll" id="tsTableWrap" hidden="">
+                  <table class="data" id="tsTable">
+                    <colgroup>
+                      <col style="width:16%">
+                      <col style="width:21%">
+                      <col style="width:15%">
+                      <col style="width:21%">
+                      <col style="width:8%">
+                      <col style="width:8%">
+                      <col style="width:11%">
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th>Workspace</th>
+                        <th>Semantic model</th>
+                        <th>Power BI table</th>
+                        <th>Source table</th>
+                        <th>Connector</th>
+                        <th>Mode</th>
+                        <th>Warnings</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tsBody"></tbody>
+                  </table>
+                </div>
+                <div class="empty" id="tsEmpty">
+                  <span class="empty-icon" aria-hidden="true">
+                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-table-2"></use></svg>
+                  </span>
+                  <div class="empty-title" id="tsEmptyTitle">No table mapping yet</div>
+                  <p class="empty-text" id="tsEmptyText">Choose workspaces and semantic models, then build the mapping. Each Power BI table is paired with its M source table.</p>
                 </div>
               </div>
               <div class="empty" id="analyzeEmpty">
@@ -1927,6 +1974,45 @@
     <span class="helper" id="bakMultiCount">0 selected</span>
   </div>
 </div>
+
+<dialog class="dialog dialog--sources" id="tsPickDialog" aria-labelledby="tsPickTitle">
+  <div class="dialog-head">
+    <div>
+      <h2 class="dialog-title" id="tsPickTitle">Choose workspaces and semantic models</h2>
+      <p class="helper">Pick workspaces, then check semantic models. Enable all models to include every model in the selected workspaces.</p>
+    </div>
+    <div class="dialog-head-actions">
+      <button class="dialog-close" id="tsPickClose" type="button" aria-label="Close dialog">
+        <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+  </div>
+  <div class="dialog-body ts-pick-body">
+    <div class="ts-pick-column">
+      <label class="tool-field search">
+        <span>Workspaces</span>
+        <input class="input" id="tsWorkspaceSearch" type="search" placeholder="Search workspace" autocomplete="off">
+      </label>
+      <div class="ts-list" id="tsWorkspaceList" role="group" aria-label="Workspaces"></div>
+      <div class="combo-empty" id="tsWorkspaceEmpty" hidden="">No workspaces</div>
+    </div>
+    <div class="ts-pick-column">
+      <label class="check ts-pick-all"><input type="checkbox" id="tsAllDatasets"> <span>All semantic models in selected workspaces</span></label>
+      <label class="tool-field search">
+        <span>Semantic models</span>
+        <input class="input" id="tsDatasetSearch" type="search" placeholder="Search semantic model" autocomplete="off">
+      </label>
+      <div class="ts-list" id="tsDatasetList" role="group" aria-label="Semantic models"></div>
+      <div class="combo-empty" id="tsDatasetEmpty" hidden="">No semantic models</div>
+    </div>
+  </div>
+  <div class="dialog-foot">
+    <span class="helper" id="tsPickCount">0 workspaces · 0 models</span>
+    <div class="spacer"></div>
+    <button class="btn btn-sm" id="tsPickClear" type="button">Clear</button>
+    <button class="btn btn-sm btn-primary" id="tsPickDone" type="button">Apply</button>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-check"></use></svg>

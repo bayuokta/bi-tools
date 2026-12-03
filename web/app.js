@@ -104,6 +104,7 @@ import {
   applyAnalysisZoom,
   copyTextValue
 } from "./js/views/analysis.js";
+import { analysisSourcesInit } from "./js/views/analysis-sources.js";
 import {
   applyReportDefaults,
   batchReports,
@@ -556,6 +557,7 @@ function openFilePicker(start, ext, onChoose) {
     enhanceAllSelects();
     initCompareEvents();
     initBackupEvents();
+    analysisSourcesInit();
     applyTheme(state.theme, false);
     applyMotion(state.motion, false);
     setSource(state.source);
@@ -825,7 +827,7 @@ function openFilePicker(start, ext, onChoose) {
     $("#searchAnalyze").addEventListener("input", function () {
       state.analysisQueries[state.analysisTab] = $("#searchAnalyze").value;
       state.analysisOpen = {};
-      if (state.analysis) analysisRender();
+      if (state.analysisTab === "sources" || state.analysis) analysisRender();
     });
     $("#typeAnalyze").addEventListener("change", function () {
       var value = getSelectValue("typeAnalyze") || "all";
