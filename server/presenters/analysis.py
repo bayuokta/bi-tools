@@ -448,20 +448,20 @@ GROUP_COLUMNS = {
 
 GROUP_ICONS = {
     GROUP_MODEL: "measure",
-    GROUP_INDIRECT: "dependencies",
-    GROUP_CALC_TABLE: "table",
-    GROUP_VISUALS: "page",
+    GROUP_INDIRECT: "indirect",
+    GROUP_CALC_TABLE: "calculatedTable",
+    GROUP_VISUALS: "visual",
     GROUP_VISUAL_FILTERS: "filter",
     GROUP_REPORT_FILTERS: "filter",
-    GROUP_HIERARCHY: "group",
-    GROUP_POWER_QUERY: "query",
+    GROUP_HIERARCHY: "hierarchy",
+    GROUP_POWER_QUERY: "mquery",
     GROUP_DEFAULT_LABEL: "column",
-    GROUP_KEY_COLUMN: "link",
-    GROUP_RELATIONSHIPS: "link",
-    GROUP_SECURITY: "filter",
+    GROUP_KEY_COLUMN: "permission",
+    GROUP_RELATIONSHIPS: "relationship",
+    GROUP_SECURITY: "security",
     GROUP_PAGE_FILTERS: "filter",
-    GROUP_SORTING: "group",
-    GROUP_FIELD_PARAMETERS: "group",
+    GROUP_SORTING: "sort",
+    GROUP_FIELD_PARAMETERS: "fieldParameter",
 }
 
 

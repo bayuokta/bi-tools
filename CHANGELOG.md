@@ -44,6 +44,11 @@ per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
   hanya dipakai measure tak terpakai tampil **Used by unused** di UI dan ekspor,
   barisnya bisa dibuka menjadi grup **Used in artifacts** berisi measure `used_in`,
   dan kolom ID dihapus dari tabel UI (tetap ada di menu details dan ekspor).
+- Ikon baris halaman Analisa dipetakan ulang agar tidak memakai `rows-3` untuk semua
+  objek: kolom `columns-2`, hierarchy `network`, field/M parameter
+  `sliders-horizontal`, bookmark `bookmark`, role/member `users`, security/permission
+  `lock`, sort `arrow-left-right`, M query `workflow`, page `file-text`, calculated
+  table `table-2`, calculation group `layers`, dan model/artifacts `box`.
 
 ## 2026-12-01 - Rilis 0.12.0
 

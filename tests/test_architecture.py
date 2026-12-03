@@ -275,7 +275,7 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn('{ label: "Views", num: true }', js)
         self.assertIn("hidden: Boolean(page.is_hidden)", js)
         self.assertIn("hidden: Boolean(visual.is_hidden)", js)
-        self.assertIn('page: icon("file", "row-ico"', js)
+        self.assertIn('page: icon("file-text", "row-ico"', js)
         self.assertIn("options.hidden && ANALYSIS_ICONS.hidden", js)
         self.assertIn(
             "#analyzeTable td.cell-name{ padding-left:calc(9px + var(--depth, 0) * 16px); }",

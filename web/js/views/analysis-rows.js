@@ -175,8 +175,8 @@ import {
         item: { kind: item.kind, table: data.table || "", name: data.name || "" },
         cells: [
           analysisNameCell(data.name, item.kind === "measure" ? "measure"
-            : (item.kind === "hierarchy" ? "group"
-              : (item.kind === "function" ? "code" : "column")), {
+            : (item.kind === "hierarchy" ? "hierarchy"
+              : (item.kind === "function" ? "function" : "column")), {
             level: 0, toggleId: expandable ? id : "", open: open,
             menu: true
           }),
@@ -455,8 +455,10 @@ import {
       var id = "dax:" + row.kind + ":" + row.table + ":" + row.name;
       var open = analysisIsOpen(id, false);
       var icon = row.kind === "measure" ? "measure"
-        : (row.kind === "function" ? "code"
-          : (row.kind === "table" ? "table" : "column"));
+        : (row.kind === "function" ? "function"
+          : (row.kind === "table"
+            ? (row.type === "Field param. table" ? "fieldParameter" : "calculatedTable")
+            : "column"));
       var item = row.kind === "table"
         ? { kind: "table", table: row.name, name: row.name }
         : {
@@ -529,7 +531,9 @@ import {
       viewRows.push({
         item: item,
         cells: [
-          analysisNameCell(row.name, row.kind === "Table" ? "query" : "code", {
+          analysisNameCell(row.name, row.kind === "Table" ? "table"
+            : (row.kind === "M Query" ? "mquery"
+              : (row.kind === "M Parameter" ? "mparameter" : "function")), {
             level: 0, toggleId: row.expression ? id : "", open: open,
             menu: true
           }),
@@ -595,7 +599,8 @@ import {
         cells: [
           analysisNameCell(
             item.name,
-            item.type === "M Query" ? "query" : "code",
+            item.type === "M Query" ? "mquery"
+              : (item.type === "M Parameter" ? "mparameter" : "function"),
             {
               level: 0, toggleId: canExpand ? id : "", open: open,
               menu: true
@@ -692,7 +697,8 @@ import {
         : (item.severity === "warning" ? "Warning" : "Info");
       var icons = {
         column: "column", measure: "measure", table: "table", report: "report",
-        page: "page", visual: "visual", relationship: "link"
+        page: "page", visual: "visual", relationship: "relationship",
+        function: "function", hierarchy: "hierarchy"
       };
       var isModelItem = item.kind === "column" || item.kind === "measure" ||
         item.kind === "table";
@@ -829,8 +835,8 @@ import {
   }
   export function analysisBestPracticeIcon(kind) {
     var icons = {
-      column: "column", measure: "measure", table: "table", relationship: "link",
-      expression: "code", model: "group"
+      column: "column", measure: "measure", table: "table", relationship: "relationship",
+      expression: "code", model: "model"
     };
     return icons[kind] || "group";
   }
@@ -1086,7 +1092,10 @@ import {
         cells: analysisReportCells(
           analysisNameCell(
             field.field || field.name || "",
-            field.kind === "Measure" ? "measure" : "column",
+            field.kind === "Measure" ? "measure"
+              : (field.kind === "Aggregation" ? "aggregation"
+                : (field.kind === "HierarchyLevel" ? "hierarchy"
+                  : (field.kind === "VisualCalculation" ? "calculation" : "column"))),
             { level: level }
           ),
           field.kind || "Column",
@@ -1293,7 +1302,7 @@ import {
       }
       if (bookmarks.length) {
         var bookmarkGroup = analysisReportGroupRow(
-          "Used in bookmarks", "group", "Type", "Group",
+          "Used in bookmarks", "bookmark", "Type", "Group",
           level + 1, id + ":bookmarks", { defaultOpen: true }
         );
         rows.push(bookmarkGroup.row);
@@ -1309,7 +1318,7 @@ import {
       }
       if (fields.length) {
         var fieldGroup = analysisReportGroupRow(
-          "Artifacts used", "table", "Type", "Table",
+          "Artifacts used", "box", "Type", "Table",
           level + 1, id + ":artifacts", { defaultOpen: true }
         );
         rows.push(fieldGroup.row);
@@ -1441,7 +1450,7 @@ import {
         group: true,
         numCols: [7],
         cells: [
-          analysisNameCell(role.name, "group", {
+          analysisNameCell(role.name, "role", {
             toggleId: groupId,
             open: open,
             level: 0
@@ -1465,7 +1474,7 @@ import {
           id: groupId + ":member:" + (member.member_id || member.name),
           level: 1,
           cells: [
-            analysisNameCell(member.name, "group", { level: 1 }),
+            analysisNameCell(member.name, "member", { level: 1 }),
             "Member",
             "Role " + role.name,
             escapeHtml(member.provider || "—"),
@@ -1485,7 +1494,7 @@ import {
           id: groupId + ":permission:" + (permission.table || ""),
           level: 1,
           cells: [
-            analysisNameCell(permission.table || "—", "table", { level: 1 }),
+            analysisNameCell(permission.table || "—", "permission", { level: 1 }),
             "Table permission",
             "Role " + role.name,
             "RLS",

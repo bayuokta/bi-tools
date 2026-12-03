@@ -52,17 +52,37 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | Peran | Ikon | Muncul untuk |
 |---|---|---|
 | `table` | `table` | Baris tabel |
-| `group` | `rows-3` | Header grup (Measures, Columns, Pages, …) |
-| `column` | `table-columns-split` | Kolom |
+| `group` | `rows-3` | Header grup generik |
+| `column` | `columns-2` | Kolom |
 | `measure` | `sigma` | Measure |
+| `aggregation` | `sigma` | Kolom dengan agregasi visual |
+| `function` | `square-function` | User-defined function |
+| `hierarchy` | `network` | Hierarchy |
+| `fieldParameter` | `sliders-horizontal` | Field parameter |
+| `calculatedTable` | `table-2` | Calculated table |
+| `calculationGroup` | `layers` | Calculation group |
+| `calculation` | `square-function` | Visual/calculation item |
+| `kpi` | `chart-line` | KPI |
 | `link` | `link-2` | Relationship |
+| `relationship` | `link-2` | Relationship |
 | `code` | `code-xml` | Ekspresi DAX |
-| `query` | `database` | M query |
-| `page` | `file` | Halaman report |
+| `query` | `database` | M query / datasource |
+| `datasource` | `database` | Datasource |
+| `mquery` | `workflow` | M query |
+| `mparameter` | `sliders-horizontal` | M parameter |
+| `mstep` | `git-branch` | M step |
+| `page` | `file-text` | Halaman report |
 | `report` | `file-chart-column` | Report |
 | `visual` | `chart-column` | Visual |
 | `filter` | `filter` | Filter report/halaman/visual |
 | `hidden` | `eye-off` | Halaman/visual tersembunyi |
+| `bookmark` | `bookmark` | Bookmark |
+| `role` / `member` | `users` | Role dan member |
+| `permission` / `security` | `lock` | Table permission, RLS/OLS |
+| `sort` | `arrow-left-right` | Sorting |
+| `model` | `box` | Model/artifacts |
+| `usage` | `chart-column` | Grup pemakaian visual |
+| `indirect` | `git-fork` | Indirect references |
 
 ### Menu konteks Analisa — `web/js/views/analysis.js:25–40`
 
@@ -161,7 +181,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 1181 | `table-2` | Empty state Partitions |
 | 1204 | `download` | **Run backup** |
 
-## Daftar lengkap ikon terpasang (52)
+## Daftar lengkap ikon terpasang (53)
 
 <!-- icon-inventory:begin -->
 
@@ -179,7 +199,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `chevron-up` | 2 | index.html:1568; analysis.js:27 |
 | `circle` | 1 | partitions-lineage.js:446 |
 | `code-xml` | 1 | analysis.js:16 |
-| `columns-2` | 1 | index.html:933 |
+| `columns-2` | 2 | index.html:933; analysis-shared.js column |
 | `copy` | 1 | analysis.js:28 |
 | `database` | 3 | analysis.js:17; compare.js:60; partitions-lineage.js:440 |
 | `download` | 4 | index.html:101, 967, 1204; analysis.js:37 |
@@ -189,7 +209,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `file-chart-column` | 1 | analysis.js:19 |
 | `file-code` | 1 | index.html:291 |
 | `file-spreadsheet` | 2 | index.html:275, 283 |
-| `file-text` | 3 | index.html:93, 569; partitions-lineage.js:445 |
+| `file-text` | 4 | index.html:93, 569; partitions-lineage.js:445; analysis-shared.js page |
 | `filter` | 1 | analysis.js:21 |
 | `folder` | 1 | index.html:301 |
 | `git-branch` | 1 | analysis.js:30 |
@@ -213,12 +233,12 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `sliders-horizontal` | 2 | index.html:106, 805 |
 | `square-function` | 2 | analysis.js:29; compare.js:63 |
 | `table` | 4 | analysis.js:11, 35; compare.js:55; partitions-lineage.js:443 |
-| `table-2` | 1 | index.html:1181 |
-| `table-columns-split` | 1 | analysis.js:13 |
+| `table-2` | 2 | index.html:1181; analysis-shared.js calculatedTable |
 | `table-properties` | 1 | analysis.js:32 |
 | `triangle-alert` | 1 | analysis-rows.js status **Used by unused** |
-| `users` | 1 | compare.js:59 |
-| `workflow` | 1 | partitions-lineage.js:441 |
+| `bookmark` | 2 | analysis-shared.js row icon dan menu bookmark |
+| `users` | 3 | compare.js:59; analysis-shared.js role/member |
+| `workflow` | 2 | partitions-lineage.js:441; analysis-shared.js mquery |
 | `x` | 12 | index.html:1591, 1629, 1655, 1675, 1709, 1727, 1813, 1845, 1870, 1889, 1907; analysis-rows.js status **Unused** |
 
 <!-- icon-inventory:end -->
@@ -231,9 +251,9 @@ Edit `web/js/views/analysis.js`:
 
 ```js
 // sebelum
-column: icon("table-columns-split", "row-ico", 1.6),
+column: icon("columns-2", "row-ico", 1.6),
 // sesudah
-column: icon("columns-3", "row-ico", 1.6),
+column: icon("columns-2", "row-ico", 1.6),
 ```
 
 Nama `columns-3` harus sudah ada di sprite. Bila belum, lihat bagian
