@@ -60,6 +60,53 @@ class TableSourceRowsTests(unittest.TestCase):
         self.assertEqual(rows[0]["source_table"], "dbo.Sales")
         self.assertEqual(rows[0]["connector"], "sql")
 
+    def test_odbc_native_query_resolves_variable_sql(self):
+        rows = rows_from_m_queries(
+            [
+                {
+                    "name": "VT00050001",
+                    "kind": "Table",
+                    "source": "import",
+                    "expression": (
+                        'let SqlQuery = "select * from '
+                        '[TSO].[VT00050001_BIC_AZST01_M012]", '
+                        'Source = Odbc.Query("dsn=WarehouseDSN;Pwd=secret", '
+                        "SqlQuery) in Source"
+                    ),
+                },
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_table"], "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertEqual(rows[0]["connector"], "odbc")
+        self.assertNotIn("secret", rows[0]["source_table"])
+        self.assertNotIn("secret", rows[0]["warnings"])
+
+    def test_odbc_native_query_resolves_concatenated_shared_query(self):
+        rows = rows_from_m_queries(
+            [
+                {
+                    "name": "SQL Query",
+                    "kind": "M Query",
+                    "expression": '"""TSO"".""VT00050001_BIC_AZST01_M012"""',
+                },
+                {
+                    "name": "VT00050001",
+                    "kind": "Table",
+                    "source": "import",
+                    "expression": (
+                        'let Source = Odbc.Query("dsn=WarehouseDSN;Pwd=secret", '
+                        '"select * from " & #"SQL Query") in Source'
+                    ),
+                },
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_table"], "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertEqual(rows[0]["connector"], "odbc")
+        self.assertNotIn("secret", rows[0]["source_table"])
+        self.assertNotIn("secret", rows[0]["warnings"])
+
     def test_first_partition_wins_for_incremental_table(self):
         rows = rows_from_m_queries(
             [
