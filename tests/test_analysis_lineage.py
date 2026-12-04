@@ -1678,6 +1678,64 @@ class SourcePathTests(unittest.TestCase):
         self.assertIn("connection:WarehouseDSN", parsed.details)
         self.assertNotIn("secret", " ".join(parsed.details))
 
+    def test_odbc_native_query_resolves_let_variable_sql(self) -> None:
+        parsed = build_m_lineage(
+            "let\n"
+            '    SqlQuery = "select * from ""TSO"".""VT00050001_BIC_AZST01_M012""",\n'
+            '    Source = Odbc.Query("dsn=WarehouseDSN;Pwd=secret", SqlQuery)\n'
+            "in\n"
+            "    Source"
+        )
+
+        self.assertEqual(parsed.origin, "odbc")
+        self.assertEqual(parsed.source_object, "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertTrue(parsed.native_query)
+        self.assertNotIn("secret", " ".join(parsed.details))
+
+    def test_odbc_native_query_resolves_shared_query_sql(self) -> None:
+        parsed = build_m_lineage(
+            "let\n"
+            '    Source = Odbc.Query("dsn=WarehouseDSN", #"SQL Query")\n'
+            "in\n"
+            "    Source",
+            registry={
+                "SQL Query": '"select * from [TSO].[VT00050001_BIC_AZST01_M012]"'
+            },
+        )
+
+        self.assertEqual(parsed.origin, "odbc")
+        self.assertEqual(parsed.source_object, "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertTrue(parsed.native_query)
+
+    def test_odbc_native_query_resolves_concatenated_sql(self) -> None:
+        parsed = build_m_lineage(
+            "let\n"
+            '    Source = Odbc.Query("dsn=WarehouseDSN", '
+            '"select * from " & #"Table Name")\n'
+            "in\n"
+            "    Source",
+            registry={
+                "Table Name": '"""TSO"".""VT00050001_BIC_AZST01_M012"""'
+            },
+        )
+
+        self.assertEqual(parsed.origin, "odbc")
+        self.assertEqual(parsed.source_object, "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertTrue(parsed.native_query)
+
+    def test_odbc_native_query_resolves_parameter_sql(self) -> None:
+        parsed = build_m_lineage(
+            "let\n"
+            '    Source = Odbc.Query("dsn=WarehouseDSN", "select * from " & SqlText)\n'
+            "in\n"
+            "    Source",
+            registry={"SqlText": '"[TSO].[VT00050001_BIC_AZST01_M012]"'},
+        )
+
+        self.assertEqual(parsed.origin, "odbc")
+        self.assertEqual(parsed.source_object, "TSO.VT00050001_BIC_AZST01_M012")
+        self.assertTrue(parsed.native_query)
+
     def test_native_query_keeps_origin_and_parameter_names(self) -> None:
         parsed = build_m_lineage(
             "let\n"

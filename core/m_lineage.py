@@ -768,7 +768,11 @@ def _merge_states(candidates: list[State]) -> State:
 
 
 def _text_part(
-    expr: str, states: dict[str, State], step: str, warnings: list[Warning]
+    expr: str,
+    states: dict[str, State],
+    step: str,
+    warnings: list[Warning],
+    resolver: _Resolver | None = None,
 ) -> str:
     """Teks satu bagian konkatenasi; parameter menjadi placeholder `{Nama}`."""
     value = _strip_outer(strip_comments(expr).strip())
@@ -781,6 +785,10 @@ def _text_part(
         found = states.get(name)
         if found is not None and found.literal_text is not None:
             return found.literal_text
+        if resolver is not None:
+            resolved = resolver.state(name)
+            if resolved is not None and resolved.literal_text is not None:
+                return resolved.literal_text
         return "{" + name + "}"
     return "{" + value + "}"
 
@@ -937,7 +945,7 @@ def _native_parameters(sql: str) -> list[str]:
 
 
 def _query_option_sql(args: list[str]) -> str:
-    """Teks SQL dari record options `[Query="..."]` (literal saja)."""
+    """Ekspresi nilai SQL dari record options `[Query=...]` (belum dievaluasi)."""
     for arg in args:
         value = _strip_outer(arg.strip())
         if not (value.startswith("[") and value.endswith("]")):
@@ -946,9 +954,7 @@ def _query_option_sql(args: list[str]) -> str:
             key, separator, raw = part.partition("=")
             if not separator or key.strip().casefold() != "query":
                 continue
-            raw = raw.strip()
-            if _is_string_literal(raw):
-                return unquote(raw)
+            return raw.strip()
     return ""
 
 
@@ -1409,11 +1415,15 @@ def _apply_connector(
         state.native_query = True
     sql_text = ""
     if spec.query_option:
-        sql_text = _query_option_sql(args)
+        raw_sql = _query_option_sql(args)
+        if raw_sql:
+            sql_text = (
+                _evaluate(raw_sql, states, step, warnings, resolver).literal_text
+                or ""
+            )
     elif 0 <= spec.sql_arg < len(args):
-        raw = _strip_outer(args[spec.sql_arg].strip())
-        if _is_string_literal(raw):
-            sql_text = unquote(raw)
+        sql_state = _evaluate(args[spec.sql_arg], states, step, warnings, resolver)
+        sql_text = sql_state.literal_text or ""
     if sql_text and not state.source_path:
         table = _native_table(sql_text)
         if table:
@@ -1958,7 +1968,8 @@ def _evaluate(
         return State(
             is_table=False,
             literal_text="".join(
-                _text_part(part, states, step, warnings) for part in parts
+                _text_part(part, states, step, warnings, resolver)
+                for part in parts
             ),
         )
 
