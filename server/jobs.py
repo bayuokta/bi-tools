@@ -119,19 +119,36 @@ def format_event(event: str, payload: Any) -> str:
     return f"event: {event}\ndata: {data}\n\n"
 
 
-def stream_events(job: Job, start: int = 0, *, ping: float = 15.0) -> Iterator[str]:
-    """Generator SSE: log baru, lalu state akhir dan ``end``."""
+def stream_events(
+    job: Job,
+    start: int = 0,
+    *,
+    ping: float = 15.0,
+    should_stop: Callable[[], bool] | None = None,
+) -> Iterator[str]:
+    """Generator SSE: log baru, lalu state akhir dan ``end``.
+
+    ``should_stop`` dipakai saat server shutdown agar stream tidak menahan
+    proses; generator berhenti tanpa mengirim ``end``.
+    """
     index = max(0, int(start))
+    last_ping = time.monotonic()
     while True:
+        if should_stop is not None and should_stop():
+            return
         with job.condition:
             lines = job.lines[index:]
             index += len(lines)
             finished = not job.running
             if not lines and not finished:
-                job.condition.wait(ping)
+                job.condition.wait(min(ping, 0.5))
+                if should_stop is not None and should_stop():
+                    return
                 lines = job.lines[index:]
                 index += len(lines)
                 finished = not job.running
+        if lines:
+            last_ping = time.monotonic()
         for offset, line in enumerate(lines):
             yield format_event(
                 "log", {"index": index - len(lines) + offset, "line": line}
@@ -141,7 +158,10 @@ def stream_events(job: Job, start: int = 0, *, ping: float = 15.0) -> Iterator[s
             yield format_event("end", {"status": job.status})
             return
         if not lines:
-            yield ": ping\n\n"
+            now = time.monotonic()
+            if now - last_ping >= ping:
+                last_ping = now
+                yield ": ping\n\n"
 
 
 class JobManager:

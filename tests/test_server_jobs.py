@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from server.app import create_app
 from server.jobs import (
     BusyError,
+    Job,
     JobManager,
     JobNotFound,
     MAX_LOG_LINES,
@@ -114,6 +115,30 @@ class JobManagerTests(unittest.TestCase):
         frame = format_event("log", {"line": "a b"})
         self.assertTrue(frame.startswith("event: log\ndata: "))
         self.assertIn('"line": "a b"', frame)
+
+    def test_stream_events_stops_when_shutdown_requested(self) -> None:
+        job = Job(id="idle", kind="demo")
+        stop = threading.Event()
+        stop.set()
+        self.assertEqual(
+            list(stream_events(job, 0, ping=0.05, should_stop=stop.is_set)), []
+        )
+
+    def test_stream_events_wakes_when_shutdown_arrives(self) -> None:
+        job = Job(id="idle", kind="demo")
+        stop = threading.Event()
+        stream = stream_events(job, 0, ping=10.0, should_stop=stop.is_set)
+        frames: list[str] = []
+
+        def consume() -> None:
+            frames.extend(stream)
+
+        thread = threading.Thread(target=consume, daemon=True)
+        thread.start()
+        stop.set()
+        thread.join(timeout=2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(frames, [])
 
 
 class JobEndpointTests(unittest.TestCase):

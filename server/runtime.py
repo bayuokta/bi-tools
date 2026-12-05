@@ -255,6 +255,13 @@ def run(
 
         import uvicorn
 
+        class LocalServer(uvicorn.Server):
+            """Server yang menutup SSE lebih dulu agar Ctrl+C tidak menggantung."""
+
+            def handle_exit(self, sig, frame):
+                app.state.logs.stop()
+                super().handle_exit(sig, frame)
+
         config = uvicorn.Config(
             app,
             host=DEFAULT_HOST,
@@ -262,9 +269,15 @@ def run(
             log_level="warning",
             log_config=None,
             access_log=False,
+            timeout_graceful_shutdown=5,
         )
-        server = uvicorn.Server(config)
-        app.state.shutdown = lambda: setattr(server, "should_exit", True)
+        server = LocalServer(config)
+
+        def request_shutdown() -> None:
+            app.state.logs.stop()
+            server.should_exit = True
+
+        app.state.shutdown = request_shutdown
 
         write_state(port=chosen, token=token)
         wrote_state = True

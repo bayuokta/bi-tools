@@ -35,8 +35,10 @@ def stream(
 ) -> StreamingResponse:
     """Aliran SSE: ``log`` per baris, lalu ``state`` dan ``end``."""
     job = jobs_of(request).get(job_id)
+    logs = getattr(request.app.state, "logs", None)
+    should_stop = (lambda: logs.stopping) if logs is not None else None
     return StreamingResponse(
-        stream_events(job, index),
+        stream_events(job, index, should_stop=should_stop),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

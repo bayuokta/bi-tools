@@ -36,6 +36,23 @@ class SessionLogTests(unittest.TestCase):
         self.assertIn("WARN|UI|two", first)
         stream.close()
 
+    def test_stop_ends_the_stream(self) -> None:
+        log = SessionLog()
+        log.log("info", "app", "one")
+        stream = log.stream(0, ping=0.01)
+        self.assertIn("one", next(stream))
+        log.stop()
+        self.assertTrue(log.stopping)
+        with self.assertRaises(StopIteration):
+            next(stream)
+
+    def test_stop_wakes_an_idle_stream(self) -> None:
+        log = SessionLog()
+        stream = log.stream(0, ping=10.0)
+        log.stop()
+        with self.assertRaises(StopIteration):
+            next(stream)
+
     def test_request_middleware_logs_status_and_request_id(self) -> None:
         app = FastAPI()
         log = SessionLog()

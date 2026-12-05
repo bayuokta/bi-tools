@@ -225,6 +225,10 @@ class WebSmokeTests(unittest.TestCase):
             ".includes('/api/partitions/state')"
         )
         self.show_view(page, "partisi")
+        page.wait_for_function(
+            "() => (document.getElementById('consoleLog').textContent || '')"
+            ".includes('click')"
+        )
         text = page.text_content("#consoleLog") or ""
         self.assertIn("UI", text)
         self.assertIn("click", text)
