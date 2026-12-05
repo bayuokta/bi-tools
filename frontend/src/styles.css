@@ -892,9 +892,31 @@ code {
   cursor: pointer;
 }
 
+.context-menu [role="menuitem"] {
+  padding: 6px 9px;
+  border-radius: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.context-menu [role="menuitem"][data-highlighted] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .context-menu button:hover {
   background: var(--accent-soft);
   color: var(--text);
+}
+
+.menu-anchor {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
 }
 
 .menu-backdrop {

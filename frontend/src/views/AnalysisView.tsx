@@ -1,4 +1,5 @@
 import { Select } from "../components/Select";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -987,164 +988,157 @@ export function AnalysisView() {
       ) : null}
 
       {menu && menuItem ? (
-        <>
-          <div className="menu-backdrop" onMouseDown={() => setMenu(null)} />
-          <div
-            className="context-menu"
-            role="menu"
-            style={{
-              left: Math.min(menu.x, window.innerWidth - 240),
-              top: Math.min(menu.y, window.innerHeight - 320),
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            {menuItem.groups.length ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  toggleRow(menuItem.key);
-                  setMenu(null);
-                }}
-              >
-                {expanded.has(menuItem.key)
-                  ? "Collapse items below"
-                  : "Expand items below"}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() =>
-                void copyValue(
-                  itemLabel(menuItem.kind, menuItem.table, menuItem.name),
-                  "Name copied",
-                )
-              }
+        <DropdownMenu.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) setMenu(null);
+          }}
+        >
+          <DropdownMenu.Trigger asChild>
+            <span
+              className="menu-anchor"
+              aria-hidden="true"
+              style={{
+                left: Math.min(menu.x, window.innerWidth - 240),
+                top: Math.min(menu.y, window.innerHeight - 320),
+              }}
+            />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              className="context-menu"
+              side="bottom"
+              align="start"
+              sideOffset={2}
+              collisionPadding={8}
+              onContextMenu={(event) => event.preventDefault()}
             >
-              Copy text
-            </button>
-            {menuItem.kind === "table" && supportsItems ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() =>
-                  void copyValue(String(menu.row.name ?? ""), "Table name copied")
+              {menuItem.groups.length ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() => toggleRow(menuItem.key)}
+                >
+                  {expanded.has(menuItem.key)
+                    ? "Collapse items below"
+                    : "Expand items below"}
+                </DropdownMenu.Item>
+              ) : null}
+              <DropdownMenu.Item
+                className="menu-item"
+                onSelect={() =>
+                  void copyValue(
+                    itemLabel(menuItem.kind, menuItem.table, menuItem.name),
+                    "Name copied",
+                  )
                 }
               >
-                Copy table name
-              </button>
-            ) : null}
-            {supportsItems ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  openItem(menu.row, menu.tab);
-                  setMenu(null);
-                }}
-              >
-                {menuItem.kind === "table"
-                  ? "Table details"
-                  : menuItem.kind === "measure"
-                    ? "Measure details"
-                    : menuItem.kind === "column"
-                      ? "Column details"
-                      : "Item details"}
-              </button>
-            ) : null}
-            {String(menu.row.expression ?? "").trim() ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setExpression({
-                    title: itemLabel(
-                      menuItem.kind,
-                      menuItem.table,
-                      menuItem.name,
-                    ),
-                    text: String(menu.row.expression ?? ""),
-                  });
-                  setMenu(null);
-                }}
-              >
-                View expression
-              </button>
-            ) : null}
-            {menuItem.kind === "table" && supportsItems ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const text = mExpressionFor(menuItem.table);
-                  if (!text) {
-                    toast("No M expression found for this table");
-                  } else {
-                    setExpression({
-                      title: `${menuItem.table} · M query`,
-                      text,
-                    });
+                Copy text
+              </DropdownMenu.Item>
+              {menuItem.kind === "table" && supportsItems ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() =>
+                    void copyValue(String(menu.row.name ?? ""), "Table name copied")
                   }
-                  setMenu(null);
-                }}
-              >
-                View M expression
-              </button>
-            ) : null}
-            {supportsItems && (menuItem.kind === "column" || menuItem.kind === "measure") ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setPreview({
-                    kind: menuItem.kind,
-                    table: menuItem.table,
-                    name: menuItem.name,
-                  });
-                  setMenu(null);
-                }}
-              >
-                Preview values
-              </button>
-            ) : null}
-            {supportsItems &&
-            (menuItem.kind === "column" ||
-              menuItem.kind === "measure" ||
-              menuItem.kind === "table") ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setLineage({
-                    kind: menuItem.kind,
-                    table: menuItem.table,
-                    name: menuItem.name,
-                  });
-                  setMenu(null);
-                }}
-              >
-                {menuItem.kind === "table"
-                  ? "Table lineage"
-                  : menuItem.kind === "measure"
-                    ? "Measure lineage"
-                    : "Column lineage"}
-              </button>
-            ) : null}
-            {supportsItems ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  openItem(menu.row, menu.tab, "raw");
-                  setMenu(null);
-                }}
-              >
-                Raw metadata
-              </button>
-            ) : null}
-          </div>
-        </>
+                >
+                  Copy table name
+                </DropdownMenu.Item>
+              ) : null}
+              {supportsItems ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() => openItem(menu.row, menu.tab)}
+                >
+                  {menuItem.kind === "table"
+                    ? "Table details"
+                    : menuItem.kind === "measure"
+                      ? "Measure details"
+                      : menuItem.kind === "column"
+                        ? "Column details"
+                        : "Item details"}
+                </DropdownMenu.Item>
+              ) : null}
+              {String(menu.row.expression ?? "").trim() ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() =>
+                    setExpression({
+                      title: itemLabel(
+                        menuItem.kind,
+                        menuItem.table,
+                        menuItem.name,
+                      ),
+                      text: String(menu.row.expression ?? ""),
+                    })
+                  }
+                >
+                  View expression
+                </DropdownMenu.Item>
+              ) : null}
+              {menuItem.kind === "table" && supportsItems ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() => {
+                    const value = mExpressionFor(menuItem.table);
+                    if (!value) {
+                      toast("No M expression found for this table");
+                    } else {
+                      setExpression({
+                        title: `${menuItem.table} · M query`,
+                        text: value,
+                      });
+                    }
+                  }}
+                >
+                  View M expression
+                </DropdownMenu.Item>
+              ) : null}
+              {supportsItems && (menuItem.kind === "column" || menuItem.kind === "measure") ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() =>
+                    setPreview({
+                      kind: menuItem.kind,
+                      table: menuItem.table,
+                      name: menuItem.name,
+                    })
+                  }
+                >
+                  Preview values
+                </DropdownMenu.Item>
+              ) : null}
+              {supportsItems &&
+              (menuItem.kind === "column" ||
+                menuItem.kind === "measure" ||
+                menuItem.kind === "table") ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() =>
+                    setLineage({
+                      kind: menuItem.kind,
+                      table: menuItem.table,
+                      name: menuItem.name,
+                    })
+                  }
+                >
+                  {menuItem.kind === "table"
+                    ? "Table lineage"
+                    : menuItem.kind === "measure"
+                      ? "Measure lineage"
+                      : "Column lineage"}
+                </DropdownMenu.Item>
+              ) : null}
+              {supportsItems ? (
+                <DropdownMenu.Item
+                  className="menu-item"
+                  onSelect={() => openItem(menu.row, menu.tab, "raw")}
+                >
+                  Raw metadata
+                </DropdownMenu.Item>
+              ) : null}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       ) : null}
 
       {detail && result ? (
