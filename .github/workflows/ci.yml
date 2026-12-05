@@ -37,3 +37,24 @@ jobs:
       - name: Uji
         # 9 uji angka acuan/file contoh di-skip tanpa RUN_*; itu disengaja.
         run: python -m unittest discover -s tests -t .
+
+  frontend:
+    # Hanya berjalan di branch migrasi React.
+    if: ${{ github.base_ref == 'rewrite/react-web' || github.ref_name == 'rewrite/react-web' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instal dependensi frontend
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build

@@ -32,6 +32,11 @@ build/
 dist/
 packaging/Output/
 
+# Frontend (Vite/React)
+node_modules/
+frontend/dist/
+frontend/.vite/
+
 # Editor / OS
 .vscode/
 .idea/
