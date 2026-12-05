@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { Play, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -67,7 +68,7 @@ export function AnalysisPreviewDialog({
       <div className="filter-row">
         <label className="field">
           <span>Rows</span>
-          <select
+          <Select
             value={limit}
             onChange={(event) => setLimit(Number(event.target.value))}
           >
@@ -76,7 +77,7 @@ export function AnalysisPreviewDialog({
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <button
           className="button"

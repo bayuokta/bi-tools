@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -225,7 +226,7 @@ export function PartitionsView() {
             </div>
             <label className="field">
               <span>Workspace</span>
-              <select
+              <Select
                 value={workspaceId}
                 onChange={(event) => {
                   setWorkspaceId(event.target.value);
@@ -240,11 +241,11 @@ export function PartitionsView() {
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>Semantic model</span>
-              <select
+              <Select
                 value={datasetId}
                 onChange={(event) => {
                   setDatasetId(event.target.value);
@@ -261,7 +262,7 @@ export function PartitionsView() {
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <div className="card-actions">
               <button
@@ -286,7 +287,7 @@ export function PartitionsView() {
             </div>
             <label className="field">
               <span>Refresh type</span>
-              <select
+              <Select
                 value={refreshType}
                 onChange={(event) => setRefreshType(event.target.value)}
               >
@@ -295,7 +296,7 @@ export function PartitionsView() {
                     {value}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>Type {state.data.confirmation} to confirm</span>

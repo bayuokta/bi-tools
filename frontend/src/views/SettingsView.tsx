@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Database,
@@ -431,13 +432,13 @@ export function SettingsView() {
             </div>
             <label className="field">
               <span>Theme</span>
-              <select
+              <Select
                 value={uiTheme}
                 onChange={(event) => setUiTheme(event.target.value)}
               >
                 <option value="dark">Dark</option>
                 <option value="light">Light</option>
-              </select>
+              </Select>
             </label>
             <Check label="Enable motion" checked={motion} onChange={setMotion} />
             <Check
@@ -472,7 +473,7 @@ export function SettingsView() {
             </div>
             <label className="field">
               <span>Local scope</span>
-              <select
+              <Select
                 value={scopeLocal}
                 onChange={(event) => setScopeLocal(event.target.value)}
               >
@@ -481,11 +482,11 @@ export function SettingsView() {
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>Service scope</span>
-              <select
+              <Select
                 value={scopeService}
                 onChange={(event) => setScopeService(event.target.value)}
               >
@@ -494,18 +495,18 @@ export function SettingsView() {
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>Active sub-tab</span>
-              <select
+              <Select
                 value={activeTab}
                 onChange={(event) => setActiveTab(event.target.value)}
               >
                 <option value="local">Local</option>
                 <option value="service">Service</option>
                 <option value="tsd">Generate TSD</option>
-              </select>
+              </Select>
             </label>
             <Field
               label="Output folder"

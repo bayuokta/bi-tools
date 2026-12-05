@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -13,6 +14,7 @@ import {
   fetchAnalysisDatasets,
   fetchAnalysisSnapshot,
   fetchAnalysisState,
+  saveAnalysisPreferences,
 } from "../api/endpoints";
 import type {
   AnalysisItemKind,
@@ -223,6 +225,24 @@ const TAB_ORDER = [
 const TAB_LIST = [...TABS].sort(
   (left, right) => TAB_ORDER.indexOf(left.id) - TAB_ORDER.indexOf(right.id),
 );
+
+const TYPE_FILTERS: Array<[string, string]> = [
+  ["all", "All types"],
+  ["columns", "Columns"],
+  ["measures", "Measure"],
+  ["hierarchies", "Hierarchies"],
+  ["functions", "Functions"],
+];
+
+function matchesTypeFilter(row: AnalysisRow, filter: string): boolean {
+  if (filter === "all") return true;
+  const type = String(row.type ?? "").toLowerCase();
+  if (filter === "columns") return type.includes("column");
+  if (filter === "measures") return type.includes("measure");
+  if (filter === "hierarchies") return type === "hierarchy";
+  if (filter === "functions") return type.includes("function");
+  return true;
+}
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -459,7 +479,7 @@ export function AnalysisView() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [tab, setTab] = useState<TabId>("all");
   const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{
@@ -509,6 +529,11 @@ export function AnalysisView() {
     setIncludeReports(Boolean(settings.include_reports ?? true));
     setIncludeOther(Boolean(settings.include_other_workspaces ?? true));
     setIncludePersonal(Boolean(settings.include_personal ?? false));
+    const objectFilter = String(settings.object_filter ?? "all");
+    setTypeFilter(
+      TYPE_FILTERS.some(([value]) => value === objectFilter) ? objectFilter : "all",
+    );
+    setUnusedOnly(Boolean(settings.unused_only ?? false));
   }, [state.data]);
 
   useEffect(() => {
@@ -539,23 +564,14 @@ export function AnalysisView() {
   }, [runner.jobId, runner.snapshot?.result, runner.snapshot?.status]);
 
   const config = TABS.find((item) => item.id === tab) ?? TABS[0];
-  const typeOptions = useMemo(() => {
-    if (!result) return [] as string[];
-    const values = new Set<string>();
-    for (const row of rowsFor(result, tab)) {
-      const value = String(row.type ?? "").trim();
-      if (value) values.add(value);
-    }
-    return [...values].sort((left, right) => left.localeCompare(right));
-  }, [result, tab]);
   const rows = useMemo(() => {
     if (!result) return [];
     let all = rowsFor(result, tab);
     if (unusedOnly) {
       all = all.filter((row) => String(row.status ?? "") === "Unused");
     }
-    if (typeFilter) {
-      all = all.filter((row) => String(row.type ?? "") === typeFilter);
+    if (typeFilter !== "all") {
+      all = all.filter((row) => matchesTypeFilter(row, typeFilter));
     }
     const term = query.trim().toLowerCase();
     if (!term) return all;
@@ -700,7 +716,7 @@ export function AnalysisView() {
 
       {state.data ? (
         <div className="card-grid">
-          <article className="card card-wide">
+          <article className="card card-wide source-panel">
             <div className="card-head">
               Source &amp; options
               <span className="card-head-spacer" />
@@ -712,7 +728,7 @@ export function AnalysisView() {
             <div className="filter-row">
               <label className="field">
                 <span>Workspace</span>
-                <select
+                <Select
                   value={workspaceId}
                   onChange={(event) => {
                     setWorkspaceId(event.target.value);
@@ -720,17 +736,17 @@ export function AnalysisView() {
                     setResult(null);
                   }}
                 >
-                  <option value="">Choose a workspace</option>
+                  <option value="">Choose a workspace…</option>
                   {state.data.workspaces.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="field grow">
                 <span>Semantic model</span>
-                <select
+                <Select
                   value={datasetId}
                   onChange={(event) => {
                     setDatasetId(event.target.value);
@@ -739,14 +755,14 @@ export function AnalysisView() {
                   disabled={!workspaceId || datasets.isLoading}
                 >
                   <option value="">
-                    {datasets.isLoading ? "Loading..." : "Choose a semantic model"}
+                    {datasets.isLoading ? "Loading..." : "Choose a semantic model…"}
                   </option>
                   {(datasets.data?.datasets ?? []).map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <button
                 className="button"
@@ -807,13 +823,13 @@ export function AnalysisView() {
               label="Unused columns"
               value={totals?.unused_columns ?? "—"}
               hint="No visual or model reference"
-              tone={totals?.unused_columns ? "warn" : undefined}
+              tone="warn"
             />
             <Stat
               label="Unused measures"
               value={totals?.unused_measures ?? "—"}
               hint="Not referenced"
-              tone={totals?.unused_measures ? "warn" : undefined}
+              tone="warn"
             />
             <Stat
               label="Reports & pages"
@@ -858,30 +874,36 @@ export function AnalysisView() {
               </label>
               <label className="field">
                 <span>Type</span>
-                <select
+                <Select
                   value={typeFilter}
-                  onChange={(event) => setTypeFilter(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setTypeFilter(value);
+                    void saveAnalysisPreferences({ object_filter: value });
+                  }}
                 >
-                  <option value="">All types</option>
-                  {typeOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
+                  {TYPE_FILTERS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="check result-unused">
                 <input
                   type="checkbox"
                   checked={unusedOnly}
-                  onChange={(event) => setUnusedOnly(event.target.checked)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setUnusedOnly(checked);
+                    void saveAnalysisPreferences({ unused_only: checked });
+                  }}
                 />
                 <span>Unused only</span>
               </label>
               <button
                 className="button"
                 type="button"
-                disabled={!result || !rows.some((row) => usageGroups(row).length)}
                 onClick={() => setExpanded(new Set(rows.map((row) => rowKey(row, tab))))}
               >
                 Expand
@@ -889,7 +911,6 @@ export function AnalysisView() {
               <button
                 className="button"
                 type="button"
-                disabled={!expanded.size}
                 onClick={() => setExpanded(new Set())}
               >
                 Collapse

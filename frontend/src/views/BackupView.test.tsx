@@ -114,18 +114,21 @@ describe("BackupView", () => {
 
     expect(await screen.findByText("Restore source")).toBeInTheDocument();
     expect(
-      await screen.findByRole("option", { name: /Model · Demo model/ }),
+      await screen.findByText(/Model · Demo model/, { selector: "option" }),
     ).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Backup file"), {
-      target: { value: FILE.path },
-    });
-    fireEvent.change(screen.getByLabelText("Target workspace"), {
-      target: { value: "11111111-1111-1111-1111-111111111111" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /Choose a backup file/ }));
+    fireEvent.click(
+      await screen.findByRole("option", { name: /Model · Demo model/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Choose a workspace/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Demo (11111111)" }));
     fireEvent.click(screen.getByLabelText("Overwrite existing item"));
 
     expect(await screen.findByLabelText("Target item")).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Choose a semantic model/ }),
+    );
     expect(
       await screen.findByRole("option", { name: /Demo model \(22222222\)/ }),
     ).toBeInTheDocument();

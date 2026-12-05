@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalysisResult, AnalysisState } from "../api/types";
@@ -228,14 +228,12 @@ describe("AnalysisView", () => {
     renderAnalysis();
     await screen.findByText("Demo (11111111)");
 
-    fireEvent.change(screen.getByLabelText("Workspace"), {
-      target: { value: "11111111-1111-1111-1111-111111111111" },
-    });
-    const model = await screen.findByLabelText("Semantic model");
-    await waitFor(() =>
-      expect(screen.getByRole("option", { name: "Demo model" })).toBeInTheDocument(),
+    fireEvent.click(screen.getByRole("button", { name: /Choose a workspace/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Demo (11111111)" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Choose a semantic model/ }),
     );
-    fireEvent.change(model, { target: { value: "ds" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Demo model" }));
 
     expect(await screen.findByRole("button", { name: "Customer" })).toBeInTheDocument();
 

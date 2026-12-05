@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
@@ -326,17 +327,17 @@ export function TsdView() {
             <div className="filter-row">
               <label className="field">
                 <span>Source</span>
-                <select value={source} onChange={(event) => setSource(event.target.value)}>
+                <Select value={source} onChange={(event) => setSource(event.target.value)}>
                   <option value="local">Local .pbix</option>
                   <option value="service">Power BI Service</option>
-                </select>
+                </Select>
               </label>
               <label className="field">
                 <span>Scope</span>
-                <select value={scope} onChange={(event) => setScope(event.target.value)}>
+                <Select value={scope} onChange={(event) => setScope(event.target.value)}>
                   <option value="both">Report + semantic model</option>
                   <option value="report">Report only</option>
-                </select>
+                </Select>
               </label>
               <label className="field grow">
                 <span>Output folder</span>
@@ -357,14 +358,14 @@ export function TsdView() {
                 </label>
                 <label className="field">
                   <span>Desktop instance</span>
-                  <select value={port} onChange={(event) => setPort(event.target.value)}>
+                  <Select value={port} onChange={(event) => setPort(event.target.value)}>
                     <option value="">Choose an instance</option>
                     {(instances.data?.instances ?? []).map((item) => (
                       <option key={item.port} value={String(item.port)}>
                         {item.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
             ) : (
@@ -372,7 +373,7 @@ export function TsdView() {
                 <div className="filter-row">
                   <label className="field">
                     <span>Report workspace</span>
-                    <select
+                    <Select
                       value={reportWorkspace}
                       onChange={(event) => {
                         setReportWorkspace(event.target.value);
@@ -385,11 +386,11 @@ export function TsdView() {
                           {item.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="field grow">
                     <span>Report</span>
-                    <select value={reportId} onChange={(event) => setReportId(event.target.value)}>
+                    <Select value={reportId} onChange={(event) => setReportId(event.target.value)}>
                       <option value="">
                         {reportContents.isLoading ? "Loading..." : "Choose a report"}
                       </option>
@@ -398,13 +399,13 @@ export function TsdView() {
                           {reportLabel(item)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 </div>
                 <div className="filter-row">
                   <label className="field">
                     <span>Model workspace</span>
-                    <select
+                    <Select
                       value={modelWorkspace}
                       onChange={(event) => {
                         setModelWorkspace(event.target.value);
@@ -417,11 +418,11 @@ export function TsdView() {
                           {item.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="field grow">
                     <span>Semantic model</span>
-                    <select
+                    <Select
                       value={datasetId}
                       onChange={(event) => setDatasetId(event.target.value)}
                       disabled={!modelWorkspace || modelContents.isLoading}
@@ -434,7 +435,7 @@ export function TsdView() {
                           {item.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 </div>
               </>
@@ -504,23 +505,23 @@ export function TsdView() {
             </label>
             <label className="field">
               <span>Scope</span>
-              <select value={shotScope} onChange={(event) => setShotScope(event.target.value)}>
+              <Select value={shotScope} onChange={(event) => setShotScope(event.target.value)}>
                 {(tsdState.data.scopes ?? []).map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="field">
               <span>Scale</span>
-              <select value={shotScale} onChange={(event) => setShotScale(event.target.value)}>
+              <Select value={shotScale} onChange={(event) => setShotScale(event.target.value)}>
                 {(tsdState.data.scales ?? []).map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="check">
               <input type="checkbox" checked={shotMobile} onChange={(event) => setShotMobile(event.target.checked)} />

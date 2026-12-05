@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, Play, RotateCcw, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -130,7 +131,7 @@ export function RestorePanel({
         <div className="filter-row">
           <label className="field grow">
             <span>Backup file</span>
-            <select
+            <Select
               value={filePath}
               onChange={(event) => {
                 setFilePath(event.target.value);
@@ -143,11 +144,11 @@ export function RestorePanel({
                   {fileLabel(row)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="field grow">
             <span>Target workspace</span>
-            <select
+            <Select
               value={workspaceId}
               onChange={(event) => {
                 setWorkspaceId(event.target.value);
@@ -160,13 +161,13 @@ export function RestorePanel({
                   {row.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         {overwrite ? (
           <label className="field">
             <span>Target item</span>
-            <select
+            <Select
               value={targetId}
               onChange={(event) => setTargetId(event.target.value)}
               disabled={!workspaceId || restoreState.isLoading}
@@ -183,7 +184,7 @@ export function RestorePanel({
                   {row.name} ({row.id.slice(0, 8)})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
         <div className="filter-row">

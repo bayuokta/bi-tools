@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   Background,
@@ -440,14 +441,14 @@ export function LineageView() {
                 </button>
                 <label className="field">
                   <span>Node type</span>
-                  <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+                  <Select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
                     <option value="">All types</option>
                     {state.data.node_types.map((item) => (
                       <option key={item} value={item}>
                         {item}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
               {searchError ? <p className="error-text">{searchError}</p> : null}
@@ -476,20 +477,20 @@ export function LineageView() {
                 <span className="card-head-spacer" />
                 <label className="inline-field">
                   <span>Direction</span>
-                  <select value={direction} onChange={(event) => changeDirection(event.target.value)}>
+                  <Select value={direction} onChange={(event) => changeDirection(event.target.value)}>
                     <option value="upstream">Upstream</option>
                     <option value="downstream">Downstream</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="inline-field">
                   <span>Depth</span>
-                  <select value={depth} onChange={(event) => changeDepth(Number(event.target.value))}>
+                  <Select value={depth} onChange={(event) => changeDepth(Number(event.target.value))}>
                     {[1, 2, 3, 4, 5, 6, 8, 10, 15].map((value) => (
                       <option key={value} value={value}>
                         {value}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
               {error ? <p className="error-text">{error}</p> : null}

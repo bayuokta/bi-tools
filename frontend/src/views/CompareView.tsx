@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
@@ -123,7 +124,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
       </div>
       <label className="field">
         <span>Source type</span>
-        <select
+        <Select
           value={side.type}
           onChange={(event) => {
             if (event.target.value === "desktop") {
@@ -140,14 +141,14 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
         >
           <option value="dataset">Workspace semantic model</option>
           <option value="desktop">Power BI Desktop</option>
-        </select>
+        </Select>
       </label>
 
       {side.type === "dataset" ? (
         <>
           <label className="field">
             <span>Workspace</span>
-            <select
+            <Select
               value={workspaceId}
               onChange={(event) => {
                 const workspace = state.workspaces.find(
@@ -168,11 +169,11 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="field">
             <span>Semantic model</span>
-            <select
+            <Select
               value={side.dataset_id ?? ""}
               disabled={!workspaceId || datasets.isLoading}
               onChange={(event) => {
@@ -194,7 +195,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
                   {item.label || item.name || item.id}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {workspaceId ? (
             <div className="card-actions">
@@ -216,7 +217,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
         <>
           <label className="field">
             <span>Desktop instance</span>
-            <select
+            <Select
               value={instanceValue}
               onChange={(event) => {
                 const [port, catalog] = event.target.value.split("|");
@@ -233,7 +234,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <p className="helper">
             {state.instance_hint || "Open a .pbix file in Power BI Desktop."}
@@ -511,7 +512,7 @@ export function CompareView() {
                 <div className="filter-row">
                   <label className="field">
                     <span>Status</span>
-                    <select
+                    <Select
                       value={statusFilter}
                       onChange={(event) => setStatusFilter(event.target.value)}
                     >
@@ -521,11 +522,11 @@ export function CompareView() {
                           {label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="field">
                     <span>Type</span>
-                    <select
+                    <Select
                       value={typeFilter}
                       onChange={(event) => setTypeFilter(event.target.value)}
                     >
@@ -535,7 +536,7 @@ export function CompareView() {
                           {value}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="field">
                     <span>Search</span>

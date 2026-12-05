@@ -46,7 +46,7 @@ describe("CompareView", () => {
 
     expect(await screen.findByText("Compare model")).toBeInTheDocument();
     expect(
-      (await screen.findAllByRole("option", { name: "Demo (11111111)" })).length,
+      (await screen.findAllByText("Demo (11111111)", { selector: "option" })).length,
     ).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Measures")).toBeInTheDocument();
     expect(screen.getByText("Run comparison")).toBeInTheDocument();

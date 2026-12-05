@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   Archive,
@@ -153,7 +154,7 @@ export function BackupView() {
             </div>
             <label className="field">
               <span>Workspace</span>
-              <select
+              <Select
                 value={workspaceId}
                 onChange={(event) => {
                   setWorkspaceId(event.target.value);
@@ -166,7 +167,7 @@ export function BackupView() {
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {state.data.hint ? <p className="helper">{state.data.hint}</p> : null}
             {items.error ? (

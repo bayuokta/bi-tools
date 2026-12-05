@@ -243,6 +243,12 @@ export function fetchAnalysisState(): Promise<AnalysisState> {
   return api.get<AnalysisState>("/api/analysis/state");
 }
 
+export function saveAnalysisPreferences(
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  return api.post<Record<string, unknown>>("/api/analysis/preferences", payload);
+}
+
 export function fetchAnalysisSnapshot(
   datasetId: string,
 ): Promise<{ result: AnalysisResult | null }> {

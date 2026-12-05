@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   Background,
@@ -383,17 +384,17 @@ export function AnalysisLineageDialog({
       <div className="filter-row al-toolbar">
         <label className="inline-field">
           <span>Direction</span>
-          <select value={direction} onChange={(event) => setDirection(event.target.value)}>
+          <Select value={direction} onChange={(event) => setDirection(event.target.value)}>
             {DIRECTIONS.map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="inline-field">
           <span>Depth</span>
-          <select
+          <Select
             value={depth}
             onChange={(event) => setDepth(Number(event.target.value))}
           >
@@ -402,18 +403,18 @@ export function AnalysisLineageDialog({
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {kind !== "table" ? (
           <label className="inline-field">
             <span>Category</span>
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <Select value={category} onChange={(event) => setCategory(event.target.value)}>
               {CATEGORIES.map(([value, text]) => (
                 <option key={value} value={value}>
                   {text}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
         <span className="card-head-spacer" />
@@ -434,13 +435,13 @@ export function AnalysisLineageDialog({
         {view === "outline" ? (
           <label className="inline-field">
             <span>Mode</span>
-            <select
+            <Select
               value={outlineMode}
               onChange={(event) => setOutlineMode(event.target.value)}
             >
               <option value="compact">Compact</option>
               <option value="full">Full</option>
-            </select>
+            </Select>
           </label>
         ) : null}
         <button
