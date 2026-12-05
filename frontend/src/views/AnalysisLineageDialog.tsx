@@ -1,4 +1,5 @@
 import { s } from "../styles/classes";
+import { layoutAnalysisLineage } from "../lineage/layout";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -370,9 +371,52 @@ export function AnalysisLineageDialog({
   const payload = query.data;
   const selected = payload?.nodes.find((node) => node.id === selectedId) ?? null;
 
+  const [graphPayload, setGraphPayload] = useState(payload ?? null);
+  const [layoutFallback, setLayoutFallback] = useState(false);
+
   useEffect(() => {
     if (!payload) return;
     setSelectedId(String(payload.seed.id || ""));
+  }, [payload]);
+
+  useEffect(() => {
+    if (!payload) return;
+    let cancelled = false;
+    setLayoutFallback(false);
+    setGraphPayload(null);
+    void layoutAnalysisLineage(payload)
+      .then((layout) => {
+        if (cancelled) return;
+        if (!layout) {
+          setGraphPayload(payload);
+          setLayoutFallback(true);
+          return;
+        }
+        setGraphPayload({
+          ...payload,
+          nodes: payload.nodes.map((node) => ({
+            ...node,
+            ...(layout.positions.get(node.id) ?? {}),
+          })),
+          groups: payload.groups.map((group) => ({
+            ...group,
+            ...(layout.groups.get(group.id) ?? {}),
+          })),
+          artifacts: payload.artifacts.map((artifact) => ({
+            ...artifact,
+            ...(layout.artifacts.get(artifact.id) ?? {}),
+          })),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGraphPayload(payload);
+          setLayoutFallback(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [payload]);
 
   return (
@@ -479,13 +523,22 @@ export function AnalysisLineageDialog({
 
           {view === "graph" ? (
             <div className={s("al-canvas")}>
+              {layoutFallback ? (
+                <p className={s("helper")}>
+                  Client layout could not keep groups consistent; the server layout is shown.
+                </p>
+              ) : null}
+              {graphPayload ? (
               <ReactFlowProvider>
                 <LineageCanvas
-                  payload={payload}
+                  payload={graphPayload}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
                 />
               </ReactFlowProvider>
+              ) : (
+                <p className={s("muted")}>Computing layout...</p>
+              )}
             </div>
           ) : (
             <div className={s("al-outline")}>

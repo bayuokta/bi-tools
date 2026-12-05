@@ -527,6 +527,70 @@ export type AnalysisItemKind =
   | "function"
   | "hierarchy";
 
+export interface AnalysisReportField {
+  table: string;
+  field: string;
+  kind: string;
+  order?: number;
+}
+
+export interface AnalysisReportFilter {
+  name: string;
+  type: string;
+  detail?: string;
+  columns?: AnalysisReportField[];
+  fields?: AnalysisReportField[];
+}
+
+export interface AnalysisReportVisual {
+  visual_id: string;
+  parent_id: string;
+  visual_type: string;
+  visual_title: string;
+  is_group: boolean;
+  is_hidden: boolean;
+  is_broken: boolean;
+  order_index: number;
+  fields?: AnalysisReportField[];
+  filters?: AnalysisReportFilter[];
+  bookmarks?: string[];
+}
+
+export interface AnalysisReportPage {
+  page_id: string;
+  page_name: string;
+  is_hidden: boolean;
+  order_index: number;
+  visual_count: number;
+  container_count: number;
+  field_count: number;
+  broken_visuals?: number;
+  visuals: AnalysisReportVisual[];
+  page_filters: AnalysisReportFilter[];
+  bookmarks: string[];
+}
+
+export interface AnalysisReportBookmark {
+  name: string;
+  group?: string;
+  page_id?: string;
+  page_name?: string;
+  visuals?: string[];
+  attributes?: Array<{ name: string; value: string }>;
+}
+
+export interface AnalysisReportDetail {
+  report_id: string;
+  page_count: number;
+  visual_count: number;
+  container_count: number;
+  broken_visuals: number;
+  pages: AnalysisReportPage[];
+  report_filters: AnalysisReportFilter[];
+  bookmarks: AnalysisReportBookmark[];
+  unresolved: unknown[];
+}
+
 export interface AnalysisDetailsPayload {
   details: Record<string, unknown>;
 }

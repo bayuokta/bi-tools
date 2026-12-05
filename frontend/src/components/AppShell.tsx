@@ -4,6 +4,7 @@ import { Suspense, lazy } from "react";
 import { ConsoleDock } from "../components/ConsoleDock";
 import { Sidebar } from "../components/Sidebar";
 import { Toast } from "../components/Toast";
+import { TooltipProvider } from "../components/Tooltip";
 import { useAppStore, type View } from "../state/app";
 import { PlaceholderView } from "../views/PlaceholderView";
 
@@ -53,6 +54,7 @@ export function AppShell() {
   const view = useAppStore((state) => state.view);
 
   return (
+    <TooltipProvider>
     <div className={s("app-shell")} data-testid="app-shell">
       <Sidebar />
       <div className={s("workspace")} data-testid="workspace">
@@ -83,5 +85,6 @@ export function AppShell() {
       <ConsoleDock />
       <Toast />
     </div>
+    </TooltipProvider>
   );
 }

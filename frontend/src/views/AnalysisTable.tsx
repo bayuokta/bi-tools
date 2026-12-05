@@ -8,20 +8,26 @@ import {
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  BarChart3,
+  Bookmark,
   ChevronDown,
   ChevronRight,
   Circle,
   Columns2,
   Copy,
+  FileText,
+  Filter,
   GitCompare,
   ListTree,
   MoreVertical,
+  PanelTop,
   Sigma,
   Table2,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import type { AnalysisRow } from "../api/types";
+import { Tooltip } from "../components/Tooltip";
 import { rowKey, usageGroups } from "./analysis-utils";
 
 interface Column {
@@ -29,6 +35,7 @@ interface Column {
   label: string;
   num?: boolean;
   width?: string;
+  hint?: string;
 }
 
 interface DisplayItem {
@@ -59,7 +66,11 @@ function rowExpression(row: AnalysisRow, tab: string): string {
 }
 
 function rowHasDetails(row: AnalysisRow, tab: string): boolean {
-  return usageGroups(row).length > 0 || Boolean(rowExpression(row, tab));
+  return (
+    Boolean(row.__has_children) ||
+    usageGroups(row).length > 0 ||
+    Boolean(rowExpression(row, tab))
+  );
 }
 
 function sizeText(value: unknown): string {
@@ -118,6 +129,11 @@ function typeIcon(row: AnalysisRow, tab: string) {
   if (label.includes("measure")) return <Sigma size={13} />;
   if (label.includes("hierarchy")) return <ListTree size={13} />;
   if (label.includes("relationship")) return <GitCompare size={13} />;
+  if (label.includes("report")) return <FileText size={13} />;
+  if (label.includes("page")) return <PanelTop size={13} />;
+  if (label.includes("visual")) return <BarChart3 size={13} />;
+  if (label.includes("filter")) return <Filter size={13} />;
+  if (label.includes("bookmark")) return <Bookmark size={13} />;
   if (label.includes("table")) return <Table2 size={13} />;
   if (label.includes("column") || label === "column") return <Columns2 size={13} />;
   return <Circle size={11} />;
@@ -193,7 +209,9 @@ export function AnalysisTable({
   onMenu: (event: React.MouseEvent, row: AnalysisRow, tab: string) => void;
   interactive: boolean;
 }) {
+  const isTree = tab === "report";
   const [sorting, setSorting] = useState<SortingState>(() => {
+    if (isTree) return [];
     const key = columns.some((column) => column.key === "size") ? "size" : columns[0]?.key;
     return key ? [{ id: key, desc: true }] : [];
   });
@@ -213,11 +231,16 @@ export function AnalysisTable({
           const hasDetails = rowHasDetails(row, tab);
           const key = rowKey(row, tab);
           const isOpen = expanded.has(key);
+          const indent = Number(row.level ?? 0);
           return (
-            <span className={s("row-name")}>
+            <span
+              className={s("row-name")}
+              style={indent ? { paddingLeft: `${indent * 16}px` } : undefined}
+            >
               {hasDetails ? (
                 <button
                   className={s("row-toggle")}
+                  data-testid="row-toggle"
                   type="button"
                   aria-expanded={isOpen}
                   aria-label={isOpen ? "Collapse row" : "Expand row"}
@@ -235,7 +258,7 @@ export function AnalysisTable({
                 type="button"
                 title={valueText(row[column.key])}
                 onClick={() => onOpen(row, tab)}
-                disabled={!interactive}
+                disabled={!interactive || Boolean(row.tree_header)}
               >
                 {valueText(row[column.key])}
               </button>
@@ -251,6 +274,9 @@ export function AnalysisTable({
               </button>
             </span>
           );
+        }
+        if (row.tree_header && column.key !== firstKey) {
+          return "";
         }
         if (column.key === "type" || column.key === "type_label") {
           return typeLabel(row, tab);
@@ -372,15 +398,23 @@ export function AnalysisTable({
             <tr key={headerGroup.id}>
               {headerGroup.headers.map((header) => {
                 const config = columns.find((item) => item.key === header.column.id);
-                const sorted = header.column.getIsSorted();
+                const sorted = isTree ? false : header.column.getIsSorted();
                 return (
                   <th
                     key={header.id}
                     className={s(config?.num ? "num" : "")}
-                    onClick={header.column.getToggleSortingHandler()}
+                    onClick={
+                      isTree ? undefined : header.column.getToggleSortingHandler()
+                    }
                   >
                     <span className={s("th-label")}>
-                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      {config?.hint ? (
+                        <Tooltip label={config.hint}>
+                          <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                        </Tooltip>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
                       {sorted ? (
                         <span className={s("sort-mark")}>{sorted === "asc" ? "▲" : "▼"}</span>
                       ) : null}
@@ -449,9 +483,13 @@ export function AnalysisTable({
                 key={item.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
-                className={s(statusClass(
-                  tableRow.original.status ?? tableRow.original.status_label,
-                ))}
+                className={s(
+                  statusClass(
+                    tableRow.original.status ?? tableRow.original.status_label,
+                  ),
+                  tableRow.original.tree_header ? "is-tree-header" : "",
+                  tableRow.original.is_broken ? "is-broken" : "",
+                )}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   onMenu(event, tableRow.original, tab);

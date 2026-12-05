@@ -2,6 +2,7 @@ import { api } from "./client";
 import type {
   AnalysisDetailsPayload,
   AnalysisLineagePayload,
+  AnalysisReportDetail,
   AnalysisResult,
   AnalysisState,
   BackupItems,
@@ -259,6 +260,21 @@ export function fetchAnalysisSnapshot(
 
 export function runAnalysis(payload: Record<string, unknown>): Promise<{ job_id: string }> {
   return api.post<{ job_id: string }>("/api/analysis/run", payload);
+}
+
+export function fetchAnalysisReportDetail(payload: {
+  dataset_id: string;
+  report_id: string;
+  page_id?: string;
+}): Promise<AnalysisReportDetail> {
+  const params = new URLSearchParams({
+    dataset_id: payload.dataset_id,
+    report_id: payload.report_id,
+  });
+  if (payload.page_id) params.set("page_id", payload.page_id);
+  return api.get<AnalysisReportDetail>(
+    `/api/analysis/report-detail?${params.toString()}`,
+  );
 }
 
 export function exportAnalysis(payload: {

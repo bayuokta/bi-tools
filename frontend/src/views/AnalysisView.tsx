@@ -11,12 +11,14 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
   exportAnalysis,
   fetchAnalysisDatasets,
+  fetchAnalysisReportDetail,
   fetchAnalysisSnapshot,
   fetchAnalysisState,
   saveAnalysisPreferences,
 } from "../api/endpoints";
 import type {
   AnalysisItemKind,
+  AnalysisReportDetail,
   AnalysisResult,
   AnalysisRow,
 } from "../api/types";
@@ -27,6 +29,7 @@ import { toast } from "../state/toast";
 import { AnalysisItemDialog } from "./AnalysisItemDialog";
 import { AnalysisPreviewDialog } from "./AnalysisPreviewDialog";
 import { AnalysisTable } from "./AnalysisTable";
+import { reportTreeRows } from "./analysis-report-tree";
 import {
   daxRows,
   itemKind,
@@ -61,6 +64,7 @@ interface Column {
   label: string;
   num?: boolean;
   width?: string;
+  hint?: string;
 }
 
 interface TabConfig {
@@ -113,8 +117,19 @@ const TABS: TabConfig[] = [
       { key: "cross", label: "Cross filter", width: "7%" },
       { key: "cardinality", label: "Cardinality", width: "7%" },
       { key: "status", label: "Status", width: "9%" },
-      { key: "auto", label: "Auto created", width: "7%" },
-      { key: "used", label: "DAX uses", num: true, width: "6%" },
+      {
+        key: "auto",
+        label: "Auto created",
+        width: "7%",
+        hint: "RelationshipIsAuto or AutoDetected_ name; GUID is not an auto-created marker",
+      },
+      {
+        key: "used",
+        label: "DAX uses",
+        num: true,
+        width: "6%",
+        hint: "Number of model objects that depend on the relationship (DMV DISCOVER_CALC_DEPENDENCY)",
+      },
       { key: "from_column", label: "From column", width: "12%" },
       { key: "to_column", label: "To column", width: "17%" },
     ],
@@ -464,6 +479,10 @@ export function AnalysisView() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [reportDetails, setReportDetails] = useState<
+    Record<string, AnalysisReportDetail>
+  >({});
+  const [reportLoading, setReportLoading] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -545,33 +564,67 @@ export function AnalysisView() {
     }
   }, [runner.jobId, runner.snapshot?.result, runner.snapshot?.status]);
 
+  useEffect(() => {
+    setReportDetails({});
+    setReportLoading(new Set());
+  }, [result?.dataset.id]);
+
+  const loadReportDetail = async (reportId: string) => {
+    if (!result || reportDetails[reportId] || reportLoading.has(reportId)) return;
+    setReportLoading((current) => new Set(current).add(reportId));
+    try {
+      const detail = await fetchAnalysisReportDetail({
+        dataset_id: result.dataset.id,
+        report_id: reportId,
+      });
+      setReportDetails((current) => ({ ...current, [reportId]: detail }));
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setReportLoading((current) => {
+        const next = new Set(current);
+        next.delete(reportId);
+        return next;
+      });
+    }
+  };
+
   const config = TABS.find((item) => item.id === tab) ?? TABS[0];
   const meta = TAB_META[tab];
   const rows = useMemo(() => {
     if (!result) return [];
-    let all = rowsFor(result, tab);
-    if (unusedOnly) {
-      all = all.filter((row) => String(row.status ?? "") === "Unused");
-    }
-    if (typeFilter !== "all") {
-      all = all.filter((row) => matchesTypeFilter(row, typeFilter));
+    let all =
+      tab === "report"
+        ? reportTreeRows(result, reportDetails, expanded)
+        : rowsFor(result, tab);
+    if (tab !== "report") {
+      if (unusedOnly) {
+        all = all.filter((row) => String(row.status ?? "") === "Unused");
+      }
+      if (typeFilter !== "all") {
+        all = all.filter((row) => matchesTypeFilter(row, typeFilter));
+      }
     }
     const term = query.trim().toLowerCase();
     if (!term) return all;
     return all.filter((row) =>
       Object.values(row).join(" ").toLowerCase().includes(term),
     );
-  }, [query, result, tab, typeFilter, unusedOnly]);
+  }, [expanded, query, reportDetails, result, tab, typeFilter, unusedOnly]);
 
   const supportsItems = tab === "all" || tab === "tables" || tab === "dax";
 
   const toggleRow = (key: string) => {
+    const opening = !expanded.has(key);
     setExpanded((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+    if (opening && tab === "report" && key.startsWith("report:")) {
+      void loadReportDetail(key.slice("report:".length));
+    }
   };
 
   const openItem = (
@@ -862,7 +915,11 @@ export function AnalysisView() {
                 >
                   {item.label}
                   <span className={s("tab-count")}>
-                    {result ? rowsFor(result, item.id).length : 0}
+                    {result
+                      ? item.id === "report"
+                        ? result.reports.length
+                        : rowsFor(result, item.id).length
+                      : 0}
                   </span>
                 </button>
               ))}
@@ -964,6 +1021,7 @@ export function AnalysisView() {
                   </ul>
                 ) : null}
                 <AnalysisTable
+                  key={tab}
                   rows={rows}
                   columns={config.columns}
                   tab={tab}
