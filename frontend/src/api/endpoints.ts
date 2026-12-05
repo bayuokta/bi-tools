@@ -1,5 +1,12 @@
 import { api } from "./client";
-import type { CatalogStatus, Health, SystemState, UpdateInfo } from "./types";
+import type {
+  CatalogStatus,
+  Health,
+  JobsResponse,
+  SettingsState,
+  SystemState,
+  UpdateInfo,
+} from "./types";
 
 export function fetchHealth(): Promise<Health> {
   return api.get<Health>("/api/health");
@@ -17,4 +24,75 @@ export function fetchUpdate(force = false): Promise<UpdateInfo> {
 
 export function fetchCatalogStatus(): Promise<CatalogStatus> {
   return api.get<CatalogStatus>("/api/catalog/status");
+}
+
+export function fetchSettings(): Promise<SettingsState> {
+  return api.get<SettingsState>("/api/settings");
+}
+
+export function saveTenant(tenantId: string): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/tenant", {
+    tenant_id: tenantId,
+  });
+}
+
+export function signIn(): Promise<SettingsState> {
+  return api.post<SettingsState>("/api/settings/sign-in");
+}
+
+export function signOut(): Promise<SettingsState> {
+  return api.post<SettingsState>("/api/settings/sign-out");
+}
+
+export function saveRls(
+  username: string,
+  roles: string,
+): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/rls", { username, roles });
+}
+
+export function savePaths(lineageDb: string): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/paths", {
+    lineage_db: lineageDb,
+  });
+}
+
+export function saveSharedDb(
+  source: string,
+  autoDownload: boolean,
+): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/shared-db", {
+    source,
+    auto_download: autoDownload,
+  });
+}
+
+export function downloadSnapshot(): Promise<{
+  snapshot: SettingsState["snapshot"];
+  download: Record<string, unknown>;
+}> {
+  return api.post<{
+    snapshot: SettingsState["snapshot"];
+    download: Record<string, unknown>;
+  }>("/api/settings/snapshot/download");
+}
+
+export function saveUi(
+  changes: Partial<SettingsState["ui"]>,
+): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/ui", changes);
+}
+
+export function saveExtraction(
+  changes: Partial<SettingsState["extraction"]>,
+): Promise<SettingsState> {
+  return api.put<SettingsState>("/api/settings/extraction", changes);
+}
+
+export function fetchJobs(): Promise<JobsResponse> {
+  return api.get<JobsResponse>("/api/jobs");
+}
+
+export function shutdownServer(): Promise<{ status: string }> {
+  return api.post<{ status: string }>("/api/system/shutdown");
 }

@@ -5,6 +5,7 @@ import { Sidebar } from "../components/Sidebar";
 import { Toast } from "../components/Toast";
 import { useAppStore, type View } from "../state/app";
 import { PlaceholderView } from "../views/PlaceholderView";
+import { SettingsView } from "../views/SettingsView";
 import { SystemView } from "../views/SystemView";
 
 const TITLES: Record<View, string> = {
@@ -51,6 +52,8 @@ export function AppShell() {
         <main className="view-scroll">
           {view === "system" ? (
             <SystemView />
+          ) : view === "settings" ? (
+            <SettingsView />
           ) : (
             <PlaceholderView title={TITLES[view]} />
           )}

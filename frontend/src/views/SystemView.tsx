@@ -3,6 +3,7 @@ import {
   ArrowUpCircle,
   CircleCheck,
   Database,
+  ListChecks,
   RefreshCw,
   Server,
   TriangleAlert,
@@ -11,6 +12,7 @@ import {
 import {
   fetchCatalogStatus,
   fetchHealth,
+  fetchJobs,
   fetchSystemState,
   fetchUpdate,
 } from "../api/endpoints";
@@ -35,12 +37,14 @@ export function SystemView() {
     queryKey: ["catalog"],
     queryFn: fetchCatalogStatus,
   });
+  const jobs = useQuery({ queryKey: ["jobs"], queryFn: fetchJobs });
 
   const refresh = () => {
     void health.refetch();
     void system.refetch();
     void update.refetch();
     void catalog.refetch();
+    void jobs.refetch();
   };
 
   return (
@@ -186,6 +190,36 @@ export function SystemView() {
                 </a>
               ) : null}
             </>
+          ) : null}
+        </article>
+
+        <article className="card">
+          <div className="card-head">
+            <ListChecks size={16} />
+            <span>Recent jobs</span>
+          </div>
+          {jobs.isLoading ? <p className="muted">Loading...</p> : null}
+          {jobs.error ? (
+            <p className="error-text">{errorText(jobs.error)}</p>
+          ) : null}
+          {jobs.data ? (
+            jobs.data.jobs.length ? (
+              <ul className="job-list">
+                {jobs.data.jobs.slice(0, 5).map((job) => (
+                  <li key={job.id}>
+                    <span className={`job-dot is-${job.status}`} />
+                    <span className="job-label">
+                      {job.label || job.kind}
+                      <small>
+                        {job.status} · {job.duration.toFixed(1)}s
+                      </small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No jobs yet.</p>
+            )
           ) : null}
         </article>
       </div>

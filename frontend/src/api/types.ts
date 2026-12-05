@@ -42,3 +42,70 @@ export interface CatalogStatus {
   last_scan: string;
   error: string;
 }
+
+export interface AuthStatus {
+  tenant_id: string;
+  signed_in: boolean;
+  account: string;
+  complete: boolean;
+  missing: string[];
+  status: string;
+  tone: "ok" | "warn" | "idle" | string;
+  fabric_error: string;
+}
+
+export interface SnapshotStatus {
+  configured: boolean;
+  source: string;
+  local: string;
+  auto: boolean;
+  exists: boolean;
+  generated_at: string;
+  schema_version: string;
+  size: number;
+  source_mtime: string;
+  local_mtime: string;
+  stale: boolean;
+  error: string;
+}
+
+export interface SettingsState {
+  auth: AuthStatus;
+  snapshot: SnapshotStatus;
+  rls: { username: string; roles: string };
+  paths: { lineage_db: string; default_db: string };
+  extraction: {
+    scope_local: string;
+    scope_service: string;
+    active_tab: string;
+    out_dir: string;
+  };
+  ui: {
+    theme: "dark" | "light" | string;
+    motion: boolean;
+    show_console: boolean;
+    check_updates: boolean;
+  };
+  meta: { path?: string; exists?: boolean; migrated?: boolean };
+}
+
+export type SettingsUpdate = Partial<SettingsState>;
+
+export interface JobSnapshot {
+  id: string;
+  kind: string;
+  label: string;
+  status: "running" | "done" | "error" | "cancelled" | string;
+  error: string;
+  result: unknown;
+  created_at: number;
+  finished_at: number | null;
+  duration: number;
+  line_count: number;
+  cancel_requested: boolean;
+  log?: string[];
+}
+
+export interface JobsResponse {
+  jobs: JobSnapshot[];
+}
