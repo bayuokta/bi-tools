@@ -5,6 +5,8 @@ import type {
   CatalogStatus,
   Health,
   JobsResponse,
+  PartitionDataset,
+  PartitionState,
   SettingsState,
   SystemState,
   UpdateInfo,
@@ -114,6 +116,19 @@ export function runBackup(payload: {
   prefix: string;
 }): Promise<{ job_id: string }> {
   return api.post<{ job_id: string }>("/api/backup/run", payload);
+}
+
+export function fetchPartitionState(): Promise<PartitionState> {
+  return api.get<PartitionState>("/api/partitions/state");
+}
+
+export function fetchPartitionDatasets(
+  workspaceId: string,
+): Promise<{ workspace: Record<string, unknown>; datasets: PartitionDataset[] }> {
+  return api.get<{
+    workspace: Record<string, unknown>;
+    datasets: PartitionDataset[];
+  }>(`/api/partitions/workspaces/${encodeURIComponent(workspaceId)}/datasets`);
 }
 
 export function shutdownServer(): Promise<{ status: string }> {
