@@ -1834,21 +1834,6 @@ tr:hover .row-menu-button,
   box-shadow: var(--shadow);
 }
 
-@media (max-width: 820px) {
-  .sidebar {
-    width: 62px;
-  }
-
-  .sidebar .brand-name,
-  .sidebar .nav-item span {
-    display: none;
-  }
-
-  .sidebar .nav-item {
-    justify-content: center;
-  }
-}
-
 /* ------------------------------------------------------------------ */
 /* Legacy parity skin (web/styles.css)                                  */
 /* ------------------------------------------------------------------ */
@@ -2275,9 +2260,16 @@ body {
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 
 .tab-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 38px;
   padding: 0 12px;
   border: 0;
@@ -2285,6 +2277,7 @@ body {
   border-radius: 0;
   color: var(--text-2);
   font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .tab-button:hover {
@@ -2549,9 +2542,6 @@ body {
 }
 
 .combo-popup {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -2750,4 +2740,119 @@ body {
 
 .status-chip.is-keep {
   color: var(--ok);
+}
+
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1001;
+  transform: translate(-50%, -50%);
+}
+
+.modal-backdrop {
+  z-index: 1000;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive parity (web/styles.css breakpoints)                       */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1180px) {
+  .sidebar,
+  .sidebar.is-collapsed {
+    width: 64px;
+  }
+
+  .side-brand {
+    justify-content: center;
+    padding: 12px 8px;
+  }
+
+  .side-brand .text,
+  .nav-label,
+  .nav-item .label,
+  .side-foot {
+    display: none;
+  }
+
+  .side-nav {
+    padding: 8px 6px;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-toggle {
+    display: none;
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .view-header {
+    flex-wrap: wrap;
+  }
+
+  .view-header > .card-actions,
+  .view-header > .view-actions {
+    flex-wrap: wrap;
+  }
+
+  .view-scroll {
+    padding: 16px 16px 68px;
+  }
+
+  .filter-row > .field,
+  .filter-row > .field.grow {
+    flex: 1 1 100%;
+  }
+
+  .source-panel .filter-row > .field:first-child {
+    flex: 1 1 100%;
+  }
+
+  .source-panel .filter-row > .field.grow {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .card-actions {
+    flex-wrap: wrap;
+  }
+
+  .meta-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .modal-backdrop {
+    padding: 16px;
+  }
+
+  .modal {
+    max-height: calc(100vh - 32px);
+  }
+
+  .lineage-toolbar {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  .detail-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+}
+
+@media (hover: none) {
+  .row-menu-button {
+    opacity: 0.65;
+  }
 }

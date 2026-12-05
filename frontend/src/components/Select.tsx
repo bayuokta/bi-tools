@@ -1,8 +1,8 @@
+import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown } from "lucide-react";
 import {
   Children,
   isValidElement,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -60,7 +60,6 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const hostRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const selected = options.find((option) => option.value === String(value));
@@ -72,23 +71,6 @@ export function Select({
     if (!query.trim()) return true;
     return option.label.toLowerCase().includes(query.trim().toLowerCase());
   });
-
-  useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setActive(0);
-    const timer = window.setTimeout(() => searchRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (event: MouseEvent) => {
-      if (!hostRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
 
   const choose = (option: OptionRow) => {
     if (option.disabled) return;
@@ -115,21 +97,77 @@ export function Select({
   };
 
   return (
-    <div className={`select combo-host ${className}`.trim()} ref={hostRef}>
-      <button
-        type="button"
-        className="combo-button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={rest["aria-label"] || selected?.label || placeholder?.label || "Select"}
-        disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+    <div className={`select combo-host ${className}`.trim()}>
+      <Popover.Root
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next) {
+            setQuery("");
+            setActive(0);
+          }
+        }}
       >
-        <span className="combo-label">
-          {selected?.label || placeholder?.label || ""}
-        </span>
-        <ChevronDown size={14} />
-      </button>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className="combo-button"
+            aria-label={rest["aria-label"] || selected?.label || placeholder?.label || "Select"}
+            disabled={disabled}
+          >
+            <span className="combo-label">
+              {selected?.label || placeholder?.label || ""}
+            </span>
+            <ChevronDown size={14} />
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            className="combo-popup"
+            sideOffset={4}
+            align="start"
+            style={{ width: "var(--radix-popover-trigger-width)" }}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              searchRef.current?.focus();
+            }}
+          >
+            <input
+              ref={searchRef}
+              className="combo-search"
+              value={query}
+              placeholder="Search options."
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={onKeyDown}
+            />
+            <div className="combo-list" role="listbox">
+              {visible.length ? (
+                visible.map((option, index) => (
+                  <button
+                    key={`${option.value}:${option.label}`}
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === String(value)}
+                    className={`combo-option${option.value === String(value) ? " is-selected" : ""}${
+                      index === active ? " is-active" : ""
+                    }`}
+                    disabled={option.disabled}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => choose(option)}
+                  >
+                    {option.label}
+                  </button>
+                ))
+              ) : (
+                <div className="combo-empty">No options.</div>
+              )}
+            </div>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       <select
         {...rest}
         className="combo-native"
@@ -140,43 +178,6 @@ export function Select({
       >
         {children}
       </select>
-      {open ? (
-        <div className="combo-popup">
-          <input
-            ref={searchRef}
-            className="combo-search"
-            value={query}
-            placeholder="Search options."
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          <div className="combo-list" role="listbox">
-            {visible.length ? (
-              visible.map((option, index) => (
-                <button
-                  key={`${option.value}:${option.label}`}
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === String(value)}
-                  className={`combo-option${option.value === String(value) ? " is-selected" : ""}${
-                    index === active ? " is-active" : ""
-                  }`}
-                  disabled={option.disabled}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(option)}
-                >
-                  {option.label}
-                </button>
-              ))
-            ) : (
-              <div className="combo-empty">No options.</div>
-            )}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

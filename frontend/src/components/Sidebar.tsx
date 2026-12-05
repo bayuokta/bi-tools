@@ -49,7 +49,7 @@ export function Sidebar() {
         type="button"
         className="nav-item"
         onClick={() => setView(item.view)}
-        title={collapsed ? item.label : undefined}
+        title={item.label}
         aria-current={active ? "page" : undefined}
       >
         <Icon size={17} />
