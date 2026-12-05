@@ -4,14 +4,18 @@ import type {
   BackupState,
   CatalogStatus,
   CompareState,
+  CompareWorkspace,
   DatasetOption,
   Health,
   JobsResponse,
+  MetadataInstance,
   PartitionDataset,
   PartitionState,
   SettingsState,
   SystemState,
+  TsdState,
   UpdateInfo,
+  WorkspaceContents,
 } from "./types";
 
 export function fetchHealth(): Promise<Health> {
@@ -152,6 +156,56 @@ export function exportCompareCsv(): Promise<{ path: string; size: number }> {
 
 export function generateCompareScript(): Promise<{ path: string; size: number }> {
   return api.post<{ path: string; size: number }>("/api/compare/script");
+}
+
+export function fetchMetadataInstances(): Promise<{
+  instances: MetadataInstance[];
+  hint: string;
+}> {
+  return api.get<{ instances: MetadataInstance[]; hint: string }>(
+    "/api/metadata/instances",
+  );
+}
+
+export function fetchMetadataWorkspaces(): Promise<{
+  database: string;
+  hint: string;
+  workspaces: CompareWorkspace[];
+}> {
+  return api.get<{
+    database: string;
+    hint: string;
+    workspaces: CompareWorkspace[];
+  }>("/api/metadata/workspaces");
+}
+
+export function fetchWorkspaceContents(
+  workspaceId: string,
+): Promise<WorkspaceContents> {
+  return api.get<WorkspaceContents>(
+    `/api/metadata/workspaces/${encodeURIComponent(workspaceId)}/contents?datasets=true&reports=true`,
+  );
+}
+
+export function fetchTsdState(): Promise<TsdState> {
+  return api.get<TsdState>("/api/tsd/state");
+}
+
+export function runTsdAll(payload: {
+  metadata: Record<string, unknown>;
+  tsd: Record<string, unknown>;
+}): Promise<{ job_id: string }> {
+  return api.post<{ job_id: string }>("/api/tsd/run-all", payload);
+}
+
+export function runTsdRebuild(
+  payload: Record<string, unknown>,
+): Promise<{ job_id: string }> {
+  return api.post<{ job_id: string }>("/api/tsd/run", payload);
+}
+
+export function tsdPreviewUrl(path: string): string {
+  return `/api/tsd/preview?path=${encodeURIComponent(path)}`;
 }
 
 export function shutdownServer(): Promise<{ status: string }> {
