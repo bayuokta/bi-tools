@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import traceback
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator
@@ -199,6 +200,12 @@ class JobManager:
         except BaseException as exc:  # noqa: BLE001 - dilaporkan ke browser
             status = "cancelled" if job.cancelled else "error"
             message = str(exc) or exc.__class__.__name__
+            if status == "cancelled":
+                job.log("WARN|JOB|Cancelled")
+            else:
+                job.log(f"ERROR|JOB|{message}")
+                for line in traceback.format_exc().splitlines():
+                    job.log(f"DEBUG|JOB|{line}")
             job.finish(status=status, error=message)
         else:
             status = "cancelled" if job.cancelled else "done"

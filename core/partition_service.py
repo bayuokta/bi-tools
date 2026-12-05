@@ -235,18 +235,20 @@ def read_partition_inventory(
     log(f"Semantic model: {dataset_name}")
 
     if _should_stop(should_stop):
-        raise ExtractionError("Pembacaan partisi dibatalkan.")
+        raise ExtractionError("Partition read cancelled.")
     interactive = bool(getattr(principal, "interactive_xmla", False))
+    log("TOM: reading partition inventory.")
     partitions = _tom_partitions_subprocess(
         endpoint, dataset_name, tokens, interactive
     )
 
+    log("DMV: reading partition row counts.")
     row_counts, warnings = _row_counts(
         endpoint, dataset_name, tokens, log, interactive
     )
     log(
         f"Partitions read: {len(partitions)}; row counts available for "
-        f"{len(row_counts)} partisi."
+        f"{len(row_counts)} partitions."
     )
     return _payload(
         workspace_id=workspace_id,
@@ -284,7 +286,7 @@ def process_partitions(
     log(f"Workspace: {workspace_name}")
     log(f"Semantic model: {dataset_name}")
     log(f"Refresh type: {normalized}")
-    log(f"Target partisi: {len(pairs)}")
+    log(f"Target partitions: {len(pairs)}")
     if _should_stop(should_stop):
         raise ExtractionError("Partition refresh cancelled before sending.")
 
@@ -292,11 +294,13 @@ def process_partitions(
         "Sending the TMSL refresh; the command cannot be cancelled once sent."
     )
     interactive = bool(getattr(principal, "interactive_xmla", False))
+    log("TOM: sending the TMSL refresh.")
     refreshed = _tom_refresh_subprocess(
         endpoint, dataset_name, tokens, pairs, normalized, log, interactive
     )
     log("Refresh completed; reading partition row counts.")
 
+    log("DMV: reading partition row counts.")
     row_counts, warnings = _row_counts(
         endpoint, dataset_name, tokens, log, interactive
     )

@@ -286,7 +286,7 @@ def run_restore(
     """Validasi lalu tulis definisi ke workspace tujuan."""
     principal.validate()
     if cancel is not None and cancel.is_set():
-        raise ExtractionError("Restore dibatalkan sebelum dimulai.")
+        raise ExtractionError("Restore cancelled before it started.")
     info = inspect_archive(options.file, strict=options.validate)
     workspace = str(options.workspace_name or "").strip()
     if not workspace:

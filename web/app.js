@@ -33,6 +33,8 @@ import {
 import {
   addLog,
   configureJobs,
+  connectSessionLog,
+  installActionLogging,
   pendingFeature,
   renderLog,
   reportError,
@@ -538,6 +540,7 @@ function openFilePicker(start, ext, onChoose) {
       addLog("API client did not load; the interface runs in preview mode.", "warn");
       return;
     }
+    connectSessionLog();
     loadSystem();
     loadSettings();
     loadCatalogStatus();
@@ -556,6 +559,7 @@ function openFilePicker(start, ext, onChoose) {
     enhanceAllSelects();
     initCompareEvents();
     initBackupEvents();
+    installActionLogging();
     applyTheme(state.theme, false);
     applyMotion(state.motion, false);
     setSource(state.source);
@@ -594,6 +598,11 @@ function openFilePicker(start, ext, onChoose) {
       renderLog();
       toast("Console log cleared");
     });
+    if ($("#consoleVerbose")) {
+      $("#consoleVerbose").addEventListener("change", function () {
+        renderLog();
+      });
+    }
 
     $("#srcBtnDesktop").addEventListener("click", function () { setSource("desktop"); });
     $("#srcBtnService").addEventListener("click", function () { setSource("service"); });

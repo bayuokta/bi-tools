@@ -248,7 +248,7 @@ def _backup_model(
     )
     write_report_parts(definition, target)
     ensure_pbism(target)
-    log(f"Definisi Fabric model {item.name}: {len(definition.parts)} part.")
+    log(f"Fabric model definition {item.name}: {len(definition.parts)} part(s).")
     return "fabric"
 
 
@@ -300,7 +300,7 @@ def run_backup(
             )
             if cancel is not None and cancel.is_set():
                 entry.status = STATUS_SKIPPED
-                entry.message = "Dibatalkan."
+                entry.message = "Cancelled."
                 entries.append(entry)
                 continue
             if item.kind == KIND_REPORT and _is_paginated(item):

@@ -1657,6 +1657,7 @@ def run_model(
         _resolve_report_usage(report_definition, pbix, no_report, report_label)
     )
 
+    log("XMLA: opening the semantic model connection.")
     try:
         client = open_client(
             endpoint=endpoint,
@@ -1674,6 +1675,7 @@ def run_model(
 
     try:
         model = LiveModel(client)
+        log("XMLA: model metadata loaded.")
         endpoint, catalog = model.endpoint, model.catalog
         server_version = model.server_version
         catalog_info = dict(model.catalog_info)

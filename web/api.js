@@ -39,6 +39,7 @@
           var failure = new Error(detailOf(data, response.statusText));
           failure.status = response.status;
           failure.payload = data;
+          failure.requestId = response.headers.get("x-request-id") || "";
           throw failure;
         }
         return data;
@@ -99,7 +100,7 @@
     source.onerror = function () {
       if (finished) return;
       source.close();
-      if (handlers.onError) handlers.onError(new Error("Koneksi log terputus."));
+      if (handlers.onError) handlers.onError(new Error("Job log stream disconnected."));
     };
 
     return {
@@ -110,10 +111,39 @@
     };
   }
 
+  function streamLogs(handlers, startIndex) {
+    handlers = handlers || {};
+    var index = Math.max(0, Number(startIndex) || 0);
+    var closed = false;
+    var source = new EventSource("/api/logs/stream?index=" + index);
+    source.addEventListener("log", function (event) {
+      var data = {};
+      try {
+        data = JSON.parse(event.data);
+      } catch (error) {
+        return;
+      }
+      index = Number(data.index || index) + 1;
+      if (handlers.onLog) handlers.onLog(data.line, data.index);
+    });
+    source.onerror = function () {
+      if (closed) return;
+      source.close();
+      if (handlers.onError) handlers.onError(new Error("Session log stream disconnected."));
+    };
+    return {
+      close: function () {
+        closed = true;
+        source.close();
+      }
+    };
+  }
+
   window.BIToolsApi = {
     get: get,
     put: put,
     post: post,
-    streamJob: streamJob
+    streamJob: streamJob,
+    streamLogs: streamLogs
   };
 })();

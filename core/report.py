@@ -1472,8 +1472,8 @@ def run_report(
     )
 
     log(f"OK  -> {out_file}")
-    log(f"Sumber report    : {report_source}")
-    log(f"Sumber model     : {model_source}")
+    log(f"Report source    : {report_source}")
+    log(f"Model source     : {model_source}")
     log(f"Pages            : {len(pages_df)}")
     log(f"Visual (real)    : {len(visuals_df)}")
     log(f"Visual groups    : {int(pages_df['group_count'].sum()) if not pages_df.empty else 0}")
