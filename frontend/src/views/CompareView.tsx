@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -118,11 +119,11 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
     side.type === "desktop" ? `${side.port ?? 0}|${side.catalog ?? ""}` : "";
 
   return (
-    <article className="card">
-      <div className="card-head">
+    <article className={s("card")}>
+      <div className={s("card-head")}>
         <GitCompare size={16} /> {label}
       </div>
-      <label className="field">
+      <label className={s("field")}>
         <span>Source type</span>
         <Select
           value={side.type}
@@ -146,7 +147,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
 
       {side.type === "dataset" ? (
         <>
-          <label className="field">
+          <label className={s("field")}>
             <span>Workspace</span>
             <Select
               value={workspaceId}
@@ -171,7 +172,7 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
               ))}
             </Select>
           </label>
-          <label className="field">
+          <label className={s("field")}>
             <span>Semantic model</span>
             <Select
               value={side.dataset_id ?? ""}
@@ -198,9 +199,9 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
             </Select>
           </label>
           {workspaceId ? (
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="text-button"
+                className={s("text-button")}
                 type="button"
                 onClick={() => void datasets.refetch()}
                 disabled={datasets.isFetching}
@@ -210,12 +211,12 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
             </div>
           ) : null}
           {datasets.error ? (
-            <p className="error-text">{errorText(datasets.error)}</p>
+            <p className={s("error-text")}>{errorText(datasets.error)}</p>
           ) : null}
         </>
       ) : (
         <>
-          <label className="field">
+          <label className={s("field")}>
             <span>Desktop instance</span>
             <Select
               value={instanceValue}
@@ -236,13 +237,13 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
               ))}
             </Select>
           </label>
-          <p className="helper">
+          <p className={s("helper")}>
             {state.instance_hint || "Open a .pbix file in Power BI Desktop."}
           </p>
         </>
       )}
 
-      <p className="helper">Selected: {sideLabel(side, state) || "-"}</p>
+      <p className={s("helper")}>Selected: {sideLabel(side, state) || "-"}</p>
     </article>
   );
 }
@@ -347,8 +348,8 @@ export function CompareView() {
   };
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Compare model</h2>
           <p>
@@ -357,9 +358,9 @@ export function CompareView() {
             changes are made to the target.
           </p>
         </div>
-        <div className="card-actions">
+        <div className={s("card-actions")}>
           <button
-            className="button"
+            className={s("button")}
             type="button"
             onClick={() => {
               setSource(target);
@@ -369,7 +370,7 @@ export function CompareView() {
             <ArrowLeftRight size={14} /> Swap
           </button>
           <button
-            className="button"
+            className={s("button")}
             type="button"
             onClick={() => void state.refetch()}
             disabled={state.isFetching}
@@ -379,12 +380,12 @@ export function CompareView() {
         </div>
       </header>
 
-      {state.isLoading ? <p className="muted">Loading compare state...</p> : null}
-      {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
-      {state.data?.hint ? <p className="helper">{state.data.hint}</p> : null}
+      {state.isLoading ? <p className={s("muted")}>Loading compare state...</p> : null}
+      {state.error ? <p className={s("error-text")}>{errorText(state.error)}</p> : null}
+      {state.data?.hint ? <p className={s("helper")}>{state.data.hint}</p> : null}
 
       {state.data ? (
-        <div className="card-grid">
+        <div className={s("card-grid")}>
           <SideEditor
             label="Source"
             side={source}
@@ -398,13 +399,13 @@ export function CompareView() {
             onChange={setTarget}
           />
 
-          <article className="card card-wide">
-            <div className="card-head">
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <GitCompare size={16} /> Options
             </div>
-            <div className="option-grid">
+            <div className={s("option-grid")}>
               {OPTION_LABELS.map(([key, label]) => (
-                <label className="check" key={key}>
+                <label className={s("check")} key={key}>
                   <input
                     type="checkbox"
                     checked={options[key]}
@@ -419,9 +420,9 @@ export function CompareView() {
                 </label>
               ))}
             </div>
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={runner.busy}
                 onClick={() => void run()}
@@ -430,7 +431,7 @@ export function CompareView() {
                 {runner.busy ? "Comparing..." : "Run comparison"}
               </button>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={!result}
                 onClick={() => void exportCsv()}
@@ -438,7 +439,7 @@ export function CompareView() {
                 <Download size={14} /> Export CSV
               </button>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={!result}
                 onClick={() => void exportScript()}
@@ -447,7 +448,7 @@ export function CompareView() {
               </button>
               {runner.busy ? (
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   onClick={() => void runner.cancel()}
                 >
@@ -455,25 +456,25 @@ export function CompareView() {
                 </button>
               ) : null}
             </div>
-            <p className="helper">Read-only: no TMSL write or apply action.</p>
+            <p className={s("helper")}>Read-only: no TMSL write or apply action.</p>
           </article>
 
           {runner.jobId || runner.snapshot ? (
-            <article className="card card-wide">
-              <div className="card-head">
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <RefreshCw size={16} /> Job
               </div>
-              <p className="status-text">
+              <p className={s("status-text")}>
                 {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
                 {runner.jobId ? ` · ${runner.jobId}` : ""}
               </p>
-              {runner.error ? <p className="error-text">{runner.error}</p> : null}
-              <div className="job-log">
+              {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
+              <div className={s("job-log")}>
                 {runner.logs.slice(-8).map((line, index) => (
                   <div key={`${index}-${line}`}>{line}</div>
                 ))}
                 {!runner.logs.length ? (
-                  <span className="muted">Waiting for logs...</span>
+                  <span className={s("muted")}>Waiting for logs...</span>
                 ) : null}
               </div>
             </article>
@@ -481,23 +482,23 @@ export function CompareView() {
 
           {result ? (
             <>
-              <article className="card card-wide">
-                <div className="card-head">
+              <article className={s("card card-wide")}>
+                <div className={s("card-head")}>
                   <GitCompare size={16} /> Statistics
                 </div>
-                <div className="stats-row">
+                <div className={s("stats-row")}>
                   <Stat label="Total" value={result.stats.total} />
                   <Stat label="Same" value={result.stats.same} tone="ok" />
                   <Stat label="Different" value={result.stats.different} tone="warn" />
                   <Stat label="Source only" value={result.stats.source_only} tone="warn" />
                   <Stat label="Target only" value={result.stats.target_only} tone="warn" />
                 </div>
-                <p className="helper">
+                <p className={s("helper")}>
                   {result.source.label} → {result.target.label} · generated{" "}
                   {result.generated_at}
                 </p>
                 {result.warnings.length ? (
-                  <ul className="warning-list">
+                  <ul className={s("warning-list")}>
                     {result.warnings.map((warning) => (
                       <li key={warning}>{warning}</li>
                     ))}
@@ -505,12 +506,12 @@ export function CompareView() {
                 ) : null}
               </article>
 
-              <article className="card card-wide">
-                <div className="card-head">
+              <article className={s("card card-wide")}>
+                <div className={s("card-head")}>
                   <GitCompare size={16} /> Items
                 </div>
-                <div className="filter-row">
-                  <label className="field">
+                <div className={s("filter-row")}>
+                  <label className={s("field")}>
                     <span>Status</span>
                     <Select
                       value={statusFilter}
@@ -524,7 +525,7 @@ export function CompareView() {
                       ))}
                     </Select>
                   </label>
-                  <label className="field">
+                  <label className={s("field")}>
                     <span>Type</span>
                     <Select
                       value={typeFilter}
@@ -538,9 +539,9 @@ export function CompareView() {
                       ))}
                     </Select>
                   </label>
-                  <label className="field">
+                  <label className={s("field")}>
                     <span>Search</span>
-                    <span className="search-field">
+                    <span className={s("search-field")}>
                       <Search size={13} />
                       <input
                         value={query}
@@ -550,8 +551,8 @@ export function CompareView() {
                     </span>
                   </label>
                 </div>
-                <div className="compare-table-wrap">
-                  <table className="mini-table compare-table">
+                <div className={s("compare-table-wrap")}>
+                  <table className={s("mini-table compare-table")}>
                     <thead>
                       <tr>
                         <th>Status</th>
@@ -565,34 +566,34 @@ export function CompareView() {
                       {items.map((item) => (
                         <tr
                           key={item.id}
-                          className={selectedId === item.id ? "is-selected" : ""}
+                          className={s(selectedId === item.id ? "is-selected" : "")}
                           onClick={() => setSelectedId(item.id)}
                         >
                           <td>
-                            <span className={`status-pill status-${item.status}`}>
+                            <span className={s(`status-pill status-${item.status}`)}>
                               {STATUS_LABELS[item.status] || item.status}
                             </span>
                           </td>
                           <td>{item.type}</td>
                           <td>{item.parent || "-"}</td>
-                          <td className="mono">{item.name || item.key}</td>
+                          <td className={s("mono")}>{item.name || item.key}</td>
                           <td>{item.action}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-                <p className="helper">{items.length} item(s) shown.</p>
+                <p className={s("helper")}>{items.length} item(s) shown.</p>
               </article>
 
-              <article className="card card-wide">
-                <div className="card-head">
+              <article className={s("card card-wide")}>
+                <div className={s("card-head")}>
                   <GitCompare size={16} /> Definition diff
                 </div>
                 {selected ? (
                   <ItemDiff item={selected} />
                 ) : (
-                  <p className="muted">Select an item to see its diff.</p>
+                  <p className={s("muted")}>Select an item to see its diff.</p>
                 )}
               </article>
             </>
@@ -613,7 +614,7 @@ function Stat({
   tone?: "ok" | "warn";
 }) {
   return (
-    <div className={`stat${tone ? ` tone-${tone}` : ""}`}>
+    <div className={s(`stat${tone ? ` tone-${tone}` : ""}`)}>
       <span>{label}</span>
       <strong>{new Intl.NumberFormat("en-US").format(value)}</strong>
     </div>
@@ -624,29 +625,29 @@ function ItemDiff({ item }: { item: CompareItem }) {
   const stats = item.diff.stats;
   return (
     <>
-      <p className="status-text">
-        <span className={`status-pill status-${item.status}`}>
+      <p className={s("status-text")}>
+        <span className={s(`status-pill status-${item.status}`)}>
           {STATUS_LABELS[item.status] || item.status}
         </span>
-        <span className="mono">{item.type}</span>
+        <span className={s("mono")}>{item.type}</span>
         <span>{item.name || item.key}</span>
-        <span className="muted">
+        <span className={s("muted")}>
           +{stats.added} / -{stats.removed} / ~{stats.changed}
         </span>
       </p>
-      <div className="diff-table-wrap">
-        <table className="diff-table">
+      <div className={s("diff-table-wrap")}>
+        <table className={s("diff-table")}>
           <tbody>
             {item.diff.rows.map((row, index) => (
-              <tr key={`${item.id}-${index}`} className={`diff-${row.kind}`}>
-                <td className="ln">{row.source?.number ?? ""}</td>
-                <td className="diff-source">
+              <tr key={`${item.id}-${index}`} className={s(`diff-${row.kind}`)}>
+                <td className={s("ln")}>{row.source?.number ?? ""}</td>
+                <td className={s("diff-source")}>
                   {row.source
                     ? row.source.segments
                       ? row.source.segments.map((segment, offset) => (
                           <span
                             key={offset}
-                            className={segment.changed ? "diff-inline" : ""}
+                            className={s(segment.changed ? "diff-inline" : "")}
                           >
                             {segment.text}
                           </span>
@@ -654,14 +655,14 @@ function ItemDiff({ item }: { item: CompareItem }) {
                       : row.source.text
                     : ""}
                 </td>
-                <td className="ln">{row.target?.number ?? ""}</td>
-                <td className="diff-target">
+                <td className={s("ln")}>{row.target?.number ?? ""}</td>
+                <td className={s("diff-target")}>
                   {row.target
                     ? row.target.segments
                       ? row.target.segments.map((segment, offset) => (
                           <span
                             key={offset}
-                            className={segment.changed ? "diff-inline" : ""}
+                            className={s(segment.changed ? "diff-inline" : "")}
                           >
                             {segment.text}
                           </span>

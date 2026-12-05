@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -290,8 +291,8 @@ export function TsdView() {
   };
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Generate TSD</h2>
           <p>
@@ -300,7 +301,7 @@ export function TsdView() {
           </p>
         </div>
         <button
-          className="button"
+          className={s("button")}
           type="button"
           onClick={() => void tsdState.refetch()}
           disabled={tsdState.isFetching}
@@ -309,54 +310,54 @@ export function TsdView() {
         </button>
       </header>
 
-      {tsdState.isLoading ? <p className="muted">Loading TSD state...</p> : null}
-      {tsdState.error ? <p className="error-text">{errorText(tsdState.error)}</p> : null}
+      {tsdState.isLoading ? <p className={s("muted")}>Loading TSD state...</p> : null}
+      {tsdState.error ? <p className={s("error-text")}>{errorText(tsdState.error)}</p> : null}
       {credentials.length ? (
-        <p className="error-text">
+        <p className={s("error-text")}>
           Credentials are incomplete: {credentials.join(", ")}. Complete them in
           Settings.
         </p>
       ) : null}
 
       {tsdState.data ? (
-        <div className="card-grid">
-          <article className="card card-wide">
-            <div className="card-head">
+        <div className={s("card-grid")}>
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <FileText size={16} /> Source
             </div>
-            <div className="filter-row">
-              <label className="field">
+            <div className={s("filter-row")}>
+              <label className={s("field")}>
                 <span>Source</span>
                 <Select value={source} onChange={(event) => setSource(event.target.value)}>
                   <option value="local">Local .pbix</option>
                   <option value="service">Power BI Service</option>
                 </Select>
               </label>
-              <label className="field">
+              <label className={s("field")}>
                 <span>Scope</span>
                 <Select value={scope} onChange={(event) => setScope(event.target.value)}>
                   <option value="both">Report + semantic model</option>
                   <option value="report">Report only</option>
                 </Select>
               </label>
-              <label className="field grow">
+              <label className={s("field grow")}>
                 <span>Output folder</span>
-                <input className="mono" value={outDir} onChange={(event) => setOutDir(event.target.value)} />
+                <input className={s("mono")} value={outDir} onChange={(event) => setOutDir(event.target.value)} />
               </label>
             </div>
 
             {source === "local" ? (
-              <div className="filter-row">
-                <label className="field grow">
+              <div className={s("filter-row")}>
+                <label className={s("field grow")}>
                   <span>.pbix file</span>
                   <input
-                    className="mono"
+                    className={s("mono")}
                     value={pbix}
                     onChange={(event) => setPbix(event.target.value)}
                     placeholder="C:\\reports\\report.pbix"
                   />
                 </label>
-                <label className="field">
+                <label className={s("field")}>
                   <span>Desktop instance</span>
                   <Select value={port} onChange={(event) => setPort(event.target.value)}>
                     <option value="">Choose an instance</option>
@@ -370,8 +371,8 @@ export function TsdView() {
               </div>
             ) : (
               <>
-                <div className="filter-row">
-                  <label className="field">
+                <div className={s("filter-row")}>
+                  <label className={s("field")}>
                     <span>Report workspace</span>
                     <Select
                       value={reportWorkspace}
@@ -388,7 +389,7 @@ export function TsdView() {
                       ))}
                     </Select>
                   </label>
-                  <label className="field grow">
+                  <label className={s("field grow")}>
                     <span>Report</span>
                     <Select value={reportId} onChange={(event) => setReportId(event.target.value)}>
                       <option value="">
@@ -402,8 +403,8 @@ export function TsdView() {
                     </Select>
                   </label>
                 </div>
-                <div className="filter-row">
-                  <label className="field">
+                <div className={s("filter-row")}>
+                  <label className={s("field")}>
                     <span>Model workspace</span>
                     <Select
                       value={modelWorkspace}
@@ -420,7 +421,7 @@ export function TsdView() {
                       ))}
                     </Select>
                   </label>
-                  <label className="field grow">
+                  <label className={s("field grow")}>
                     <span>Semantic model</span>
                     <Select
                       value={datasetId}
@@ -440,20 +441,20 @@ export function TsdView() {
                 </div>
               </>
             )}
-            {reportContents.error ? <p className="error-text">{errorText(reportContents.error)}</p> : null}
-            {modelContents.error ? <p className="error-text">{errorText(modelContents.error)}</p> : null}
-            {instances.data?.hint ? <p className="helper">{instances.data.hint}</p> : null}
+            {reportContents.error ? <p className={s("error-text")}>{errorText(reportContents.error)}</p> : null}
+            {modelContents.error ? <p className={s("error-text")}>{errorText(modelContents.error)}</p> : null}
+            {instances.data?.hint ? <p className={s("helper")}>{instances.data.hint}</p> : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <FileText size={16} /> Document
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Report name</span>
               <input value={reportName} onChange={(event) => setReportName(event.target.value)} />
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Output file name</span>
               <input
                 value={outName}
@@ -461,40 +462,40 @@ export function TsdView() {
                 placeholder={tsdState.data.paths.suggested_name}
               />
             </label>
-            <label className="check">
+            <label className={s("check")}>
               <input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} />
               <span>Draft document</span>
             </label>
-            <label className="check">
+            <label className={s("check")}>
               <input type="checkbox" checked={expandAll} onChange={(event) => setExpandAll(event.target.checked)} />
               <span>Expand all panels</span>
             </label>
-            <div className="card-actions">
-              <button className="button" type="button" disabled={runner.busy || !canGenerate} onClick={() => void generate()}>
+            <div className={s("card-actions")}>
+              <button className={s("button")} type="button" disabled={runner.busy || !canGenerate} onClick={() => void generate()}>
                 <Play size={14} /> {runner.busy ? "Working..." : "Generate TSD"}
               </button>
-              <button className="button" type="button" disabled={runner.busy || !canRebuild} onClick={() => void rebuild()}>
+              <button className={s("button")} type="button" disabled={runner.busy || !canRebuild} onClick={() => void rebuild()}>
                 <FileText size={14} /> Rebuild document
               </button>
               {runner.busy ? (
-                <button className="button" type="button" onClick={() => void runner.cancel()}>
+                <button className={s("button")} type="button" onClick={() => void runner.cancel()}>
                   <XCircle size={14} /> Cancel
                 </button>
               ) : null}
             </div>
             {!canRebuild ? (
-              <p className="helper">
+              <p className={s("helper")}>
                 Rebuild needs Report_Metadata.xlsx and Semantic_Model_Metadata.xlsx
                 from a previous extraction.
               </p>
             ) : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Image size={16} /> Screenshots
             </div>
-            <label className="check">
+            <label className={s("check")}>
               <input
                 type="checkbox"
                 checked={screenshots}
@@ -503,7 +504,7 @@ export function TsdView() {
               />
               <span>Capture report screenshots</span>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Scope</span>
               <Select value={shotScope} onChange={(event) => setShotScope(event.target.value)}>
                 {(tsdState.data.scopes ?? []).map((item) => (
@@ -513,7 +514,7 @@ export function TsdView() {
                 ))}
               </Select>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Scale</span>
               <Select value={shotScale} onChange={(event) => setShotScale(event.target.value)}>
                 {(tsdState.data.scales ?? []).map((item) => (
@@ -523,46 +524,46 @@ export function TsdView() {
                 ))}
               </Select>
             </label>
-            <label className="check">
+            <label className={s("check")}>
               <input type="checkbox" checked={shotMobile} onChange={(event) => setShotMobile(event.target.checked)} />
               <span>Mobile layout screenshots</span>
             </label>
-            <label className="check">
+            <label className={s("check")}>
               <input type="checkbox" checked={decorative} onChange={(event) => setDecorative(event.target.checked)} />
               <span>Include decorative visuals</span>
             </label>
-            <p className="helper">Screenshots are available for Service reports only.</p>
+            <p className={s("helper")}>Screenshots are available for Service reports only.</p>
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Image size={16} /> RLS
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Username</span>
               <input value={rlsUsername} onChange={(event) => setRlsUsername(event.target.value)} />
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Roles</span>
               <input value={rlsRoles} onChange={(event) => setRlsRoles(event.target.value)} />
             </label>
-            <p className="helper">Empty roles fall back to HO for TSD capture.</p>
+            <p className={s("helper")}>Empty roles fall back to HO for TSD capture.</p>
           </article>
 
-          <article className="card card-wide">
-            <div className="card-head">
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <FileText size={16} /> Status
             </div>
-            <div className="stats-row">
+            <div className={s("stats-row")}>
               <Stat label="Report workbook" value={tsdState.data.status.report.exists ? "Ready" : "Missing"} />
               <Stat label="Model workbook" value={tsdState.data.status.model.exists ? "Ready" : "Missing"} />
               <Stat label="Template" value={tsdState.data.status.template.exists ? "Ready" : "Missing"} />
               <Stat label="Output" value={tsdState.data.status.output.exists ? "Exists" : "New"} />
             </div>
-            <p className="helper mono">
+            <p className={s("helper mono")}>
               Output: {tsdState.data.paths.out_file}
             </p>
-            <p className="helper">
+            <p className={s("helper")}>
               Cache: {tsdState.data.status.cache.summary} ·{" "}
               {tsdState.data.status.cache.pages} pages /{" "}
               {tsdState.data.status.cache.visuals} visuals /{" "}
@@ -571,32 +572,32 @@ export function TsdView() {
           </article>
 
           {runner.jobId || runner.snapshot ? (
-            <article className="card card-wide">
-              <div className="card-head">
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <RefreshCw size={16} /> Job
               </div>
-              <p className="status-text">
+              <p className={s("status-text")}>
                 {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
                 {runner.jobId ? ` · ${runner.jobId}` : ""}
               </p>
-              {runner.error ? <p className="error-text">{runner.error}</p> : null}
-              <div className="job-log">
+              {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
+              <div className={s("job-log")}>
                 {runner.logs.slice(-10).map((line, index) => (
                   <div key={`${index}-${line}`}>{line}</div>
                 ))}
-                {!runner.logs.length ? <span className="muted">Waiting for logs...</span> : null}
+                {!runner.logs.length ? <span className={s("muted")}>Waiting for logs...</span> : null}
               </div>
             </article>
           ) : null}
 
-          {pipelineError ? <p className="error-text card-wide">{pipelineError}</p> : null}
+          {pipelineError ? <p className={s("error-text card-wide")}>{pipelineError}</p> : null}
 
           {result ? (
-            <article className="card card-wide">
-              <div className="card-head">
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <FileText size={16} /> Result
               </div>
-              <div className="stats-row">
+              <div className={s("stats-row")}>
                 <Stat label="Pages" value={result.pages ?? 0} />
                 <Stat label="Visuals" value={result.visuals ?? 0} />
                 <Stat label="Tables" value={result.tables ?? 0} />
@@ -604,18 +605,18 @@ export function TsdView() {
                 <Stat label="Size" value={sizeText(result.size)} />
                 <Stat label="TODO" value={result.todos ?? 0} tone={result.todos ? "warn" : "ok"} />
               </div>
-              <p className="helper mono">Output: {result.output ?? "-"}</p>
+              <p className={s("helper mono")}>Output: {result.output ?? "-"}</p>
               {result.screenshot_error ? (
-                <p className="error-text">{result.screenshot_error}</p>
+                <p className={s("error-text")}>{result.screenshot_error}</p>
               ) : null}
               {metadataResult ? (
-                <p className="helper">
+                <p className={s("helper")}>
                   Metadata: report {String(metadataResult.report_out || "-")} · model{" "}
                   {String(metadataResult.model_out || "-")}
                 </p>
               ) : null}
               {preview ? (
-                <div className="tsd-preview">
+                <div className={s("tsd-preview")}>
                   <iframe title="TSD preview" src={preview} />
                 </div>
               ) : null}
@@ -637,7 +638,7 @@ function Stat({
   tone?: "ok" | "warn";
 }) {
   return (
-    <div className={`stat${tone ? ` tone-${tone}` : ""}`}>
+    <div className={s(`stat${tone ? ` tone-${tone}` : ""}`)}>
       <span>{label}</span>
       <strong>{value}</strong>
     </div>

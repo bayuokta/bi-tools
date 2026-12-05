@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -55,26 +56,26 @@ export function ConsoleDock() {
   };
 
   return (
-    <div className={`console-dock${open ? " is-open" : ""}`} role="region" aria-label="Session console log">
-      <div className="console-head">
+    <div className={s(`console-dock${open ? " is-open" : ""}`)} role="region" aria-label="Session console log">
+      <div className={s("console-head")}>
         <button
-          className="console-toggle"
+          className={s("console-toggle")}
           type="button"
           onClick={toggle}
           aria-expanded={open}
           aria-controls="console-body"
         >
           {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          <span className="console-title">Console log</span>
-          <span className="console-count">{visible.length}</span>
-          <span className="console-preview">
+          <span className={s("console-title")}>Console log</span>
+          <span className={s("console-count")}>{visible.length}</span>
+          <span className={s("console-preview")}>
             {visible.length
               ? visible[visible.length - 1].text
               : "No activity in this session yet."}
           </span>
         </button>
         <button
-          className="icon-button"
+          className={s("icon-button")}
           type="button"
           onClick={() => void copy()}
           aria-label="Copy console log"
@@ -83,7 +84,7 @@ export function ConsoleDock() {
           <Copy size={14} />
         </button>
         <button
-          className="text-button"
+          className={s("text-button")}
           type="button"
           onClick={() => {
             clear();
@@ -96,13 +97,13 @@ export function ConsoleDock() {
       </div>
       {open ? (
         <div
-          className="console-body"
+          className={s("console-body")}
           id="console-body"
           ref={bodyRef}
           onScroll={onScroll}
         >
-          <div className="console-tools">
-            <label className="check">
+          <div className={s("console-tools")}>
+            <label className={s("check")}>
               <input
                 type="checkbox"
                 checked={verbose}
@@ -110,28 +111,28 @@ export function ConsoleDock() {
               />
               <span>Verbose</span>
             </label>
-            <span className="helper">
+            <span className={s("helper")}>
               DEBUG lines from API, XMLA, and TOM are hidden by default.
             </span>
           </div>
           <div
-            className="console-log"
+            className={s("console-log")}
             tabIndex={0}
             role="log"
             aria-label="Console log content"
           >
             {visible.map((entry) => (
-              <div key={entry.id} className={`log-line log-${entry.level}`}>
-                <span className="log-time">[{entry.time}]</span>{" "}
-                <span className="log-level">{entry.level.toUpperCase()}</span>{" "}
-                <span className="log-source">{entry.source}</span>{" "}
-                <span className="log-text">{entry.text}</span>
+              <div key={entry.id} className={s(`log-line log-${entry.level}`)}>
+                <span className={s("log-time")}>[{entry.time}]</span>{" "}
+                <span className={s("log-level")}>{entry.level.toUpperCase()}</span>{" "}
+                <span className={s("log-source")}>{entry.source}</span>{" "}
+                <span className={s("log-text")}>{entry.text}</span>
               </div>
             ))}
           </div>
           {!follow ? (
             <button
-              className="console-jump"
+              className={s("console-jump")}
               type="button"
               onClick={() => setFollow(true)}
               aria-label="Jump to latest log"

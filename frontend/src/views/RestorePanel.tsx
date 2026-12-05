@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, Play, RotateCcw, XCircle } from "lucide-react";
@@ -123,13 +124,13 @@ export function RestorePanel({
   };
 
   return (
-    <div className="card-grid">
-      <article className="card card-wide">
-        <div className="card-head">
+    <div className={s("card-grid")}>
+      <article className={s("card card-wide")}>
+        <div className={s("card-head")}>
           <RotateCcw size={16} /> Restore source
         </div>
-        <div className="filter-row">
-          <label className="field grow">
+        <div className={s("filter-row")}>
+          <label className={s("field grow")}>
             <span>Backup file</span>
             <Select
               value={filePath}
@@ -146,7 +147,7 @@ export function RestorePanel({
               ))}
             </Select>
           </label>
-          <label className="field grow">
+          <label className={s("field grow")}>
             <span>Target workspace</span>
             <Select
               value={workspaceId}
@@ -165,7 +166,7 @@ export function RestorePanel({
           </label>
         </div>
         {overwrite ? (
-          <label className="field">
+          <label className={s("field")}>
             <span>Target item</span>
             <Select
               value={targetId}
@@ -187,8 +188,8 @@ export function RestorePanel({
             </Select>
           </label>
         ) : null}
-        <div className="filter-row">
-          <label className="check">
+        <div className={s("filter-row")}>
+          <label className={s("check")}>
             <input
               type="checkbox"
               checked={validate}
@@ -196,7 +197,7 @@ export function RestorePanel({
             />
             <span>Validate structure before restore</span>
           </label>
-          <label className="check">
+          <label className={s("check")}>
             <input
               type="checkbox"
               checked={overwrite}
@@ -206,16 +207,16 @@ export function RestorePanel({
           </label>
         </div>
         {file ? (
-          <p className="helper">
+          <p className={s("helper")}>
             {file.file} · {sizeText(file.size)} · {file.workspace}
           </p>
         ) : null}
         {restoreState.error ? (
-          <p className="error-text">{errorText(restoreState.error)}</p>
+          <p className={s("error-text")}>{errorText(restoreState.error)}</p>
         ) : null}
-        <div className="card-actions">
+        <div className={s("card-actions")}>
           <button
-            className="button"
+            className={s("button")}
             type="button"
             disabled={runner.busy || !file || !workspaceId || (overwrite && !targetId)}
             onClick={() => void start()}
@@ -223,42 +224,42 @@ export function RestorePanel({
             <Play size={14} /> {runner.busy ? "Restoring..." : "Run restore"}
           </button>
           {runner.busy ? (
-            <button className="button" type="button" onClick={() => void runner.cancel()}>
+            <button className={s("button")} type="button" onClick={() => void runner.cancel()}>
               <XCircle size={14} /> Cancel
             </button>
           ) : null}
         </div>
-        <p className="helper">
+        <p className={s("helper")}>
           Restore uses Fabric updateDefinition/create with your account. Overwriting
           replaces the whole item definition; validate first.
         </p>
       </article>
 
       {runner.jobId || runner.snapshot ? (
-        <article className="card card-wide">
-          <div className="card-head">
+        <article className={s("card card-wide")}>
+          <div className={s("card-head")}>
             <Archive size={16} /> Restore job
           </div>
-          <p className="status-text">
+          <p className={s("status-text")}>
             {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
             {runner.jobId ? ` · ${runner.jobId}` : ""}
           </p>
-          {runner.error ? <p className="error-text">{runner.error}</p> : null}
-          <div className="job-log">
+          {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
+          <div className={s("job-log")}>
             {runner.logs.slice(-8).map((line, index) => (
               <div key={`${index}-${line}`}>{line}</div>
             ))}
-            {!runner.logs.length ? <span className="muted">Waiting for logs...</span> : null}
+            {!runner.logs.length ? <span className={s("muted")}>Waiting for logs...</span> : null}
           </div>
         </article>
       ) : null}
 
-      <article className="card card-wide">
-        <div className="card-head">
+      <article className={s("card card-wide")}>
+        <div className={s("card-head")}>
           <Archive size={16} /> Restore result
         </div>
         {result ? (
-          <table className="mini-table">
+          <table className={s("mini-table")}>
             <tbody>
               <tr>
                 <th>File</th>
@@ -274,7 +275,7 @@ export function RestorePanel({
               </tr>
               <tr>
                 <th>ID</th>
-                <td className="mono">{result.id || "-"}</td>
+                <td className={s("mono")}>{result.id || "-"}</td>
               </tr>
               <tr>
                 <th>Workspace</th>
@@ -287,11 +288,11 @@ export function RestorePanel({
             </tbody>
           </table>
         ) : (
-          <p className="muted">
+          <p className={s("muted")}>
             Choose a backup file and run restore to see the result.
           </p>
         )}
-        <p className="helper">
+        <p className={s("helper")}>
           Model restored without processing. Refresh the semantic model after restore.
         </p>
       </article>

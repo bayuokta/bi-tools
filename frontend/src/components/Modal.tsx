@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useRef } from "react";
@@ -26,22 +27,22 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="modal-backdrop" />
+        <Dialog.Overlay className={s("modal-backdrop")} />
         <Dialog.Content
-          className={`modal${wide ? " modal-wide" : ""}`}
+          className={s(`modal${wide ? " modal-wide" : ""}`)}
           aria-describedby={subtitle ? undefined : undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             closeRef.current?.focus();
           }}
         >
-          <header className="modal-head">
+          <header className={s("modal-head")}>
             <div>
               <Dialog.Title asChild>
                 <h3>{title}</h3>
               </Dialog.Title>
               {subtitle ? (
-                <Dialog.Description className="modal-sub">
+                <Dialog.Description className={s("modal-sub")}>
                   {subtitle}
                 </Dialog.Description>
               ) : null}
@@ -49,7 +50,7 @@ export function Modal({
             <Dialog.Close asChild>
               <button
                 ref={closeRef}
-                className="icon-button"
+                className={s("icon-button")}
                 type="button"
                 aria-label="Close dialog"
                 title="Close"
@@ -58,7 +59,7 @@ export function Modal({
               </button>
             </Dialog.Close>
           </header>
-          <div className="modal-body">{children}</div>
+          <div className={s("modal-body")}>{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

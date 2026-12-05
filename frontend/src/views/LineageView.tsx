@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -59,22 +60,22 @@ const nodeTypes: NodeTypes = {
 function LineageCard({ data }: NodeProps<LineageFlowNode>) {
   return (
     <div
-      className={`lineage-node type-${data.type.toLowerCase()} side-${data.side}${
+      className={s(`lineage-node type-${data.type.toLowerCase()} side-${data.side}${
         data.dimmed ? " is-dimmed" : ""
-      }`}
+      }`)}
       title={`${data.type}: ${data.label}${data.workspace ? `\n${data.workspace}` : ""}`}
       onDoubleClick={(event) => {
         event.stopPropagation();
         data.reroot();
       }}
     >
-      <Handle type="target" position={Position.Left} className="lineage-handle" />
-      <div className="lineage-node-type">{data.type}</div>
-      <div className="lineage-node-name">{data.label}</div>
+      <Handle type="target" position={Position.Left} className={s("lineage-handle")} />
+      <div className={s("lineage-node-type")}>{data.type}</div>
+      <div className={s("lineage-node-name")}>{data.label}</div>
       {data.workspace ? (
-        <div className="lineage-node-workspace">{data.workspace}</div>
+        <div className={s("lineage-node-workspace")}>{data.workspace}</div>
       ) : null}
-      <Handle type="source" position={Position.Right} className="lineage-handle" />
+      <Handle type="source" position={Position.Right} className={s("lineage-handle")} />
     </div>
   );
 }
@@ -126,7 +127,7 @@ function graphEdges(
         target: edge.target,
         type: "smoothstep",
         label: edge.type,
-        className: dimmed ? "is-dimmed" : undefined,
+        className: dimmed ? s("is-dimmed") : undefined,
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
         style: { stroke: "#64748b", strokeWidth: 1.5 },
         labelStyle: { fill: "#7f93ad", fontSize: 9 },
@@ -229,10 +230,10 @@ function LineageCanvas({
   );
 
   if (layoutError) {
-    return <p className="error-text">Layout failed: {layoutError}</p>;
+    return <p className={s("error-text")}>Layout failed: {layoutError}</p>;
   }
   if (!layout) {
-    return <p className="muted">Computing layout...</p>;
+    return <p className={s("muted")}>Computing layout...</p>;
   }
 
   return (
@@ -288,13 +289,13 @@ function NodeDetails({ node }: { node: LineageGraphNode }) {
       : "";
 
   return (
-    <article className="card card-wide">
-      <div className="card-head">
+    <article className={s("card card-wide")}>
+      <div className={s("card-head")}>
         <Network size={16} /> Node details
       </div>
-      <dl className="detail-list">
+      <dl className={s("detail-list")}>
         {rows.map(([label, value]) => (
-          <div key={label} className="detail-row">
+          <div key={label} className={s("detail-row")}>
             <dt>{label}</dt>
             <dd title={value}>{value}</dd>
           </div>
@@ -302,13 +303,13 @@ function NodeDetails({ node }: { node: LineageGraphNode }) {
       </dl>
       {connectionText ? (
         <>
-          <p className="helper">Connection details</p>
-          <pre className="payload-json">{connectionText}</pre>
+          <p className={s("helper")}>Connection details</p>
+          <pre className={s("payload-json")}>{connectionText}</pre>
         </>
       ) : null}
-      <details className="detail-more">
+      <details className={s("detail-more")}>
         <summary>Raw JSON</summary>
-        <pre className="payload-json">{JSON.stringify(payload, null, 2)}</pre>
+        <pre className={s("payload-json")}>{JSON.stringify(payload, null, 2)}</pre>
       </details>
     </article>
   );
@@ -410,8 +411,8 @@ export function LineageView() {
     : 0;
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Lineage</h2>
           <p>
@@ -419,12 +420,12 @@ export function LineageView() {
             measures, down to dataflows.
           </p>
         </div>
-        <div className="card-actions">
-          <button className="button" type="button" disabled={!rootId} onClick={() => void exportCsv()}>
+        <div className={s("card-actions")}>
+          <button className={s("button")} type="button" disabled={!rootId} onClick={() => void exportCsv()}>
             <Download size={14} /> Export CSV
           </button>
           <button
-            className="button"
+            className={s("button")}
             type="button"
             onClick={() => void state.refetch()}
             disabled={state.isFetching}
@@ -434,29 +435,29 @@ export function LineageView() {
         </div>
       </header>
 
-      {state.isLoading ? <p className="muted">Loading lineage state...</p> : null}
-      {state.error ? <p className="error-text">{String(state.error)}</p> : null}
+      {state.isLoading ? <p className={s("muted")}>Loading lineage state...</p> : null}
+      {state.error ? <p className={s("error-text")}>{String(state.error)}</p> : null}
       {state.data ? (
         <>
-          <div className="lineage-status-bar">
-            <span className={state.data.readable ? "tone-ok" : "tone-warn"}>
+          <div className={s("lineage-status-bar")}>
+            <span className={s(state.data.readable ? "tone-ok" : "tone-warn")}>
               {state.data.status}
             </span>
             {state.data.last_scan ? (
-              <span className="muted">Last scan: {state.data.last_scan}</span>
+              <span className={s("muted")}>Last scan: {state.data.last_scan}</span>
             ) : null}
-            <span className="muted mono">{state.data.database}</span>
+            <span className={s("muted mono")}>{state.data.database}</span>
           </div>
 
-          <div className="card-grid">
-            <article className="card card-wide">
-              <div className="card-head">
+          <div className={s("card-grid")}>
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <Search size={16} /> Search
               </div>
-              <div className="filter-row">
-                <label className="field grow">
+              <div className={s("filter-row")}>
+                <label className={s("field grow")}>
                   <span>Keyword</span>
-                  <span className="search-field">
+                  <span className={s("search-field")}>
                     <Search size={13} />
                     <input
                       value={query}
@@ -470,14 +471,14 @@ export function LineageView() {
                   </span>
                 </label>
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   disabled={searching || !state.data.readable}
                   onClick={() => void search()}
                 >
                   {searching ? "Searching..." : "Search"}
                 </button>
-                <label className="field">
+                <label className={s("field")}>
                   <span>Node type</span>
                   <Select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
                     <option value="">All types</option>
@@ -489,38 +490,38 @@ export function LineageView() {
                   </Select>
                 </label>
               </div>
-              {searchError ? <p className="error-text">{searchError}</p> : null}
-              {searchMessage ? <p className="helper">{searchMessage}</p> : null}
+              {searchError ? <p className={s("error-text")}>{searchError}</p> : null}
+              {searchMessage ? <p className={s("helper")}>{searchMessage}</p> : null}
               {results.length ? (
-                <div className="lineage-results">
+                <div className={s("lineage-results")}>
                   {results.map((item) => (
                     <button
                       key={item.node_id}
                       type="button"
-                      className="lineage-result"
+                      className={s("lineage-result")}
                       onClick={() => void loadNode(item.node_id)}
                     >
-                      <span className="lineage-result-type">{item.node_type}</span>
+                      <span className={s("lineage-result-type")}>{item.node_type}</span>
                       <span>{item.name}</span>
-                      <span className="muted">{item.workspace_name || ""}</span>
+                      <span className={s("muted")}>{item.workspace_name || ""}</span>
                     </button>
                   ))}
                 </div>
               ) : null}
             </article>
 
-            <article className="card card-wide lineage-canvas-card">
-              <div className="card-head">
+            <article className={s("card card-wide lineage-canvas-card")}>
+              <div className={s("card-head")}>
                 <Network size={16} /> Canvas
-                <span className="card-head-spacer" />
-                <label className="inline-field">
+                <span className={s("card-head-spacer")} />
+                <label className={s("inline-field")}>
                   <span>Direction</span>
                   <Select value={direction} onChange={(event) => changeDirection(event.target.value)}>
                     <option value="upstream">Upstream</option>
                     <option value="downstream">Downstream</option>
                   </Select>
                 </label>
-                <label className="inline-field">
+                <label className={s("inline-field")}>
                   <span>Depth</span>
                   <Select value={depth} onChange={(event) => changeDepth(Number(event.target.value))}>
                     {[1, 2, 3, 4, 5, 6, 8, 10, 15].map((value) => (
@@ -531,17 +532,17 @@ export function LineageView() {
                   </Select>
                 </label>
               </div>
-              {error ? <p className="error-text">{error}</p> : null}
-              {loading ? <p className="muted">Reading lineage...</p> : null}
+              {error ? <p className={s("error-text")}>{error}</p> : null}
+              {loading ? <p className={s("muted")}>Reading lineage...</p> : null}
               {payload ? (
                 <>
-                  <p className="helper">
+                  <p className={s("helper")}>
                     Root: <strong>{payload.root.name}</strong> ·{" "}
                     {payload.upstream_count} upstream · {payload.downstream_count}{" "}
                     downstream · {visibleCount} shown
                     {payload.truncated ? ` · ${payload.truncated} truncated` : ""}
                   </p>
-                  <div className="lineage-flow">
+                  <div className={s("lineage-flow")}>
                     <ReactFlowProvider>
                       <LineageCanvas
                         key={`${payload.graph.root}:${direction}:${depth}:${typeFilter}:${payload.graph.nodes.length}:${payload.graph.edges.length}`}
@@ -555,7 +556,7 @@ export function LineageView() {
                   </div>
                 </>
               ) : (
-                <p className="muted">
+                <p className={s("muted")}>
                   Search for a report, dataset, or workspace to start.
                 </p>
               )}

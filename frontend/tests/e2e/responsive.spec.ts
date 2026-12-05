@@ -20,15 +20,15 @@ const target = `${baseUrl}/next/?t=${encodeURIComponent(token)}`;
 
 async function openApp(page: import("@playwright/test").Page) {
   await page.goto(target, { waitUntil: "load" });
-  await page.waitForSelector(".view-header h2");
-  await page.waitForSelector(".stats-row");
+  await page.waitForSelector('[data-testid="view-header"] h2');
+  await page.waitForSelector('[data-testid="stats-row"]');
 }
 
 async function metrics(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
-    const sidebar = document.querySelector(".sidebar");
-    const header = document.querySelector(".view-header");
-    const stats = document.querySelector(".stats-row");
+    const sidebar = document.querySelector('[data-testid="sidebar"]');
+    const header = document.querySelector('[data-testid="view-header"]');
+    const stats = document.querySelector('[data-testid="stats-row"]');
     return {
       sidebarWidth: sidebar ? Math.round(sidebar.getBoundingClientRect().width) : 0,
       headerWrap: header ? getComputedStyle(header).flexWrap : "",
@@ -75,8 +75,8 @@ test("source fields stack below 900px like the legacy form grid", async ({ page 
   await page.setViewportSize({ width: 720, height: 900 });
   await openApp(page);
   const fieldWidths = await page.evaluate(() => {
-    const row = document.querySelector(".source-panel .filter-row");
-    return [...(row?.querySelectorAll(":scope > .field") ?? [])].map((field) =>
+    const row = document.querySelector('[data-testid="source-filters"]');
+    return [...(row?.children ?? [])].map((field) =>
       Math.round(field.getBoundingClientRect().width),
     );
   });
@@ -103,7 +103,7 @@ test("every view fits a narrow viewport without horizontal scrolling", async ({
     await page.getByRole("button", { name: label, exact: true }).click();
     await page.waitForFunction(
       (viewName) =>
-        document.querySelector(`.view-scroll[data-view="${viewName}"]`) !== null,
+        document.querySelector(`[data-testid="view-scroll"][data-view="${viewName}"]`) !== null,
       view,
     );
     const overflow = await page.evaluate(

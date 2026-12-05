@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -190,8 +191,8 @@ export function PartitionsView() {
   const allOpen = groups.length > 0 && groups.every(([table]) => openGroups.has(table));
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Semantic model partitions</h2>
           <p>
@@ -200,7 +201,7 @@ export function PartitionsView() {
           </p>
         </div>
         <button
-          className="button"
+          className={s("button")}
           type="button"
           onClick={() => void state.refetch()}
           disabled={state.isFetching}
@@ -209,22 +210,22 @@ export function PartitionsView() {
         </button>
       </header>
 
-      {state.isLoading ? <p className="muted">Loading partition state...</p> : null}
-      {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
+      {state.isLoading ? <p className={s("muted")}>Loading partition state...</p> : null}
+      {state.error ? <p className={s("error-text")}>{errorText(state.error)}</p> : null}
       {credentials.length ? (
-        <p className="error-text">
+        <p className={s("error-text")}>
           Credentials are incomplete: {credentials.join(", ")}. Complete them in
           Settings.
         </p>
       ) : null}
 
       {state.data ? (
-        <div className="card-grid">
-          <article className="card">
-            <div className="card-head">
+        <div className={s("card-grid")}>
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Layers size={16} /> Semantic model
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Workspace</span>
               <Select
                 value={workspaceId}
@@ -243,7 +244,7 @@ export function PartitionsView() {
                 ))}
               </Select>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Semantic model</span>
               <Select
                 value={datasetId}
@@ -264,9 +265,9 @@ export function PartitionsView() {
                 ))}
               </Select>
             </label>
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={runner.busy || !workspaceId || !datasetId}
                 onClick={() => void loadInventory()}
@@ -275,17 +276,17 @@ export function PartitionsView() {
                 {runner.busy ? "Working..." : "Load inventory"}
               </button>
             </div>
-            {state.data.hint ? <p className="helper">{state.data.hint}</p> : null}
+            {state.data.hint ? <p className={s("helper")}>{state.data.hint}</p> : null}
             {datasets.error ? (
-              <p className="error-text">{errorText(datasets.error)}</p>
+              <p className={s("error-text")}>{errorText(datasets.error)}</p>
             ) : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Play size={16} /> Refresh
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Refresh type</span>
               <Select
                 value={refreshType}
@@ -298,7 +299,7 @@ export function PartitionsView() {
                 ))}
               </Select>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Type {state.data.confirmation} to confirm</span>
               <input
                 value={confirmation}
@@ -306,7 +307,7 @@ export function PartitionsView() {
                 placeholder={state.data.confirmation}
               />
             </label>
-            <label className="check">
+            <label className={s("check")}>
               <input
                 type="checkbox"
                 checked={confirmed}
@@ -317,9 +318,9 @@ export function PartitionsView() {
                 sent.
               </span>
             </label>
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button button-danger"
+                className={s("button button-danger")}
                 type="button"
                 disabled={
                   runner.busy ||
@@ -335,7 +336,7 @@ export function PartitionsView() {
               </button>
               {runner.busy ? (
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   onClick={() => void runner.cancel()}
                 >
@@ -343,39 +344,39 @@ export function PartitionsView() {
                 </button>
               ) : null}
             </div>
-            <p className="helper">
+            <p className={s("helper")}>
               Selected: {selectedRows.length} partition(s).
             </p>
           </article>
 
           {runner.jobId || runner.snapshot ? (
-            <article className="card card-wide">
-              <div className="card-head">
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <RefreshCw size={16} /> Job
               </div>
-              <p className="status-text">
+              <p className={s("status-text")}>
                 {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
                 {runner.jobId ? ` · ${runner.jobId}` : ""}
               </p>
-              {runner.error ? <p className="error-text">{runner.error}</p> : null}
-              <div className="job-log">
+              {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
+              <div className={s("job-log")}>
                 {runner.logs.slice(-8).map((line, index) => (
                   <div key={`${index}-${line}`}>{line}</div>
                 ))}
                 {!runner.logs.length ? (
-                  <span className="muted">Waiting for logs...</span>
+                  <span className={s("muted")}>Waiting for logs...</span>
                 ) : null}
               </div>
             </article>
           ) : null}
 
-          <article className="card card-wide">
-            <div className="card-head">
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <Layers size={16} /> Inventory
-              <span className="card-head-spacer" />
+              <span className={s("card-head-spacer")} />
               {groups.length ? (
                 <button
-                  className="text-button"
+                  className={s("text-button")}
                   type="button"
                   onClick={() =>
                     setOpenGroups(
@@ -391,19 +392,19 @@ export function PartitionsView() {
             </div>
             {inventory ? (
               <>
-                <p className="helper">
+                <p className={s("helper")}>
                   {inventory.workspace.name} · {inventory.dataset.name} ·{" "}
                   {inventory.partitions.length} partitions · loaded{" "}
                   {inventory.loaded_at}
                 </p>
                 {inventory.warnings.length ? (
-                  <ul className="warning-list">
+                  <ul className={s("warning-list")}>
                     {inventory.warnings.map((warning) => (
                       <li key={warning}>{warning}</li>
                     ))}
                   </ul>
                 ) : null}
-                <table className="mini-table inventory-table">
+                <table className={s("mini-table inventory-table")}>
                   <thead>
                     <tr>
                       <th />
@@ -442,7 +443,7 @@ export function PartitionsView() {
                 </table>
               </>
             ) : (
-              <p className="muted">
+              <p className={s("muted")}>
                 Choose a workspace and model, then load the inventory.
               </p>
             )}
@@ -478,7 +479,7 @@ function TableGroup({
   const modes = [...new Set(rows.map((row) => row.mode).filter(Boolean))].join(", ");
   return (
     <>
-      <tr className="inventory-group">
+      <tr className={s("inventory-group")}>
         <td>
           <input
             type="checkbox"
@@ -488,10 +489,10 @@ function TableGroup({
           />
         </td>
         <td>
-          <button className="group-toggle" type="button" onClick={onToggleOpen}>
+          <button className={s("group-toggle")} type="button" onClick={onToggleOpen}>
             {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             <span>{table}</span>
-            <span className="muted">({rows.length})</span>
+            <span className={s("muted")}>({rows.length})</span>
           </button>
         </td>
         <td>{number(totalRows)}</td>
@@ -512,7 +513,7 @@ function TableGroup({
                   aria-label={`Select ${row.table} ${row.partition}`}
                 />
               </td>
-              <td className="mono">{row.partition}</td>
+              <td className={s("mono")}>{row.partition}</td>
               <td>{number(row.rows)}</td>
               <td>{row.range || row.range_start || "-"}</td>
               <td>{row.mode || "-"}</td>

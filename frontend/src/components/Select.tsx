@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown } from "lucide-react";
 import {
@@ -97,7 +98,7 @@ export function Select({
   };
 
   return (
-    <div className={`select combo-host ${className}`.trim()}>
+    <div className={s(`select combo-host ${className}`.trim())}>
       <Popover.Root
         open={open}
         onOpenChange={(next) => {
@@ -111,11 +112,11 @@ export function Select({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className="combo-button"
+            className={s("combo-button")}
             aria-label={rest["aria-label"] || selected?.label || placeholder?.label || "Select"}
             disabled={disabled}
           >
-            <span className="combo-label">
+            <span className={s("combo-label")}>
               {selected?.label || placeholder?.label || ""}
             </span>
             <ChevronDown size={14} />
@@ -123,7 +124,7 @@ export function Select({
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            className="combo-popup"
+            className={s("combo-popup")}
             sideOffset={4}
             align="start"
             style={{ width: "var(--radix-popover-trigger-width)" }}
@@ -134,7 +135,7 @@ export function Select({
           >
             <input
               ref={searchRef}
-              className="combo-search"
+              className={s("combo-search")}
               value={query}
               placeholder="Search options."
               onChange={(event) => {
@@ -143,7 +144,7 @@ export function Select({
               }}
               onKeyDown={onKeyDown}
             />
-            <div className="combo-list" role="listbox">
+            <div className={s("combo-list")} role="listbox">
               {visible.length ? (
                 visible.map((option, index) => (
                   <button
@@ -151,9 +152,9 @@ export function Select({
                     type="button"
                     role="option"
                     aria-selected={option.value === String(value)}
-                    className={`combo-option${option.value === String(value) ? " is-selected" : ""}${
+                    className={s(`combo-option${option.value === String(value) ? " is-selected" : ""}${
                       index === active ? " is-active" : ""
-                    }`}
+                    }`)}
                     disabled={option.disabled}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => choose(option)}
@@ -162,7 +163,7 @@ export function Select({
                   </button>
                 ))
               ) : (
-                <div className="combo-empty">No options.</div>
+                <div className={s("combo-empty")}>No options.</div>
               )}
             </div>
           </Popover.Content>
@@ -170,7 +171,7 @@ export function Select({
       </Popover.Root>
       <select
         {...rest}
-        className="combo-native"
+        className={s("combo-native")}
         value={value}
         onChange={onChange}
         tabIndex={-1}

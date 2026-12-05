@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpCircle,
@@ -48,32 +49,32 @@ export function SystemView() {
   };
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>System overview</h2>
           <p>React foundation preview. The legacy interface remains at /.</p>
         </div>
-        <button className="button" type="button" onClick={refresh}>
+        <button className={s("button")} type="button" onClick={refresh}>
           <RefreshCw size={14} /> Refresh
         </button>
       </header>
 
-      <div className="card-grid">
-        <article className="card">
-          <div className="card-head">
+      <div className={s("card-grid")}>
+        <article className={s("card")}>
+          <div className={s("card-head")}>
             <Server size={16} />
             <span>Application</span>
           </div>
-          {health.isLoading ? <p className="muted">Loading...</p> : null}
+          {health.isLoading ? <p className={s("muted")}>Loading...</p> : null}
           {health.error ? (
-            <p className="error-text">{errorText(health.error)}</p>
+            <p className={s("error-text")}>{errorText(health.error)}</p>
           ) : null}
           {health.data ? (
-            <dl className="facts">
+            <dl className={s("facts")}>
               <dt>Status</dt>
               <dd>
-                <span className="status-pill is-ok">
+                <span className={s("status-pill is-ok")}>
                   <CircleCheck size={12} /> {health.data.status}
                 </span>
               </dd>
@@ -85,44 +86,44 @@ export function SystemView() {
           ) : null}
         </article>
 
-        <article className="card">
-          <div className="card-head">
+        <article className={s("card")}>
+          <div className={s("card-head")}>
             <Server size={16} />
             <span>Runtime</span>
           </div>
-          {system.isLoading ? <p className="muted">Loading...</p> : null}
+          {system.isLoading ? <p className={s("muted")}>Loading...</p> : null}
           {system.error ? (
-            <p className="error-text">{errorText(system.error)}</p>
+            <p className={s("error-text")}>{errorText(system.error)}</p>
           ) : null}
           {system.data ? (
-            <dl className="facts">
+            <dl className={s("facts")}>
               <dt>Address</dt>
               <dd>
                 {system.data.host}:{system.data.port}
               </dd>
               <dt>Data dir</dt>
-              <dd className="mono">{system.data.data_dir}</dd>
+              <dd className={s("mono")}>{system.data.data_dir}</dd>
               <dt>Outputs dir</dt>
-              <dd className="mono">{system.data.outputs_dir}</dd>
+              <dd className={s("mono")}>{system.data.outputs_dir}</dd>
               <dt>Web dir</dt>
-              <dd className="mono">{system.data.web_dir}</dd>
+              <dd className={s("mono")}>{system.data.web_dir}</dd>
             </dl>
           ) : null}
         </article>
 
-        <article className="card">
-          <div className="card-head">
+        <article className={s("card")}>
+          <div className={s("card-head")}>
             <Database size={16} />
             <span>Catalog database</span>
           </div>
-          {catalog.isLoading ? <p className="muted">Loading...</p> : null}
+          {catalog.isLoading ? <p className={s("muted")}>Loading...</p> : null}
           {catalog.error ? (
-            <p className="error-text">{errorText(catalog.error)}</p>
+            <p className={s("error-text")}>{errorText(catalog.error)}</p>
           ) : null}
           {catalog.data ? (
             <>
               <p
-                className={`status-text tone-${catalog.data.tone || "idle"}`}
+                className={s(`status-text tone-${catalog.data.tone || "idle"}`)}
               >
                 {catalog.data.error ? (
                   <TriangleAlert size={13} />
@@ -131,9 +132,9 @@ export function SystemView() {
                 )}
                 {catalog.data.text}
               </p>
-              <dl className="facts">
+              <dl className={s("facts")}>
                 <dt>Database</dt>
-                <dd className="mono">{catalog.data.database || "-"}</dd>
+                <dd className={s("mono")}>{catalog.data.database || "-"}</dd>
                 <dt>Workspaces</dt>
                 <dd>
                   {number(catalog.data.selectable)} selectable /{" "}
@@ -148,30 +149,30 @@ export function SystemView() {
           ) : null}
         </article>
 
-        <article className="card">
-          <div className="card-head">
+        <article className={s("card")}>
+          <div className={s("card-head")}>
             <ArrowUpCircle size={16} />
             <span>Updates</span>
           </div>
-          {update.isLoading ? <p className="muted">Checking...</p> : null}
+          {update.isLoading ? <p className={s("muted")}>Checking...</p> : null}
           {update.error ? (
-            <p className="error-text">{errorText(update.error)}</p>
+            <p className={s("error-text")}>{errorText(update.error)}</p>
           ) : null}
           {update.data ? (
             <>
               {update.data.error ? (
-                <p className="error-text">{update.data.error}</p>
+                <p className={s("error-text")}>{update.data.error}</p>
               ) : update.data.available ? (
-                <p className="status-text tone-ok">
+                <p className={s("status-text tone-ok")}>
                   <ArrowUpCircle size={13} /> Version {update.data.latest} is
                   available
                 </p>
               ) : (
-                <p className="status-text tone-ok">
+                <p className={s("status-text tone-ok")}>
                   <CircleCheck size={13} /> Up to date
                 </p>
               )}
-              <dl className="facts">
+              <dl className={s("facts")}>
                 <dt>Current</dt>
                 <dd>{update.data.current}</dd>
                 <dt>Latest</dt>
@@ -181,7 +182,7 @@ export function SystemView() {
               </dl>
               {update.data.available && update.data.url ? (
                 <a
-                  className="button button-link"
+                  className={s("button button-link")}
                   href={update.data.url}
                   target="_blank"
                   rel="noreferrer"
@@ -193,22 +194,22 @@ export function SystemView() {
           ) : null}
         </article>
 
-        <article className="card">
-          <div className="card-head">
+        <article className={s("card")}>
+          <div className={s("card-head")}>
             <ListChecks size={16} />
             <span>Recent jobs</span>
           </div>
-          {jobs.isLoading ? <p className="muted">Loading...</p> : null}
+          {jobs.isLoading ? <p className={s("muted")}>Loading...</p> : null}
           {jobs.error ? (
-            <p className="error-text">{errorText(jobs.error)}</p>
+            <p className={s("error-text")}>{errorText(jobs.error)}</p>
           ) : null}
           {jobs.data ? (
             jobs.data.jobs.length ? (
-              <ul className="job-list">
+              <ul className={s("job-list")}>
                 {jobs.data.jobs.slice(0, 5).map((job) => (
                   <li key={job.id}>
-                    <span className={`job-dot is-${job.status}`} />
-                    <span className="job-label">
+                    <span className={s(`job-dot is-${job.status}`)} />
+                    <span className={s("job-label")}>
                       {job.label || job.kind}
                       <small>
                         {job.status} · {job.duration.toFixed(1)}s
@@ -218,7 +219,7 @@ export function SystemView() {
                 ))}
               </ul>
             ) : (
-              <p className="muted">No jobs yet.</p>
+              <p className={s("muted")}>No jobs yet.</p>
             )
           ) : null}
         </article>

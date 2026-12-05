@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { Play, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -65,8 +66,8 @@ export function AnalysisPreviewDialog({
       onClose={onClose}
       wide
     >
-      <div className="filter-row">
-        <label className="field">
+      <div className={s("filter-row")}>
+        <label className={s("field")}>
           <span>Rows</span>
           <Select
             value={limit}
@@ -80,7 +81,7 @@ export function AnalysisPreviewDialog({
           </Select>
         </label>
         <button
-          className="button"
+          className={s("button")}
           type="button"
           disabled={runner.busy}
           onClick={() => void load()}
@@ -89,18 +90,18 @@ export function AnalysisPreviewDialog({
           {runner.busy ? "Loading..." : preview ? "Load again" : "Load preview"}
         </button>
       </div>
-      {runner.error ? <p className="error-text">{runner.error}</p> : null}
+      {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
       {runner.logs.length ? (
-        <p className="helper">{runner.logs[runner.logs.length - 1]}</p>
+        <p className={s("helper")}>{runner.logs[runner.logs.length - 1]}</p>
       ) : null}
       {preview ? (
         <>
-          <p className="helper">
+          <p className={s("helper")}>
             {preview.row_count} row(s)
             {preview.truncated ? ` · limited to ${preview.limit}` : ""}
           </p>
-          <div className="compare-table-wrap">
-            <table className="mini-table">
+          <div className={s("compare-table-wrap")}>
+            <table className={s("mini-table")}>
               <thead>
                 <tr>
                   {preview.columns.map((column) => (
@@ -120,14 +121,14 @@ export function AnalysisPreviewDialog({
             </table>
           </div>
           {preview.query ? (
-            <details className="detail-more">
+            <details className={s("detail-more")}>
               <summary>Query</summary>
-              <pre className="payload-json">{preview.query}</pre>
+              <pre className={s("payload-json")}>{preview.query}</pre>
             </details>
           ) : null}
         </>
       ) : (
-        <p className="muted">
+        <p className={s("muted")}>
           Values are not loaded until you click Load preview. Nothing is written to
           disk or logs.
         </p>

@@ -19,6 +19,17 @@ Aturan paritas: legacy `/` adalah acuan visual; React di `/next/`. Jangan
 menghapus `web/`, merge ke `main`, atau merilis `0.15.0` sebelum paritas
 disetujui. Verifikasi pada 1280/1440/1920 dan state berisi data.
 
+### CSS Modules
+
+`src/styles.css` hanya berisi token, reset, dan primitif layout global.
+Seluruh gaya komponen berada di `src/styles/app.module.css` dan dipakai lewat
+helper `s()` (`src/styles/classes.ts`) supaya nama kelas selalu ter-hash.
+Jangan menulis `className="..."` atau `className={`...`}` langsung di
+`src/components`/`src/views`; gunakan `className={s("...")}`. Kelas pihak
+ketiga (React Flow) dibungkus `:global(...)` di modul. Elemen yang dipakai uji
+Playwright memakai `data-testid`, bukan nama kelas. Dijaga oleh
+`src/styles/classes.test.ts`.
+
 ## Perintah
 
 ```powershell
@@ -27,6 +38,7 @@ npm ci
 npm run dev       # Vite dev server (proxy /api ke server Python)
 npm run build     # hasil ke frontend/dist
 npm test          # Vitest
+npm run test:e2e  # Playwright (butuh server Python aktif)
 npm run typecheck
 ```
 

@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -59,15 +60,15 @@ interface FieldProps {
 
 function Field({ label, value, onChange, placeholder, hint, mono }: FieldProps) {
   return (
-    <label className="field">
+    <label className={s("field")}>
       <span>{label}</span>
       <input
-        className={mono ? "mono" : ""}
+        className={s(mono ? "mono" : "")}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
       />
-      {hint ? <small className="helper">{hint}</small> : null}
+      {hint ? <small className={s("helper")}>{hint}</small> : null}
     </label>
   );
 }
@@ -82,7 +83,7 @@ function Check({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="check">
+    <label className={s("check")}>
       <input
         type="checkbox"
         checked={checked}
@@ -218,14 +219,14 @@ export function SettingsView() {
   const disabled = Boolean(busy) || query.isLoading;
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Settings</h2>
           <p>Credentials, local catalog, and application appearance.</p>
         </div>
         <button
-          className="button"
+          className={s("button")}
           type="button"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
@@ -234,17 +235,17 @@ export function SettingsView() {
         </button>
       </header>
 
-      {query.isLoading ? <p className="muted">Loading settings...</p> : null}
-      {query.error ? <p className="error-text">{errorText(query.error)}</p> : null}
-      {error ? <p className="error-text">{error}</p> : null}
+      {query.isLoading ? <p className={s("muted")}>Loading settings...</p> : null}
+      {query.error ? <p className={s("error-text")}>{errorText(query.error)}</p> : null}
+      {error ? <p className={s("error-text")}>{error}</p> : null}
 
       {data ? (
-        <div className="card-grid">
-          <article className="card">
-            <div className="card-head">
+        <div className={s("card-grid")}>
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <UserRound size={16} /> Account
             </div>
-            <p className={`status-text tone-${data.auth.tone || "idle"}`}>
+            <p className={s(`status-text tone-${data.auth.tone || "idle"}`)}>
               {data.auth.status}
             </p>
             <Field
@@ -253,9 +254,9 @@ export function SettingsView() {
               onChange={setTenant}
               placeholder="contoso.onmicrosoft.com"
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
@@ -270,7 +271,7 @@ export function SettingsView() {
               </button>
               {data.auth.signed_in ? (
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   disabled={disabled}
                   onClick={() =>
@@ -281,7 +282,7 @@ export function SettingsView() {
                 </button>
               ) : (
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   disabled={disabled}
                   onClick={() =>
@@ -297,15 +298,15 @@ export function SettingsView() {
               )}
             </div>
             {data.auth.account ? (
-              <p className="helper">Signed in as {data.auth.account}</p>
+              <p className={s("helper")}>Signed in as {data.auth.account}</p>
             ) : null}
             {data.auth.fabric_error ? (
-              <p className="error-text">{data.auth.fabric_error}</p>
+              <p className={s("error-text")}>{data.auth.fabric_error}</p>
             ) : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Database size={16} /> Shared database
             </div>
             <Field
@@ -321,9 +322,9 @@ export function SettingsView() {
               checked={autoDownload}
               onChange={setAutoDownload}
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
@@ -337,7 +338,7 @@ export function SettingsView() {
                 <Save size={14} /> Save
               </button>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() => void refreshSnapshot()}
@@ -345,11 +346,11 @@ export function SettingsView() {
                 <RefreshCw size={14} /> Refresh now
               </button>
             </div>
-            <dl className="facts">
+            <dl className={s("facts")}>
               <dt>Status</dt>
               <dd>{data.snapshot.exists ? "Loaded" : "Not loaded"}</dd>
               <dt>Local copy</dt>
-              <dd className="mono">{data.snapshot.local || "-"}</dd>
+              <dd className={s("mono")}>{data.snapshot.local || "-"}</dd>
               <dt>Size</dt>
               <dd>{sizeText(data.snapshot.size)}</dd>
               <dt>Generated</dt>
@@ -358,12 +359,12 @@ export function SettingsView() {
               <dd>{data.snapshot.stale ? "Yes" : "No"}</dd>
             </dl>
             {data.snapshot.error ? (
-              <p className="error-text">{data.snapshot.error}</p>
+              <p className={s("error-text")}>{data.snapshot.error}</p>
             ) : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <KeyRound size={16} /> Row-level security
             </div>
             <Field
@@ -379,9 +380,9 @@ export function SettingsView() {
               placeholder="HO,Dealer"
               hint="Comma-separated. Empty roles fall back to HO for TSD capture."
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
@@ -397,8 +398,8 @@ export function SettingsView() {
             </div>
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <SlidersHorizontal size={16} /> Database path
             </div>
             <Field
@@ -408,9 +409,9 @@ export function SettingsView() {
               hint={`Default: ${data.paths.default_db}`}
               mono
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
@@ -426,11 +427,11 @@ export function SettingsView() {
             </div>
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <SlidersHorizontal size={16} /> UI preferences
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Theme</span>
               <Select
                 value={uiTheme}
@@ -451,9 +452,9 @@ export function SettingsView() {
               checked={checkUpdates}
               onChange={setCheckUpdates}
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() => void savePreferences()}
@@ -461,17 +462,17 @@ export function SettingsView() {
                 <Save size={14} /> Save preferences
               </button>
             </div>
-            <p className="helper">
+            <p className={s("helper")}>
               Theme is also stored for the legacy interface. Console visibility
               applies after the legacy page reloads.
             </p>
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <SlidersHorizontal size={16} /> Extraction defaults
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Local scope</span>
               <Select
                 value={scopeLocal}
@@ -484,7 +485,7 @@ export function SettingsView() {
                 ))}
               </Select>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Service scope</span>
               <Select
                 value={scopeService}
@@ -497,7 +498,7 @@ export function SettingsView() {
                 ))}
               </Select>
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Active sub-tab</span>
               <Select
                 value={activeTab}
@@ -515,9 +516,9 @@ export function SettingsView() {
               hint="Absolute path. Empty uses the default outputs folder."
               mono
             />
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
@@ -538,16 +539,16 @@ export function SettingsView() {
             </div>
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Server size={16} /> Local server
             </div>
-            <p className="helper">
+            <p className={s("helper")}>
               Preferences are stored at <code>{data.meta.path ?? "-"}</code>.
             </p>
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button button-danger"
+                className={s("button button-danger")}
                 type="button"
                 disabled={disabled}
                 onClick={() => void shutdown()}

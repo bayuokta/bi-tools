@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import {
   flexRender,
   getCoreRowModel,
@@ -125,8 +126,8 @@ function typeIcon(row: AnalysisRow, tab: string) {
 function statusChip(value: unknown) {
   const text = valueText(value);
   return (
-    <span className={`status-chip ${statusClass(value)}`}>
-      <span className="status-dot" />
+    <span className={s(`status-chip ${statusClass(value)}`)}>
+      <span className={s("status-dot")} />
       {text}
     </span>
   );
@@ -136,13 +137,13 @@ function UsageGroups({ row }: { row: AnalysisRow }) {
   const groups = usageGroups(row);
   if (!groups.length) return null;
   return (
-    <div className="usage-groups">
+    <div className={s("usage-groups")}>
       {groups.map((group) => (
-        <section className="usage-group" key={group.label}>
+        <section className={s("usage-group")} key={group.label}>
           <h4>
-            {group.label} <span className="tab-count">{group.count}</span>
+            {group.label} <span className={s("tab-count")}>{group.count}</span>
           </h4>
-          <table className="mini-table">
+          <table className={s("mini-table")}>
             <thead>
               <tr>
                 {group.columns.map((column) => (
@@ -213,10 +214,10 @@ export function AnalysisTable({
           const key = rowKey(row, tab);
           const isOpen = expanded.has(key);
           return (
-            <span className="row-name">
+            <span className={s("row-name")}>
               {hasDetails ? (
                 <button
-                  className="row-toggle"
+                  className={s("row-toggle")}
                   type="button"
                   aria-expanded={isOpen}
                   aria-label={isOpen ? "Collapse row" : "Expand row"}
@@ -225,11 +226,12 @@ export function AnalysisTable({
                   {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 </button>
               ) : (
-                <span className="row-toggle-spacer" />
+                <span className={s("row-toggle-spacer")} />
               )}
-              <span className="row-icon">{typeIcon(row, tab)}</span>
+              <span className={s("row-icon")}>{typeIcon(row, tab)}</span>
               <button
-                className="row-name-button"
+                className={s("row-name-button")}
+                data-testid="row-name"
                 type="button"
                 title={valueText(row[column.key])}
                 onClick={() => onOpen(row, tab)}
@@ -238,7 +240,8 @@ export function AnalysisTable({
                 {valueText(row[column.key])}
               </button>
               <button
-                className="row-menu-button"
+                className={s("row-menu-button")}
+                data-testid="row-menu"
                 type="button"
                 aria-label="Row actions"
                 title="Row actions"
@@ -266,7 +269,7 @@ export function AnalysisTable({
           const table = valueText(row[`${side}_table`]);
           const name = valueText(row[column.key]);
           return (
-            <span className="mono-trunc" title={`${table}[${name}]`}>
+            <span className={s("mono-trunc")} title={`${table}[${name}]`}>
               {table}[{name}]
             </span>
           );
@@ -357,8 +360,8 @@ export function AnalysisTable({
     : 0;
 
   return (
-    <div className="analysis-table-scroll" ref={scrollRef}>
-      <table className="mini-table analysis-table">
+    <div className={s("analysis-table-scroll")} ref={scrollRef} data-testid="analysis-table-scroll">
+      <table className={s("mini-table analysis-table")} data-testid="analysis-table">
         <colgroup>
           {columns.map((column) => (
             <col key={column.key} style={column.width ? { width: column.width } : undefined} />
@@ -373,13 +376,13 @@ export function AnalysisTable({
                 return (
                   <th
                     key={header.id}
-                    className={config?.num ? "num" : ""}
+                    className={s(config?.num ? "num" : "")}
                     onClick={header.column.getToggleSortingHandler()}
                   >
-                    <span className="th-label">
+                    <span className={s("th-label")}>
                       {flexRender(header.column.columnDef.header, header.getContext())}
                       {sorted ? (
-                        <span className="sort-mark">{sorted === "asc" ? "▲" : "▼"}</span>
+                        <span className={s("sort-mark")}>{sorted === "asc" ? "▲" : "▼"}</span>
                       ) : null}
                     </span>
                   </th>
@@ -403,7 +406,7 @@ export function AnalysisTable({
                   key={item.key}
                   data-index={virtualRow.index}
                   ref={virtualizer.measureElement}
-                  className="analysis-expand-row"
+                  className={s("analysis-expand-row")}
                 >
                   <td colSpan={columns.length}>
                     <UsageGroups row={item.row} />
@@ -417,15 +420,15 @@ export function AnalysisTable({
                   key={item.key}
                   data-index={virtualRow.index}
                   ref={virtualizer.measureElement}
-                  className="analysis-expand-row"
+                  className={s("analysis-expand-row")}
                 >
                   <td colSpan={columns.length}>
-                    <div className={`code-cell analysis-code language-${item.language}`}>
+                    <div className={s(`code-cell analysis-code language-${item.language}`)}>
                       <pre>
                         <code>{item.code}</code>
                       </pre>
                       <button
-                        className="copy-code"
+                        className={s("copy-code")}
                         type="button"
                         title="Copy expression"
                         onClick={() => {
@@ -446,9 +449,9 @@ export function AnalysisTable({
                 key={item.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
-                className={statusClass(
+                className={s(statusClass(
                   tableRow.original.status ?? tableRow.original.status_label,
-                )}
+                ))}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   onMenu(event, tableRow.original, tab);
@@ -457,7 +460,7 @@ export function AnalysisTable({
                 {tableRow.getVisibleCells().map((cell) => {
                   const config = columns.find((column) => column.key === cell.column.id);
                   return (
-                    <td key={cell.id} className={config?.num ? "num" : ""}>
+                    <td key={cell.id} className={s(config?.num ? "num" : "")}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   );

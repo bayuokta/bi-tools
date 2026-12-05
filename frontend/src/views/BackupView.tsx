@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -106,8 +107,8 @@ export function BackupView() {
   };
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")}>
         <div>
           <h2>Backup and Restore</h2>
           <p>
@@ -116,7 +117,7 @@ export function BackupView() {
           </p>
         </div>
         <button
-          className="button"
+          className={s("button")}
           type="button"
           onClick={() => void state.refetch()}
           disabled={state.isFetching}
@@ -125,34 +126,34 @@ export function BackupView() {
         </button>
       </header>
 
-      {state.isLoading ? <p className="muted">Loading backup state...</p> : null}
-      {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
+      {state.isLoading ? <p className={s("muted")}>Loading backup state...</p> : null}
+      {state.error ? <p className={s("error-text")}>{errorText(state.error)}</p> : null}
 
       {state.data ? (
         <>
-          <div className="analysis-tabs">
+          <div className={s("analysis-tabs")}>
             <button
               type="button"
-              className={`tab-button${tab === "backup" ? " is-active" : ""}`}
+              className={s(`tab-button${tab === "backup" ? " is-active" : ""}`)}
               onClick={() => setTab("backup")}
             >
               Backup
             </button>
             <button
               type="button"
-              className={`tab-button${tab === "restore" ? " is-active" : ""}`}
+              className={s(`tab-button${tab === "restore" ? " is-active" : ""}`)}
               onClick={() => setTab("restore")}
             >
               Restore
             </button>
           </div>
           {tab === "backup" ? (
-            <div className="card-grid">
-          <article className="card">
-            <div className="card-head">
+            <div className={s("card-grid")}>
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <FolderOpen size={16} /> Workspace
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Workspace</span>
               <Select
                 value={workspaceId}
@@ -169,12 +170,12 @@ export function BackupView() {
                 ))}
               </Select>
             </label>
-            {state.data.hint ? <p className="helper">{state.data.hint}</p> : null}
+            {state.data.hint ? <p className={s("helper")}>{state.data.hint}</p> : null}
             {items.error ? (
-              <p className="error-text">{errorText(items.error)}</p>
+              <p className={s("error-text")}>{errorText(items.error)}</p>
             ) : null}
             {workspace ? (
-              <p className="helper">
+              <p className={s("helper")}>
                 {items.isLoading
                   ? "Loading items..."
                   : `${allItems.length} items in ${workspace.name}`}
@@ -182,28 +183,28 @@ export function BackupView() {
             ) : null}
           </article>
 
-          <article className="card">
-            <div className="card-head">
+          <article className={s("card")}>
+            <div className={s("card-head")}>
               <Archive size={16} /> Output
             </div>
-            <label className="field">
+            <label className={s("field")}>
               <span>Backup folder</span>
               <input
-                className="mono"
+                className={s("mono")}
                 value={folder}
                 onChange={(event) => setFolder(event.target.value)}
               />
             </label>
-            <label className="field">
+            <label className={s("field")}>
               <span>Prefix</span>
               <input
                 value={prefix}
                 onChange={(event) => setPrefix(event.target.value)}
               />
             </label>
-            <div className="card-actions">
+            <div className={s("card-actions")}>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={runner.busy || !workspace || !selectedItems.length}
                 onClick={() => void start()}
@@ -213,7 +214,7 @@ export function BackupView() {
               </button>
               {runner.busy ? (
                 <button
-                  className="button"
+                  className={s("button")}
                   type="button"
                   onClick={() => void runner.cancel()}
                 >
@@ -221,22 +222,22 @@ export function BackupView() {
                 </button>
               ) : null}
             </div>
-            <p className="helper">
+            <p className={s("helper")}>
               One ZIP per item. Folder must be absolute and writable.
             </p>
           </article>
 
-          <article className="card card-wide">
-            <div className="card-head">
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <CheckSquare size={16} /> Items
             </div>
             {!workspaceId ? (
-              <p className="muted">Choose a workspace to load its items.</p>
+              <p className={s("muted")}>Choose a workspace to load its items.</p>
             ) : items.isLoading ? (
-              <p className="muted">Loading items...</p>
+              <p className={s("muted")}>Loading items...</p>
             ) : allItems.length ? (
               <>
-                <label className="check">
+                <label className={s("check")}>
                   <input
                     type="checkbox"
                     checked={allSelected}
@@ -250,54 +251,54 @@ export function BackupView() {
                   />
                   <span>Select all ({selectedItems.length}/{allItems.length})</span>
                 </label>
-                <div className="item-list">
+                <div className={s("item-list")}>
                   {allItems.map((item) => {
                     const checked = selected.has(itemKey(item));
                     return (
-                      <label className="item-row" key={itemKey(item)}>
+                      <label className={s("item-row")} key={itemKey(item)}>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggle(item)}
                         />
                         {checked ? <CheckSquare size={13} /> : <Square size={13} />}
-                        <span className="item-kind">{item.kind}</span>
-                        <span className="item-name">{item.name}</span>
+                        <span className={s("item-kind")}>{item.kind}</span>
+                        <span className={s("item-name")}>{item.name}</span>
                       </label>
                     );
                   })}
                 </div>
               </>
             ) : (
-              <p className="muted">This workspace has no models or reports.</p>
+              <p className={s("muted")}>This workspace has no models or reports.</p>
             )}
           </article>
 
           {runner.jobId || runner.snapshot ? (
-            <article className="card card-wide">
-              <div className="card-head">
+            <article className={s("card card-wide")}>
+              <div className={s("card-head")}>
                 <Archive size={16} /> Backup job
               </div>
-              <p className={`status-text tone-${runner.snapshot?.status === "done" ? "ok" : runner.snapshot?.status === "error" ? "error" : "idle"}`}>
+              <p className={s(`status-text tone-${runner.snapshot?.status === "done" ? "ok" : runner.snapshot?.status === "error" ? "error" : "idle"}`)}>
                 {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
                 {runner.jobId ? ` · ${runner.jobId}` : ""}
               </p>
-              {runner.error ? <p className="error-text">{runner.error}</p> : null}
-              <div className="job-log">
+              {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
+              <div className={s("job-log")}>
                 {runner.logs.slice(-8).map((line, index) => (
                   <div key={`${index}-${line}`}>{line}</div>
                 ))}
-                {!runner.logs.length ? <span className="muted">Waiting for logs...</span> : null}
+                {!runner.logs.length ? <span className={s("muted")}>Waiting for logs...</span> : null}
               </div>
             </article>
           ) : null}
 
-          <article className="card card-wide">
-            <div className="card-head">
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
               <Archive size={16} /> History
             </div>
             {state.data.history.length ? (
-              <table className="mini-table">
+              <table className={s("mini-table")}>
                 <thead>
                   <tr>
                     <th>Run</th>
@@ -313,7 +314,7 @@ export function BackupView() {
                 <tbody>
                   {state.data.history.map((row) => (
                     <tr key={row.run}>
-                      <td className="mono">{row.run}</td>
+                      <td className={s("mono")}>{row.run}</td>
                       <td>{row.workspace || "-"}</td>
                       <td>{row.items}</td>
                       <td>{row.ok}</td>
@@ -326,7 +327,7 @@ export function BackupView() {
                 </tbody>
               </table>
             ) : (
-              <p className="muted">No backup history in this folder.</p>
+              <p className={s("muted")}>No backup history in this folder.</p>
             )}
           </article>
             </div>

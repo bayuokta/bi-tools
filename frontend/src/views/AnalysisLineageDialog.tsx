@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -79,16 +80,16 @@ const nodeTypes: NodeTypes = {
 function Card({ data }: NodeProps<CardNode>) {
   return (
     <div
-      className={`al-node kind-${data.kind}${data.hidden ? " is-hidden" : ""}${
+      className={s(`al-node kind-${data.kind}${data.hidden ? " is-hidden" : ""}${
         data.dimmed ? " is-dimmed" : ""
-      }${data.head ? " is-head" : ""}`}
+      }${data.head ? " is-head" : ""}`)}
       title={`${data.kind}: ${data.label}${data.context ? `\n${data.context}` : ""}`}
     >
-      <Handle type="target" position={Position.Left} className="al-handle" />
-      <div className="al-node-kind">{data.kind}</div>
-      <div className="al-node-label">{data.label}</div>
-      {data.context ? <div className="al-node-context">{data.context}</div> : null}
-      <Handle type="source" position={Position.Right} className="al-handle" />
+      <Handle type="target" position={Position.Left} className={s("al-handle")} />
+      <div className={s("al-node-kind")}>{data.kind}</div>
+      <div className={s("al-node-label")}>{data.label}</div>
+      {data.context ? <div className={s("al-node-context")}>{data.context}</div> : null}
+      <Handle type="source" position={Position.Right} className={s("al-handle")} />
     </div>
   );
 }
@@ -96,10 +97,10 @@ function Card({ data }: NodeProps<CardNode>) {
 function Box({ data }: NodeProps<BoxNode>) {
   return (
     <div
-      className={`al-box${data.artifact ? " al-artifact" : ""} kind-${data.kind}`}
+      className={s(`al-box${data.artifact ? " al-artifact" : ""} kind-${data.kind}`)}
     >
       {data.showTitle && (data.title || data.sub) ? (
-        <div className="al-box-head">
+        <div className={s("al-box-head")}>
           <strong>{data.title}</strong>
           {data.sub ? <span>{data.sub}</span> : null}
         </div>
@@ -208,7 +209,7 @@ function buildEdges(
       source: edge.from,
       target: edge.to,
       type: "smoothstep",
-      className: tree ? "al-edge-tree" : "al-edge",
+      className: s(tree ? "al-edge-tree" : "al-edge"),
       markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12 },
       style: {
         stroke: tree ? "#475569" : "#64748b",
@@ -291,21 +292,21 @@ function OutlineTree({
   selectedId: string;
   onSelect: (nodeId: string) => void;
 }) {
-  if (!items.length) return <p className="muted">No items on this side.</p>;
+  if (!items.length) return <p className={s("muted")}>No items on this side.</p>;
   return (
-    <ul className="al-outline-list">
+    <ul className={s("al-outline-list")}>
       {items.map((item) => (
         <li key={item.id}>
           <button
             type="button"
-            className={`al-outline-item${selectedId === item.id ? " is-active" : ""}`}
+            className={s(`al-outline-item${selectedId === item.id ? " is-active" : ""}`)}
             onClick={() => onSelect(item.id)}
             title={item.detail || item.context || item.label}
           >
-            <span className={`al-outline-kind kind-${item.kind}`}>{item.kind}</span>
-            <span className="al-outline-label">{item.label}</span>
-            {item.context ? <span className="al-outline-context">{item.context}</span> : null}
-            {item.count ? <span className="tab-count">{item.count}</span> : null}
+            <span className={s(`al-outline-kind kind-${item.kind}`)}>{item.kind}</span>
+            <span className={s("al-outline-label")}>{item.label}</span>
+            {item.context ? <span className={s("al-outline-context")}>{item.context}</span> : null}
+            {item.count ? <span className={s("tab-count")}>{item.count}</span> : null}
           </button>
           {item.children?.length ? (
             <OutlineTree
@@ -381,8 +382,8 @@ export function AnalysisLineageDialog({
       onClose={onClose}
       wide
     >
-      <div className="filter-row al-toolbar">
-        <label className="inline-field">
+      <div className={s("filter-row al-toolbar")}>
+        <label className={s("inline-field")}>
           <span>Direction</span>
           <Select value={direction} onChange={(event) => setDirection(event.target.value)}>
             {DIRECTIONS.map(([value, text]) => (
@@ -392,7 +393,7 @@ export function AnalysisLineageDialog({
             ))}
           </Select>
         </label>
-        <label className="inline-field">
+        <label className={s("inline-field")}>
           <span>Depth</span>
           <Select
             value={depth}
@@ -406,7 +407,7 @@ export function AnalysisLineageDialog({
           </Select>
         </label>
         {kind !== "table" ? (
-          <label className="inline-field">
+          <label className={s("inline-field")}>
             <span>Category</span>
             <Select value={category} onChange={(event) => setCategory(event.target.value)}>
               {CATEGORIES.map(([value, text]) => (
@@ -417,23 +418,23 @@ export function AnalysisLineageDialog({
             </Select>
           </label>
         ) : null}
-        <span className="card-head-spacer" />
+        <span className={s("card-head-spacer")} />
         <button
-          className={`button${view === "graph" ? " is-active" : ""}`}
+          className={s(`button${view === "graph" ? " is-active" : ""}`)}
           type="button"
           onClick={() => setView("graph")}
         >
           Graph
         </button>
         <button
-          className={`button${view === "outline" ? " is-active" : ""}`}
+          className={s(`button${view === "outline" ? " is-active" : ""}`)}
           type="button"
           onClick={() => setView("outline")}
         >
           <ListTree size={14} /> Outline
         </button>
         {view === "outline" ? (
-          <label className="inline-field">
+          <label className={s("inline-field")}>
             <span>Mode</span>
             <Select
               value={outlineMode}
@@ -445,7 +446,7 @@ export function AnalysisLineageDialog({
           </label>
         ) : null}
         <button
-          className="button"
+          className={s("button")}
           type="button"
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
@@ -454,22 +455,22 @@ export function AnalysisLineageDialog({
         </button>
       </div>
 
-      {query.isLoading ? <p className="muted">Building lineage...</p> : null}
+      {query.isLoading ? <p className={s("muted")}>Building lineage...</p> : null}
       {query.error ? (
-        <p className="error-text">
+        <p className={s("error-text")}>
           {query.error instanceof Error ? query.error.message : String(query.error)}
         </p>
       ) : null}
 
       {payload ? (
         <>
-          <p className="helper">
+          <p className={s("helper")}>
             {payload.nodes.length} node(s) · {payload.canvas_edges.length} edge(s)
             {payload.truncated ? ` · ${payload.truncated} truncated` : ""}
             {payload.m_lineage?.status ? ` · M lineage: ${String(payload.m_lineage.status)}` : ""}
           </p>
           {payload.notices.length ? (
-            <ul className="warning-list">
+            <ul className={s("warning-list")}>
               {payload.notices.map((notice) => (
                 <li key={notice}>{notice}</li>
               ))}
@@ -477,7 +478,7 @@ export function AnalysisLineageDialog({
           ) : null}
 
           {view === "graph" ? (
-            <div className="al-canvas">
+            <div className={s("al-canvas")}>
               <ReactFlowProvider>
                 <LineageCanvas
                   payload={payload}
@@ -487,7 +488,7 @@ export function AnalysisLineageDialog({
               </ReactFlowProvider>
             </div>
           ) : (
-            <div className="al-outline">
+            <div className={s("al-outline")}>
               <section>
                 <h4>Upstream</h4>
                 <OutlineTree
@@ -508,17 +509,17 @@ export function AnalysisLineageDialog({
           )}
 
           {selected ? (
-            <p className="al-selected">
-              <span className={`al-outline-kind kind-${selected.kind}`}>
+            <p className={s("al-selected")}>
+              <span className={s(`al-outline-kind kind-${selected.kind}`)}>
                 {selected.kind}
               </span>
               <strong>{selected.label}</strong>
               {selected.context ? <span>{selected.context}</span> : null}
-              {selected.status ? <span className="muted">{selected.status}</span> : null}
-              {selected.hidden ? <span className="chip">Hidden</span> : null}
+              {selected.status ? <span className={s("muted")}>{selected.status}</span> : null}
+              {selected.hidden ? <span className={s("chip")}>Hidden</span> : null}
             </p>
           ) : (
-            <p className="muted">Select a node to highlight its direct dependencies.</p>
+            <p className={s("muted")}>Select a node to highlight its direct dependencies.</p>
           )}
         </>
       ) : null}

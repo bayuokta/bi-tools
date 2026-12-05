@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { useEffect } from "react";
 
 import { useToastStore } from "../state/toast";
@@ -14,7 +15,7 @@ export function Toast() {
 
   if (!message) return null;
   return (
-    <div className="toast" role="status">
+    <div className={s("toast")} role="status">
       {message}
     </div>
   );

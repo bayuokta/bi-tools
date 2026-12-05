@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Suspense, lazy } from "react";
 
 import { ConsoleDock } from "../components/ConsoleDock";
@@ -45,17 +46,17 @@ const TITLES: Record<View, string> = {
 };
 
 function ViewFallback() {
-  return <p className="muted">Loading view...</p>;
+  return <p className={s("muted")}>Loading view...</p>;
 }
 
 export function AppShell() {
   const view = useAppStore((state) => state.view);
 
   return (
-    <div className="app-shell">
+    <div className={s("app-shell")} data-testid="app-shell">
       <Sidebar />
-      <div className="workspace">
-        <main className="view-scroll" data-view={view}>
+      <div className={s("workspace")} data-testid="workspace">
+        <main className={s("view-scroll")} data-view={view} data-testid="view-scroll">
           <Suspense fallback={<ViewFallback />}>
             {view === "system" ? (
               <SystemView />

@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { useQuery } from "@tanstack/react-query";
 import {
   Archive,
@@ -47,39 +48,39 @@ export function Sidebar() {
       <button
         key={item.view}
         type="button"
-        className="nav-item"
+        className={s("nav-item")}
         onClick={() => setView(item.view)}
         title={item.label}
         aria-current={active ? "page" : undefined}
       >
         <Icon size={17} />
-        {!collapsed ? <span className="label">{item.label}</span> : null}
+        {!collapsed ? <span className={s("label")}>{item.label}</span> : null}
       </button>
     );
   };
 
   return (
-    <aside className={`sidebar${collapsed ? " is-collapsed" : ""}`}>
-      <div className="side-brand">
-        <span className="logo" aria-hidden="true">
+    <aside className={s(`sidebar${collapsed ? " is-collapsed" : ""}`)} data-testid="sidebar">
+      <div className={s("side-brand")}>
+        <span className={s("logo")} aria-hidden="true">
           <ChartLine size={19} />
         </span>
-        <div className="text">
+        <div className={s("text")}>
           {!collapsed ? (
             <>
-              <div className="side-brand-name">Metadata Tools</div>
-              <div className="side-brand-sub">Power BI · {version}</div>
+              <div className={s("side-brand-name")}>Metadata Tools</div>
+              <div className={s("side-brand-sub")}>Power BI · {version}</div>
             </>
           ) : null}
         </div>
       </div>
-      <nav className="side-nav" aria-label="Application sections">
-        {!collapsed ? <div className="nav-label">Tools</div> : null}
+      <nav className={s("side-nav")} aria-label="Application sections">
+        {!collapsed ? <div className={s("nav-label")}>Tools</div> : null}
         {TOOLS.map(renderItem)}
-        {!collapsed ? <div className="nav-label">System</div> : null}
+        {!collapsed ? <div className={s("nav-label")}>System</div> : null}
         {SYSTEM.map(renderItem)}
         <button
-          className="nav-item nav-toggle"
+          className={s("nav-item nav-toggle")}
           type="button"
           onClick={toggleSidebar}
           aria-expanded={!collapsed}
@@ -87,11 +88,11 @@ export function Sidebar() {
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           <PanelLeftClose size={17} />
-          {!collapsed ? <span className="label">Collapse sidebar</span> : null}
+          {!collapsed ? <span className={s("label")}>Collapse sidebar</span> : null}
         </button>
       </nav>
-      <div className="side-foot">
-        {!collapsed ? <div className="side-meta">Version {version}</div> : null}
+      <div className={s("side-foot")}>
+        {!collapsed ? <div className={s("side-meta")}>Version {version}</div> : null}
       </div>
     </aside>
   );

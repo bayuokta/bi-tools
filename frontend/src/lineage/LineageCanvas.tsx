@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { useCallback, useEffect, useState } from "react";
 import {
   Background,
@@ -82,11 +83,11 @@ function Flow() {
       <Controls showInteractive={false} />
       <MiniMap pannable zoomable nodeStrokeWidth={2} />
       <FitOnLayout version={version} />
-      <Panel position="top-left" className="lineage-toolbar">
+      <Panel position="top-left" className={s("lineage-toolbar")}>
         <button type="button" onClick={() => void runLayout()} disabled={status === "loading"}>
           {status === "loading" ? "Laying out..." : "Re-layout"}
         </button>
-        <span className="lineage-status">
+        <span className={s("lineage-status")}>
           {status === "error"
             ? error
             : status === "loading"

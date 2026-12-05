@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardCopy, Database, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -86,12 +87,12 @@ function DependencyTable({
   }, [rows]);
   if (!rows.length) return null;
   return (
-    <section className="usage-group">
+    <section className={s("usage-group")}>
       <h4>
-        {label} <span className="tab-count">{rows.length}</span>
+        {label} <span className={s("tab-count")}>{rows.length}</span>
       </h4>
-      <div className="compare-table-wrap">
-        <table className="mini-table">
+      <div className={s("compare-table-wrap")}>
+        <table className={s("mini-table")}>
           <thead>
             <tr>
               {columns.map((column) => (
@@ -111,7 +112,7 @@ function DependencyTable({
         </table>
       </div>
       {rows.length > 300 ? (
-        <p className="helper">Showing the first 300 of {rows.length} rows.</p>
+        <p className={s("helper")}>Showing the first 300 of {rows.length} rows.</p>
       ) : null}
     </section>
   );
@@ -214,7 +215,7 @@ export function AnalysisItemDialog({
 
   return (
     <Modal title={label} subtitle="Analysis item details" onClose={onClose} wide>
-      <div className="analysis-tabs">
+      <div className={s("analysis-tabs")}>
         {(
           [
             ["properties", "Properties"],
@@ -226,7 +227,7 @@ export function AnalysisItemDialog({
           <button
             key={id}
             type="button"
-            className={`tab-button${tab === id ? " is-active" : ""}`}
+            className={s(`tab-button${tab === id ? " is-active" : ""}`)}
             onClick={() => setTab(id)}
           >
             {text}
@@ -234,14 +235,14 @@ export function AnalysisItemDialog({
         ))}
       </div>
 
-      {query.isLoading ? <p className="muted">Loading details...</p> : null}
-      {query.error ? <p className="error-text">{errorText(query.error)}</p> : null}
+      {query.isLoading ? <p className={s("muted")}>Loading details...</p> : null}
+      {query.error ? <p className={s("error-text")}>{errorText(query.error)}</p> : null}
 
       {details && tab === "properties" ? (
         <>
-          <dl className="detail-list">
+          <dl className={s("detail-list")}>
             {properties.map(([key, value]) => (
-              <div key={key} className="detail-row">
+              <div key={key} className={s("detail-row")}>
                 <dt>{key.replaceAll("_", " ")}</dt>
                 <dd title={rowText(value)}>{rowText(value)}</dd>
               </div>
@@ -249,10 +250,10 @@ export function AnalysisItemDialog({
           </dl>
           {flags.length ? (
             <>
-              <p className="helper">Flags</p>
-              <div className="flag-grid">
+              <p className={s("helper")}>Flags</p>
+              <div className={s("flag-grid")}>
                 {flags.map(([key, value]) => (
-                  <span key={key} className="flag-item">
+                  <span key={key} className={s("flag-item")}>
                     <span>{key.replaceAll("_", " ")}</span>
                     <strong>{rowText(value)}</strong>
                   </span>
@@ -262,10 +263,10 @@ export function AnalysisItemDialog({
           ) : null}
           {expression ? (
             <>
-              <p className="helper">Expression</p>
-              <div className="code-cell">
+              <p className={s("helper")}>Expression</p>
+              <div className={s("code-cell")}>
                 <button
-                  className="copy-code"
+                  className={s("copy-code")}
                   type="button"
                   onClick={() => void copy(expression, "Expression copied")}
                   title="Copy expression"
@@ -278,8 +279,8 @@ export function AnalysisItemDialog({
           ) : null}
           {unsupported.length ? (
             <>
-              <p className="helper">Not reported as used by this tool</p>
-              <ul className="warning-list">
+              <p className={s("helper")}>Not reported as used by this tool</p>
+              <ul className={s("warning-list")}>
                 {unsupported.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -290,7 +291,7 @@ export function AnalysisItemDialog({
       ) : null}
 
       {details && tab === "usage" ? (
-        <div className="usage-groups">
+        <div className={s("usage-groups")}>
           {dependencyGroups.filter(([key]) => key !== "model_dependencies")
             .length ? (
             dependencyGroups
@@ -303,13 +304,13 @@ export function AnalysisItemDialog({
                 />
               ))
           ) : (
-            <p className="muted">No report or filter usage recorded.</p>
+            <p className={s("muted")}>No report or filter usage recorded.</p>
           )}
         </div>
       ) : null}
 
       {details && tab === "dependencies" ? (
-        <div className="usage-groups">
+        <div className={s("usage-groups")}>
           {dependencyGroups.length ? (
             dependencyGroups.map(([key, rows]) => (
               <DependencyTable
@@ -319,16 +320,16 @@ export function AnalysisItemDialog({
               />
             ))
           ) : (
-            <p className="muted">No model dependencies recorded.</p>
+            <p className={s("muted")}>No model dependencies recorded.</p>
           )}
         </div>
       ) : null}
 
       {tab === "raw" ? (
-        <div className="usage-groups">
-          <div className="card-actions">
+        <div className={s("usage-groups")}>
+          <div className={s("card-actions")}>
             <button
-              className="button"
+              className={s("button")}
               type="button"
               disabled={runner.busy}
               onClick={() => void loadRaw()}
@@ -337,7 +338,7 @@ export function AnalysisItemDialog({
               {runner.busy ? "Loading raw metadata..." : "Load raw metadata"}
             </button>
             <button
-              className="button"
+              className={s("button")}
               type="button"
               onClick={() =>
                 void copy(JSON.stringify(details ?? {}, null, 2), "Details JSON copied")
@@ -346,15 +347,15 @@ export function AnalysisItemDialog({
               <ClipboardCopy size={14} /> Copy details JSON
             </button>
           </div>
-          {runner.error ? <p className="error-text">{runner.error}</p> : null}
+          {runner.error ? <p className={s("error-text")}>{runner.error}</p> : null}
           {raw ? (
             <>
-              <p className="helper">
+              <p className={s("helper")}>
                 {raw.dmv} · {raw.found ? "row found" : "row not found"}
               </p>
-              <div className="code-cell">
+              <div className={s("code-cell")}>
                 <button
-                  className="copy-code"
+                  className={s("copy-code")}
                   type="button"
                   onClick={() =>
                     void copy(JSON.stringify(raw.row ?? raw, null, 2), "Raw metadata copied")
@@ -369,8 +370,8 @@ export function AnalysisItemDialog({
           ) : null}
           {details ? (
             <>
-              <p className="helper">Details JSON</p>
-              <pre className="payload-json">{JSON.stringify(details, null, 2)}</pre>
+              <p className={s("helper")}>Details JSON</p>
+              <pre className={s("payload-json")}>{JSON.stringify(details, null, 2)}</pre>
             </>
           ) : null}
         </div>

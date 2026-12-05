@@ -1,3 +1,4 @@
+import { s } from "../styles/classes";
 import { Select } from "../components/Select";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
@@ -432,7 +433,7 @@ function Stat({
   tone?: "ok" | "warn";
 }) {
   return (
-    <div className={`stat${tone ? ` tone-${tone}` : ""}`}>
+    <div className={s(`stat${tone ? ` tone-${tone}` : ""}`)}>
       <span>{label}</span>
       <strong>{value}</strong>
       {hint ? <small>{hint}</small> : null}
@@ -674,8 +675,8 @@ export function AnalysisView() {
   const totals = result?.totals;
 
   return (
-    <section className="view">
-      <header className="view-header">
+    <section className={s("view")}>
+      <header className={s("view-header")} data-testid="view-header">
         <div>
           <h2>Semantic model analysis</h2>
           <p>
@@ -684,7 +685,7 @@ export function AnalysisView() {
           </p>
         </div>
         <button
-          className="button primary"
+          className={s("button primary")}
           type="button"
           disabled={runner.busy}
           onClick={() => void run()}
@@ -693,17 +694,17 @@ export function AnalysisView() {
         </button>
       </header>
 
-      {state.isLoading ? <p className="muted">Loading analysis state...</p> : null}
-      {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
+      {state.isLoading ? <p className={s("muted")}>Loading analysis state...</p> : null}
+      {state.error ? <p className={s("error-text")}>{errorText(state.error)}</p> : null}
 
       {state.data ? (
-        <div className="card-grid">
-          <article className="card card-wide source-panel">
-            <div className="card-head">
+        <div className={s("card-grid")}>
+          <article className={s("card card-wide source-panel")} data-testid="source-panel">
+            <div className={s("card-head")}>
               Source &amp; options
-              <span className="card-head-spacer" />
-              <span className={state.data.credentials_missing.length && !result ? "status-pill status-warn" : "status-pill status-ok"}>
-                <span className="status-dot" />
+              <span className={s("card-head-spacer")} />
+              <span className={s(state.data.credentials_missing.length && !result ? "status-pill status-warn" : "status-pill status-ok")}>
+                <span className={s("status-dot")} />
                 {result
                   ? result.coverage_complete
                     ? "Full coverage"
@@ -713,8 +714,8 @@ export function AnalysisView() {
                     : "Signed in"}
               </span>
             </div>
-            <div className="filter-row">
-              <label className="field">
+            <div className={s("filter-row")} data-testid="source-filters">
+              <label className={s("field")}>
                 <span>Workspace</span>
                 <Select
                   value={workspaceId}
@@ -732,7 +733,7 @@ export function AnalysisView() {
                   ))}
                 </Select>
               </label>
-              <label className="field grow">
+              <label className={s("field grow")}>
                 <span>Semantic model</span>
                 <Select
                   value={datasetId}
@@ -753,7 +754,7 @@ export function AnalysisView() {
                 </Select>
               </label>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 onClick={() => void state.refetch()}
                 disabled={state.isFetching}
@@ -761,8 +762,8 @@ export function AnalysisView() {
                 Reload
               </button>
             </div>
-            <div className="filter-row">
-              <label className="check">
+            <div className={s("filter-row")}>
+              <label className={s("check")}>
                 <input
                   type="checkbox"
                   checked={includeReports}
@@ -770,7 +771,7 @@ export function AnalysisView() {
                 />
                 <span>Include report usage (pages, visuals, filters)</span>
               </label>
-              <label className="check">
+              <label className={s("check")}>
                 <input
                   type="checkbox"
                   checked={includeOther}
@@ -778,7 +779,7 @@ export function AnalysisView() {
                 />
                 <span>Include reports from other workspaces (snapshot)</span>
               </label>
-              <label className="check">
+              <label className={s("check")}>
                 <input
                   type="checkbox"
                   checked={includePersonal}
@@ -787,11 +788,11 @@ export function AnalysisView() {
                 <span>Include My Workspace (personal)</span>
               </label>
             </div>
-            {datasets.error ? <p className="error-text">{errorText(datasets.error)}</p> : null}
-            {snapshot.error ? <p className="error-text">{errorText(snapshot.error)}</p> : null}
+            {datasets.error ? <p className={s("error-text")}>{errorText(datasets.error)}</p> : null}
+            {snapshot.error ? <p className={s("error-text")}>{errorText(snapshot.error)}</p> : null}
           </article>
 
-          <div className="stats-row">
+          <div className={s("stats-row")} data-testid="stats-row">
             <Stat
               label="Dataset size"
               value={totals ? sizeLabel(totals.model_bytes) : "—"}
@@ -842,15 +843,15 @@ export function AnalysisView() {
             />
           </div>
 
-          <article className="card card-wide result-panel">
-            <div className="analysis-tabs" role="tablist" aria-label="Semantic model analysis tabs">
+          <article className={s("card card-wide result-panel")} data-testid="result-panel">
+            <div className={s("analysis-tabs")} role="tablist" aria-label="Semantic model analysis tabs">
               {TAB_LIST.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   role="tab"
                   aria-selected={tab === item.id}
-                  className={`tab-button${tab === item.id ? " is-active" : ""}`}
+                  className={s(`tab-button${tab === item.id ? " is-active" : ""}`)}
                   onClick={() => {
                     setTab(item.id);
                     setQuery("");
@@ -860,16 +861,16 @@ export function AnalysisView() {
                   }}
                 >
                   {item.label}
-                  <span className="tab-count">
+                  <span className={s("tab-count")}>
                     {result ? rowsFor(result, item.id).length : 0}
                   </span>
                 </button>
               ))}
             </div>
-            <div className="result-tools">
-              <label className="field result-search">
+            <div className={s("result-tools")}>
+              <label className={s("field result-search")}>
                 <span>Search items</span>
-                <span className="search-field">
+                <span className={s("search-field")}>
                   <Search size={13} />
                   <input
                     value={query}
@@ -878,7 +879,7 @@ export function AnalysisView() {
                   />
                 </span>
               </label>
-              <label className="field">
+              <label className={s("field")}>
                 <span>Type</span>
                 <Select
                   value={typeFilter}
@@ -896,7 +897,7 @@ export function AnalysisView() {
                 </Select>
               </label>
               {meta.unused ? (
-                <label className="check result-unused">
+                <label className={s("check result-unused")}>
                   <input
                     type="checkbox"
                     checked={unusedOnly}
@@ -910,21 +911,21 @@ export function AnalysisView() {
                 </label>
               ) : null}
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 onClick={() => setExpanded(new Set(rows.map((row) => rowKey(row, tab))))}
               >
                 Expand
               </button>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 onClick={() => setExpanded(new Set())}
               >
                 Collapse
               </button>
               <button
-                className="button"
+                className={s("button")}
                 type="button"
                 disabled={!result}
                 onClick={() => void exportTab()}
@@ -934,14 +935,14 @@ export function AnalysisView() {
             </div>
 
             {!result ? (
-              <div className="analysis-empty">
-                <span className="analysis-empty-icon">
+              <div className={s("analysis-empty")}>
+                <span className={s("analysis-empty-icon")}>
                   <BarChart3 size={20} />
                 </span>
                 <strong>No analysis results yet</strong>
                 <p>
                   Choose a workspace and semantic model, then press{" "}
-                  <button className="button-link" type="button" onClick={() => void run()}>
+                  <button className={s("button-link")} type="button" onClick={() => void run()}>
                     Analyze now
                   </button>
                   .
@@ -950,13 +951,13 @@ export function AnalysisView() {
             ) : (
               <>
                 {!result.coverage_complete ? (
-                  <p className="error-text">
+                  <p className={s("error-text")}>
                     Coverage is incomplete. Objects without references remain
                     Needs review.
                   </p>
                 ) : null}
                 {result.messages.length ? (
-                  <ul className="warning-list">
+                  <ul className={s("warning-list")}>
                     {result.messages.slice(0, 4).map((message) => (
                       <li key={message}>{message}</li>
                     ))}
@@ -975,7 +976,7 @@ export function AnalysisView() {
               </>
             )}
 
-            <div className="result-foot">
+            <div className={s("result-foot")}>
               <span>
                 {result
                   ? `${result.dataset.workspace_name} / ${result.dataset.name}`
@@ -996,7 +997,7 @@ export function AnalysisView() {
         >
           <DropdownMenu.Trigger asChild>
             <span
-              className="menu-anchor"
+              className={s("menu-anchor")}
               aria-hidden="true"
               style={{
                 left: Math.min(menu.x, window.innerWidth - 240),
@@ -1006,7 +1007,7 @@ export function AnalysisView() {
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content
-              className="context-menu"
+              className={s("context-menu")}
               side="bottom"
               align="start"
               sideOffset={2}
@@ -1015,7 +1016,7 @@ export function AnalysisView() {
             >
               {menuItem.groups.length ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() => toggleRow(menuItem.key)}
                 >
                   {expanded.has(menuItem.key)
@@ -1024,7 +1025,7 @@ export function AnalysisView() {
                 </DropdownMenu.Item>
               ) : null}
               <DropdownMenu.Item
-                className="menu-item"
+                className={s("menu-item")}
                 onSelect={() =>
                   void copyValue(
                     itemLabel(menuItem.kind, menuItem.table, menuItem.name),
@@ -1036,7 +1037,7 @@ export function AnalysisView() {
               </DropdownMenu.Item>
               {menuItem.kind === "table" && supportsItems ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() =>
                     void copyValue(String(menu.row.name ?? ""), "Table name copied")
                   }
@@ -1046,7 +1047,7 @@ export function AnalysisView() {
               ) : null}
               {supportsItems ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() => openItem(menu.row, menu.tab)}
                 >
                   {menuItem.kind === "table"
@@ -1060,7 +1061,7 @@ export function AnalysisView() {
               ) : null}
               {String(menu.row.expression ?? "").trim() ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() =>
                     setExpression({
                       title: itemLabel(
@@ -1077,7 +1078,7 @@ export function AnalysisView() {
               ) : null}
               {menuItem.kind === "table" && supportsItems ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() => {
                     const value = mExpressionFor(menuItem.table);
                     if (!value) {
@@ -1095,7 +1096,7 @@ export function AnalysisView() {
               ) : null}
               {supportsItems && (menuItem.kind === "column" || menuItem.kind === "measure") ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() =>
                     setPreview({
                       kind: menuItem.kind,
@@ -1112,7 +1113,7 @@ export function AnalysisView() {
                 menuItem.kind === "measure" ||
                 menuItem.kind === "table") ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() =>
                     setLineage({
                       kind: menuItem.kind,
@@ -1130,7 +1131,7 @@ export function AnalysisView() {
               ) : null}
               {supportsItems ? (
                 <DropdownMenu.Item
-                  className="menu-item"
+                  className={s("menu-item")}
                   onSelect={() => openItem(menu.row, menu.tab, "raw")}
                 >
                   Raw metadata
@@ -1181,9 +1182,9 @@ export function AnalysisView() {
           onClose={() => setExpression(null)}
           wide
         >
-          <div className="code-cell">
+          <div className={s("code-cell")}>
             <button
-              className="copy-code"
+              className={s("copy-code")}
               type="button"
               title="Copy expression"
               onClick={() => void copyValue(expression.text, "Expression copied")}
