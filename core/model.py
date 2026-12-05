@@ -22,7 +22,12 @@ from urllib.parse import urlparse
 import pandas as pd
 
 from .errors import ExtractionError
-from .m_lineage import apply_lineage, build_lineage, warnings_rows
+from .m_lineage import (
+    apply_lineage,
+    build_lineage,
+    build_lineage_resolver,
+    warnings_rows,
+)
 from .metadata_common import (
     build_dependencies,
     fmt_pages,
@@ -522,6 +527,9 @@ def build_tables(model: LiveModel) -> list[dict[str, Any]]:
     for row in model.raw["TMSCHEMA_MEASURES"]:
         measure_counts[int(row["TableID"])] += 1
 
+    queries = _partition_queries(model)
+    resolver = build_lineage_resolver(_table_source_registry(model, queries))
+
     rows: list[dict[str, Any]] = []
     for table_id, table in model.table_by_id.items():
         partitions = partitions_by_table.get(table_id, [])
@@ -540,9 +548,24 @@ def build_tables(model: LiveModel) -> list[dict[str, Any]]:
             ):
                 expression = clean_expr(part.get("QueryDefinition"))
                 break
+        is_calculated_table = any(
+            label(part.get("Type"), PARTITION_SOURCE_TYPE, "sourceType")
+            == "calculated"
+            for part in partitions
+        )
+        is_calculation_group = table.get("CalculationGroupID") is not None
+        if is_calculated_table or is_calculation_group:
+            source_table = "calculated"
+            source_origin = "calculated"
+        else:
+            result = build_lineage(queries.get(table_id, ""), resolver=resolver)
+            source_table = _source_table_label(result)
+            source_origin = str(result.origin or "")
         rows.append(
             {
                 "table": table["Name"],
+                "source_table": source_table,
+                "source_origin": source_origin,
                 "table_id": table_id,
                 "is_hidden": bool(table.get("IsHidden")),
                 "storage_mode": ", ".join(sorted(mode for mode in modes if mode)),
@@ -551,12 +574,8 @@ def build_tables(model: LiveModel) -> list[dict[str, Any]]:
                 "measure_count": measure_counts.get(table_id, 0),
                 "query_group": query_group,
                 "refresh_policy": "Yes" if table_id in refresh_by_table else "No",
-                "is_calculation_group": table.get("CalculationGroupID") is not None,
-                "is_calculated_table": any(
-                    label(part.get("Type"), PARTITION_SOURCE_TYPE, "sourceType")
-                    == "calculated"
-                    for part in partitions
-                ),
+                "is_calculation_group": is_calculation_group,
+                "is_calculated_table": is_calculated_table,
                 "expression": expression,
                 "lineage_tag": str(table.get("LineageTag") or ""),
                 "description": str(table.get("Description") or ""),
@@ -588,6 +607,40 @@ def _partition_queries(model: LiveModel) -> dict[int, str]:
         if query:
             queries.setdefault(table_id, query)
     return queries
+
+
+def _table_source_registry(
+    model: LiveModel, queries: dict[int, str]
+) -> dict[str, str]:
+    """Peta nama tabel/shared expression -> ekspresi M untuk resolusi referensi."""
+    registry: dict[str, str] = {}
+    for table_id, query in queries.items():
+        name = model.table_name.get(table_id, "")
+        if name and query:
+            registry[name] = query
+    for row in build_expressions(model):
+        if str(row.get("kind") or "") != "Expression":
+            continue
+        name = str(row.get("name") or "")
+        expression = str(row.get("expression") or "")
+        if name and expression:
+            registry.setdefault(name, expression)
+    return registry
+
+
+def _source_table_label(result: Any) -> str:
+    """Label sumber tabel; berkas memakai ``file[sheet]`` agar tidak ambigu."""
+    label = str(getattr(result, "source_object", "") or "")
+    if not label:
+        return ""
+    origin = str(getattr(result, "origin", "") or "")
+    source_path = list(getattr(result, "source_path", []) or [])
+    connection_path = list(getattr(result, "connection_path", []) or [])
+    if origin == "file" and source_path and connection_path:
+        file_name = str(connection_path[-1] or "")
+        if file_name and file_name != label:
+            return f"{file_name}[{label}]"
+    return label
 
 
 def build_columns(model: LiveModel) -> tuple[list[dict[str, Any]], int, list[dict[str, Any]]]:
@@ -1526,7 +1579,7 @@ def _readme_rows(
         ("Sumber model", f"XMLA live - endpoint {endpoint}, catalog {catalog}."),
         ("Sumber report", report_source),
         ("01_Model_Overview", "Properti model, compatibility level, jumlah objek, dan annotation."),
-        ("02_Tables", "Daftar tabel: storage mode, partisi/kolom/measure, query group, refresh policy."),
+        ("02_Tables", "Daftar tabel: sumber asli (source_table/source_origin hasil parsing M), storage mode, partisi/kolom/measure, query group, refresh policy."),
         (
             "03_Columns",
             "Metadata kolom: tipe, format, summarizeBy, sortByColumn, hidden, DAX kolom kalkulasi, "
@@ -1816,6 +1869,8 @@ def run_model(
                 tables,
                 [
                     "table",
+                    "source_table",
+                    "source_origin",
                     "is_hidden",
                     "storage_mode",
                     "partition_count",
@@ -1828,7 +1883,15 @@ def run_model(
                     "description",
                 ],
             ),
-            {"table": 36, "storage_mode": 14, "query_group": 18, "lineage_tag": 38, "description": 40},
+            {
+                "table": 36,
+                "source_table": 40,
+                "source_origin": 14,
+                "storage_mode": 14,
+                "query_group": 18,
+                "lineage_tag": 38,
+                "description": 40,
+            },
         ),
         (
             "03_Columns",
