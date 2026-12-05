@@ -145,6 +145,18 @@ export interface BackupHistoryRow {
   workspace: string;
 }
 
+export interface BackupFiles {
+  file: string;
+  path: string;
+  run: string;
+  kind: "model" | "report" | string;
+  name: string;
+  size: number;
+  source: string;
+  workspace: string;
+  finished_at: string;
+}
+
 export interface BackupState {
   mode: string;
   version: string;
@@ -153,7 +165,32 @@ export interface BackupState {
   folder: string;
   prefix: string;
   history: BackupHistoryRow[];
-  files: unknown[];
+  files: BackupFiles[];
+}
+
+export interface RestoreTargets {
+  models: BackupItemOption[];
+  reports: BackupItemOption[];
+}
+
+export interface RestoreState extends BackupState {
+  targets: RestoreTargets;
+  target_workspace_id: string;
+}
+
+export interface RestoreResult {
+  file: string;
+  file_name: string;
+  workspace_id: string;
+  workspace_name: string;
+  kind: string;
+  action: string;
+  id: string;
+  name: string;
+  size: number;
+  started_at: string;
+  finished_at: string;
+  duration_seconds: number;
 }
 
 export interface PartitionWorkspace {

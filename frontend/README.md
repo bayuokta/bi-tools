@@ -51,7 +51,7 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Shell, sidebar, tema, toast.
 - System overview dengan data asli + daftar job terakhir.
 - Settings: account, shared database, RLS, path database, UI preferences, extraction defaults, stop server.
-- Backup and Restore: workspace/items, folder/prefix, job backup live (SSE + polling fallback), history.
+- Backup and Restore: workspace/items, folder/prefix, job backup live (SSE + polling fallback), history, tab Restore (file backup, workspace/item tujuan, validate/overwrite, job restore, hasil).
 - Partitions: workspace/model picker, inventory job, grouped partition table, selection, refresh dengan konfirmasi PROCESS.
 - Compare model: source/target dataset atau Desktop, 11 opsi ALM, job compare, statistik, filter item, diff baris, export CSV/script.
 - Generate TSD: source local/service, report/model picker, extraction + TSD job, opsi dokumen/screenshot/RLS, rebuild dari workbook, preview HTML.
@@ -59,5 +59,4 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Lineage: state database, pencarian report/dataset/workspace + filter tipe node, kanvas React Flow (posisi dari server, pan/zoom/fit, minimap), arah upstream/downstream (sisi lain diredupkan), depth 1-15, detail node, reroot lewat double-click, ekspor CSV.
 - Tiap view di-lazy-load sebagai chunk terpisah; React Flow hanya dimuat saat Lineage dibuka.
 - Console log SSE, copy, auto-scroll, Verbose.
-- Tab Restore pada Backup masih placeholder.
 - Build `frontend/dist` tidak di-commit.

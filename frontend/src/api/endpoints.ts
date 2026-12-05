@@ -13,6 +13,7 @@ import type {
   MetadataInstance,
   PartitionDataset,
   PartitionState,
+  RestoreState,
   SettingsState,
   SystemState,
   TsdState,
@@ -127,6 +128,29 @@ export function runBackup(payload: {
   prefix: string;
 }): Promise<{ job_id: string }> {
   return api.post<{ job_id: string }>("/api/backup/run", payload);
+}
+
+export function fetchRestoreState(
+  folder = "",
+  workspaceId = "",
+): Promise<RestoreState> {
+  const params = new URLSearchParams();
+  if (folder) params.set("folder", folder);
+  if (workspaceId) params.set("workspace_id", workspaceId);
+  const query = params.toString();
+  return api.get<RestoreState>(`/api/backup/restore/state${query ? `?${query}` : ""}`);
+}
+
+export function runRestore(payload: {
+  file: string;
+  workspace_id: string;
+  workspace_name: string;
+  overwrite: boolean;
+  target_id: string;
+  target_name: string;
+  validate: boolean;
+}): Promise<{ job_id: string }> {
+  return api.post<{ job_id: string }>("/api/backup/restore/run", payload);
 }
 
 export function fetchPartitionState(): Promise<PartitionState> {

@@ -17,6 +17,7 @@ import {
 import type { BackupItemOption } from "../api/types";
 import { useJobRunner } from "../hooks/useJobRunner";
 import { toast } from "../state/toast";
+import { RestorePanel } from "./RestorePanel";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -40,6 +41,7 @@ export function BackupView() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [folder, setFolder] = useState("");
   const [prefix, setPrefix] = useState("Backup");
+  const [tab, setTab] = useState<"backup" | "restore">("backup");
   const runner = useJobRunner();
   const refreshedRef = useRef("");
 
@@ -107,7 +109,7 @@ export function BackupView() {
       <header className="view-header">
         <div>
           <h2>Backup and Restore</h2>
-          <p>Backup model and report definitions from one workspace.</p>
+          <p>Save model and report definitions, then restore them from a backup file.</p>
         </div>
         <button
           className="button"
@@ -123,7 +125,25 @@ export function BackupView() {
       {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
 
       {state.data ? (
-        <div className="card-grid">
+        <>
+          <div className="analysis-tabs">
+            <button
+              type="button"
+              className={`tab-button${tab === "backup" ? " is-active" : ""}`}
+              onClick={() => setTab("backup")}
+            >
+              Backup
+            </button>
+            <button
+              type="button"
+              className={`tab-button${tab === "restore" ? " is-active" : ""}`}
+              onClick={() => setTab("restore")}
+            >
+              Restore
+            </button>
+          </div>
+          {tab === "backup" ? (
+            <div className="card-grid">
           <article className="card">
             <div className="card-head">
               <FolderOpen size={16} /> Workspace
@@ -305,7 +325,14 @@ export function BackupView() {
               <p className="muted">No backup history in this folder.</p>
             )}
           </article>
-        </div>
+            </div>
+          ) : (
+            <RestorePanel
+              state={state.data}
+              onFinished={() => void state.refetch()}
+            />
+          )}
+        </>
       ) : null}
     </section>
   );
