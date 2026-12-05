@@ -26,6 +26,7 @@ DATA_DIR_NAME = "data"
 
 OUTPUTS_ENV = "BI_TOOLS_OUTPUTS"
 DATA_ENV = "BI_TOOLS_DATA"
+FRONTEND_ENV = "BI_TOOLS_FRONTEND_DIST"
 
 
 def app_dir() -> Path:
@@ -90,3 +91,18 @@ def outputs_dir() -> Path:
 def data_dir() -> Path:
     """Folder database lokal; fallback ``%LOCALAPPDATA%\\BI Tools\\data``."""
     return _resolve(DATA_DIR_NAME, DATA_ENV)
+
+
+def frontend_dist() -> Path:
+    """Folder hasil build React (Vite).
+
+    Source: ``frontend/dist``. Paket: ``web-next`` di samping executable.
+    Override ``BI_TOOLS_FRONTEND_DIST`` dipakai uji/dev.
+    """
+    override = os.environ.get(FRONTEND_ENV, "").strip()
+    if override:
+        return Path(override).expanduser()
+    packaged = APP_DIR / "web-next"
+    if packaged.is_dir():
+        return packaged
+    return APP_DIR / "frontend" / "dist"

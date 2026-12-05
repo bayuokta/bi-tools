@@ -68,6 +68,21 @@ class LocalGuardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertIn("Unknown server session", response.text)
 
+    def test_next_bootstrap_sets_cookie_and_redirects(self) -> None:
+        client = build_client("rahasia")
+        self.addCleanup(client._tmp.cleanup)  # type: ignore[attr-defined]
+        response = client.get("/next/?t=rahasia", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "/next/")
+        self.assertIn(COOKIE_NAME, response.headers["set-cookie"])
+
+    def test_next_without_token_shows_session_page(self) -> None:
+        client = build_client("rahasia")
+        self.addCleanup(client._tmp.cleanup)  # type: ignore[attr-defined]
+        response = client.get("/next/")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("Unknown server session", response.text)
+
     def test_foreign_host_is_rejected(self) -> None:
         client = build_client()
         self.addCleanup(client._tmp.cleanup)  # type: ignore[attr-defined]

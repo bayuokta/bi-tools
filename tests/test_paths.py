@@ -102,3 +102,29 @@ class OutputsDirTests(unittest.TestCase):
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
+
+class FrontendDistTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.addCleanup(patch.stopall)
+
+    def test_env_override_wins(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "build"
+            with patch.dict(os.environ, {"BI_TOOLS_FRONTEND_DIST": str(target)}):
+                self.assertEqual(paths.frontend_dist(), target)
+
+    def test_packaged_web_next_is_preferred(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            (app / "web-next").mkdir(parents=True)
+            patch.object(paths, "APP_DIR", app).start()
+            with patch.dict(os.environ, {"BI_TOOLS_FRONTEND_DIST": ""}):
+                self.assertEqual(paths.frontend_dist(), app / "web-next")
+
+    def test_source_default_is_frontend_dist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            patch.object(paths, "APP_DIR", app).start()
+            with patch.dict(os.environ, {"BI_TOOLS_FRONTEND_DIST": ""}):
+                self.assertEqual(paths.frontend_dist(), app / "frontend" / "dist")

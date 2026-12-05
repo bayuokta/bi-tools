@@ -1,0 +1,194 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowUpCircle,
+  CircleCheck,
+  Database,
+  RefreshCw,
+  Server,
+  TriangleAlert,
+} from "lucide-react";
+
+import {
+  fetchCatalogStatus,
+  fetchHealth,
+  fetchSystemState,
+  fetchUpdate,
+} from "../api/endpoints";
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function number(value: number | undefined | null): string {
+  return new Intl.NumberFormat("en-US").format(Number(value ?? 0));
+}
+
+export function SystemView() {
+  const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
+  const system = useQuery({ queryKey: ["system"], queryFn: fetchSystemState });
+  const update = useQuery({
+    queryKey: ["update"],
+    queryFn: () => fetchUpdate(false),
+    refetchOnWindowFocus: false,
+  });
+  const catalog = useQuery({
+    queryKey: ["catalog"],
+    queryFn: fetchCatalogStatus,
+  });
+
+  const refresh = () => {
+    void health.refetch();
+    void system.refetch();
+    void update.refetch();
+    void catalog.refetch();
+  };
+
+  return (
+    <section className="view">
+      <header className="view-header">
+        <div>
+          <h2>System overview</h2>
+          <p>React foundation preview. The legacy interface remains at /.</p>
+        </div>
+        <button className="button" type="button" onClick={refresh}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </header>
+
+      <div className="card-grid">
+        <article className="card">
+          <div className="card-head">
+            <Server size={16} />
+            <span>Application</span>
+          </div>
+          {health.isLoading ? <p className="muted">Loading...</p> : null}
+          {health.error ? (
+            <p className="error-text">{errorText(health.error)}</p>
+          ) : null}
+          {health.data ? (
+            <dl className="facts">
+              <dt>Status</dt>
+              <dd>
+                <span className="status-pill is-ok">
+                  <CircleCheck size={12} /> {health.data.status}
+                </span>
+              </dd>
+              <dt>App</dt>
+              <dd>{health.data.app}</dd>
+              <dt>Version</dt>
+              <dd>{health.data.version}</dd>
+            </dl>
+          ) : null}
+        </article>
+
+        <article className="card">
+          <div className="card-head">
+            <Server size={16} />
+            <span>Runtime</span>
+          </div>
+          {system.isLoading ? <p className="muted">Loading...</p> : null}
+          {system.error ? (
+            <p className="error-text">{errorText(system.error)}</p>
+          ) : null}
+          {system.data ? (
+            <dl className="facts">
+              <dt>Address</dt>
+              <dd>
+                {system.data.host}:{system.data.port}
+              </dd>
+              <dt>Data dir</dt>
+              <dd className="mono">{system.data.data_dir}</dd>
+              <dt>Outputs dir</dt>
+              <dd className="mono">{system.data.outputs_dir}</dd>
+              <dt>Web dir</dt>
+              <dd className="mono">{system.data.web_dir}</dd>
+            </dl>
+          ) : null}
+        </article>
+
+        <article className="card">
+          <div className="card-head">
+            <Database size={16} />
+            <span>Catalog database</span>
+          </div>
+          {catalog.isLoading ? <p className="muted">Loading...</p> : null}
+          {catalog.error ? (
+            <p className="error-text">{errorText(catalog.error)}</p>
+          ) : null}
+          {catalog.data ? (
+            <>
+              <p
+                className={`status-text tone-${catalog.data.tone || "idle"}`}
+              >
+                {catalog.data.error ? (
+                  <TriangleAlert size={13} />
+                ) : (
+                  <CircleCheck size={13} />
+                )}
+                {catalog.data.text}
+              </p>
+              <dl className="facts">
+                <dt>Database</dt>
+                <dd className="mono">{catalog.data.database || "-"}</dd>
+                <dt>Workspaces</dt>
+                <dd>
+                  {number(catalog.data.selectable)} selectable /{" "}
+                  {number(catalog.data.total)} saved
+                </dd>
+                <dt>Last sync</dt>
+                <dd>{catalog.data.last_sync || "-"}</dd>
+                <dt>Last scan</dt>
+                <dd>{catalog.data.last_scan || "-"}</dd>
+              </dl>
+            </>
+          ) : null}
+        </article>
+
+        <article className="card">
+          <div className="card-head">
+            <ArrowUpCircle size={16} />
+            <span>Updates</span>
+          </div>
+          {update.isLoading ? <p className="muted">Checking...</p> : null}
+          {update.error ? (
+            <p className="error-text">{errorText(update.error)}</p>
+          ) : null}
+          {update.data ? (
+            <>
+              {update.data.error ? (
+                <p className="error-text">{update.data.error}</p>
+              ) : update.data.available ? (
+                <p className="status-text tone-ok">
+                  <ArrowUpCircle size={13} /> Version {update.data.latest} is
+                  available
+                </p>
+              ) : (
+                <p className="status-text tone-ok">
+                  <CircleCheck size={13} /> Up to date
+                </p>
+              )}
+              <dl className="facts">
+                <dt>Current</dt>
+                <dd>{update.data.current}</dd>
+                <dt>Latest</dt>
+                <dd>{update.data.latest || "-"}</dd>
+                <dt>Checked</dt>
+                <dd>{update.data.checked_at || "-"}</dd>
+              </dl>
+              {update.data.available && update.data.url ? (
+                <a
+                  className="button button-link"
+                  href={update.data.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open release
+                </a>
+              ) : null}
+            </>
+          ) : null}
+        </article>
+      </div>
+    </section>
+  );
+}

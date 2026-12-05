@@ -18,6 +18,12 @@ from urllib.parse import parse_qs
 COOKIE_NAME = "bi_tools_session"
 TOKEN_PARAM = "t"
 EXEMPT_PATHS = ("/api/health",)
+BOOTSTRAP_PATHS = {"/", "/index.html", "/next", "/next/", "/next/index.html"}
+
+
+def bootstrap_target(path: str) -> str:
+    """Halaman bersih setelah token di URL dipakai sekali."""
+    return "/next/" if path.startswith("/next") else "/"
 
 Scope = dict
 Message = dict
@@ -158,7 +164,7 @@ class LocalGuard:
         if not _same_token(cookie_token, self.token) and not _same_token(
             query_token, self.token
         ):
-            if path in {"/", "/index.html"}:
+            if path in BOOTSTRAP_PATHS:
                 body = MISSING_TOKEN_HTML.encode("utf-8")
                 await send(
                     {
@@ -179,16 +185,17 @@ class LocalGuard:
         bootstrap = _same_token(query_token, self.token) and not _same_token(
             cookie_token, self.token
         )
-        if bootstrap and path in {"/", "/index.html"}:
+        if bootstrap and path in BOOTSTRAP_PATHS:
             # Token di URL hanya dipakai sekali; setelah cookie dipasang,
             # browser diarahkan ke alamat bersih agar token tidak tersimpan
             # di riwayat/Bookmark.
+            location = bootstrap_target(path).encode("latin-1")
             await send(
                 {
                     "type": "http.response.start",
                     "status": 303,
                     "headers": [
-                        (b"location", b"/"),
+                        (b"location", location),
                         (
                             b"set-cookie",
                             (
