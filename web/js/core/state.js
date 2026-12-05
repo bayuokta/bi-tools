@@ -32,6 +32,7 @@ export const state = {
   extractReady: false,
   tsdReady: false,
   logs: [],
+  consoleFollow: true,
   rootId: "report-sales",
   selectedId: "report-sales",
   direction: "upstream",

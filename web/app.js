@@ -34,11 +34,14 @@ import {
   addLog,
   configureJobs,
   connectSessionLog,
+  consoleLogText,
   installActionLogging,
+  jumpConsoleToLatest,
   pendingFeature,
   renderLog,
   reportError,
   setConsole,
+  setConsoleFollow,
   startJob
 } from "./js/core/jobs.js";
 import { applyWorkflowPhases, configureNav, showView } from "./js/core/nav.js";
@@ -595,6 +598,7 @@ function openFilePicker(start, ext, onChoose) {
 
     $("#clearLog").addEventListener("click", function () {
       state.logs = [];
+      setConsoleFollow(true);
       renderLog();
       toast("Console log cleared");
     });
@@ -603,6 +607,23 @@ function openFilePicker(start, ext, onChoose) {
         renderLog();
       });
     }
+    $("#copyLog").addEventListener("click", function () {
+      var text = consoleLogText();
+      if (!text) {
+        toast("Console log is empty");
+        return;
+      }
+      copyTextValue(text);
+    });
+    $("#consoleJump").addEventListener("click", function () {
+      jumpConsoleToLatest();
+    });
+    $("#consoleBody").addEventListener("scroll", function () {
+      var body = $("#consoleBody");
+      setConsoleFollow(
+        body.scrollTop + body.clientHeight >= body.scrollHeight - 24
+      );
+    });
 
     $("#srcBtnDesktop").addEventListener("click", function () { setSource("desktop"); });
     $("#srcBtnService").addEventListener("click", function () { setSource("service"); });

@@ -44,6 +44,7 @@ export function renderLog() {
   var visible = state.logs.filter(function (entry) {
     return showDebug || entry.level !== "debug";
   });
+  var follow = state.consoleFollow !== false;
   log.innerHTML = visible.map(function (entry) {
     return '<span class="log-time">[' + entry.time + "]</span> " +
       '<span class="log-level log-' + entry.level + '">' +
@@ -53,11 +54,8 @@ export function renderLog() {
       escapeHtml(entry.text) + "</span>";
   }).join(NEWLINE);
   var scroller = document.getElementById("consoleBody");
-  if (scroller) {
-    var follow = scroller.scrollTop + scroller.clientHeight >=
-      scroller.scrollHeight - 24;
-    if (follow) scroller.scrollTop = scroller.scrollHeight;
-  }
+  if (scroller && follow) scroller.scrollTop = scroller.scrollHeight;
+  updateConsoleJump();
   var count = visible.length;
   var badge = document.getElementById("consoleCount");
   badge.textContent = String(count);
@@ -66,6 +64,37 @@ export function renderLog() {
   preview.textContent = count
     ? visible[count - 1].text
     : "No activity in this session yet.";
+}
+
+function updateConsoleJump() {
+  var jump = document.getElementById("consoleJump");
+  var body = document.getElementById("consoleBody");
+  if (!jump) return;
+  jump.hidden = Boolean(state.consoleFollow !== false || !body || body.hidden);
+}
+
+export function setConsoleFollow(follow) {
+  state.consoleFollow = Boolean(follow);
+  updateConsoleJump();
+}
+
+export function jumpConsoleToLatest() {
+  state.consoleFollow = true;
+  var scroller = document.getElementById("consoleBody");
+  if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  updateConsoleJump();
+}
+
+export function consoleLogText() {
+  var verbose = document.getElementById("consoleVerbose");
+  var showDebug = Boolean(verbose && verbose.checked);
+  return state.logs.filter(function (entry) {
+    return showDebug || entry.level !== "debug";
+  }).map(function (entry) {
+    return "[" + entry.time + "] " +
+      String(entry.level || "info").toUpperCase() + " " +
+      String(entry.source || "APP") + " " + entry.text;
+  }).join("\r\n");
 }
 
 function normalizeLevel(level) {
@@ -83,7 +112,8 @@ function queueRender() {
 }
 
 export function addLog(text, level, source) {
-  var now = new Date();  var time = now.toLocaleTimeString("en-US", {
+  var now = new Date();
+  var time = now.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit"
@@ -240,9 +270,11 @@ export function setConsole(open) {
   var workspace = document.querySelector(".workspace");
   if (workspace) workspace.classList.toggle("console-open", open);
   if (open) {
+    state.consoleFollow = true;
     var scroller = document.getElementById("consoleBody");
     scroller.scrollTop = scroller.scrollHeight;
   }
+  updateConsoleJump();
 }
 
 export function clearJobState() {
