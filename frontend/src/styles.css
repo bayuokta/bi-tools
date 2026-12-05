@@ -1,0 +1,212 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: #0b1018;
+  color: #dbe4f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #1f2a3a;
+  background: #111827;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.app-header p {
+  margin: 3px 0 0;
+  color: #8fa1b8;
+  font-size: 12px;
+}
+
+.app-badge {
+  padding: 4px 9px;
+  border: 1px solid #2b3b52;
+  border-radius: 999px;
+  color: #9fb4d0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.app-canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.react-flow {
+  background: #0b1018;
+}
+
+.lineage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #263449;
+  border-radius: 8px;
+  background: rgba(17, 24, 39, 0.92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.lineage-toolbar button {
+  border: 1px solid #33506f;
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: #1a2a3e;
+  color: #dbe4f0;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lineage-toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.lineage-status {
+  color: #8fa1b8;
+  font-size: 11px;
+}
+
+.lineage-card {
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid #2b3b52;
+  border-left: 3px solid #64748b;
+  border-radius: 8px;
+  background: #151f2d;
+  color: #dbe4f0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+.lineage-card.kind-datasource {
+  border-left-color: #38bdf8;
+}
+
+.lineage-card.kind-table {
+  border-left-color: #34d399;
+}
+
+.lineage-card.kind-column {
+  border-left-color: #a78bfa;
+}
+
+.lineage-card.kind-measure {
+  border-left-color: #fbbf24;
+}
+
+.lineage-card.kind-mstep {
+  border-left-color: #818cf8;
+}
+
+.lineage-card.kind-page,
+.lineage-card.kind-visual {
+  border-left-color: #f472b6;
+}
+
+.lineage-card.kind-filter {
+  border-left-color: #fb7185;
+}
+
+.lineage-card.status-unused {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.lineage-card-kind {
+  color: #7f93ad;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.lineage-card-label {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineage-card-subtitle {
+  margin-top: 2px;
+  color: #8fa1b8;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineage-handle {
+  width: 7px;
+  height: 7px;
+  border: 1px solid #0b1018;
+  background: #64748b;
+}
+
+.lineage-group {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed #334155;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.32);
+}
+
+.lineage-group-title {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  color: #8fa1b8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.react-flow__controls {
+  border: 1px solid #263449;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #111827;
+  border-bottom-color: #263449;
+  color: #dbe4f0;
+}
+
+.react-flow__minimap {
+  border: 1px solid #263449;
+  border-radius: 8px;
+  background: #0b1018;
+}
