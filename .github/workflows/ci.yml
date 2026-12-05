@@ -39,8 +39,8 @@ jobs:
         run: python -m unittest discover -s tests -t .
 
   frontend:
-    # Hanya berjalan saat folder frontend React tersedia (branch migrasi).
-    if: ${{ hashFiles('frontend/package.json') != '' }}
+    # Hanya berjalan di branch migrasi React.
+    if: ${{ github.base_ref == 'rewrite/react-web' || github.ref_name == 'rewrite/react-web' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
