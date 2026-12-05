@@ -1595,6 +1595,7 @@ def _log_model_summary(
     cross_rows = list(cross_rows)
     unresolved = sum(1 for row in dependencies if not row["resolved_in_model"])
     unused = sum(1 for row in cross_rows if row["direct_visual_usage"] == 0)
+    lineage_warning_rows = list(lineage_warning_rows)
     mode_counts: dict[str, int] = defaultdict(int)
     for table in tables:
         for mode in str(table.get("storage_mode") or "").split(","):
@@ -1603,27 +1604,14 @@ def _log_model_summary(
                 mode_counts[mode] += 1
     log(f"OK  -> {out_file}")
     log(f"Endpoint              : {endpoint} / {catalog}")
-    log(f"Tables                : {len(tables)}")
-    log("Table modes           : " + ", ".join(f"{key}={value}" for key, value in sorted(mode_counts.items())))
-    log(f"Columns               : {len(columns)}  (internal excluded: {internal_columns})")
-    lineage_counts: dict[str, int] = defaultdict(int)
-    for row in columns:
-        lineage_counts[row.get("m_lineage_status", "")] += 1
     log(
-        "  M lineage           : "
-        + ", ".join(f"{key}={value}" for key, value in sorted(lineage_counts.items()) if key)
+        f"Model summary         : {len(tables)} tables, {len(columns)} columns, "
+        f"{len(list(measures))} measures, {len(list(relationships))} relationships"
     )
-    log(f"  M lineage warnings  : {len(list(lineage_warning_rows))}")
-    log(f"Measures              : {len(list(measures))}")
-    log(f"Partitions            : {len(list(partitions))}")
-    log(f"Expressions/params    : {len(list(expressions))}")
-    log(f"Relationships         : {len(list(relationships))}")
-    log(f"Roles                 : {len({role['role'] for role in roles})}")
-    log(f"Table permissions     : {sum(1 for role in roles if role['table'])}")
-    log(f"Query groups          : {len(list(query_groups))}")
-    log(f"DAX dependency rows   : {len(dependencies)}")
-    log(f"Unresolved DAX refs   : {unresolved}")
-    log(f"Model objects unused  : {unused}")
+    if unresolved:
+        log(f"Unresolved DAX refs   : {unresolved}")
+    if lineage_warning_rows:
+        log(f"M lineage warnings    : {len(lineage_warning_rows)}")
     return unresolved, unused, dict(mode_counts)
 
 

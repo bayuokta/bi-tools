@@ -1474,17 +1474,11 @@ def run_report(
     log(f"OK  -> {out_file}")
     log(f"Report source    : {report_source}")
     log(f"Model source     : {model_source}")
-    log(f"Pages            : {len(pages_df)}")
-    log(f"Visual (real)    : {len(visuals_df)}")
-    log(f"Visual groups    : {int(pages_df['group_count'].sum()) if not pages_df.empty else 0}")
-    log(f"Field rows       : {len(fields_df)}")
-    log(f"Slicers          : {len(slicers_df)}")
-    log(f"Sync slicers     : {sync_slicer_count}")
-    log(f"Filters          : {len(filters_df)}")
-    log(f"Bookmarks        : {len(bookmarks_df) if bookmarks_df['status'].iloc[0] == 'OK' else 0}")
-    log(f"Interactions     : {len(interactions_df)}")
-    log(f"Measures in model: {len(measures_df)}")
-    log(f"Columns in model : {len(columns_df)}")
+    log(
+        f"Report summary   : {len(pages_df)} pages, {len(visuals_df)} visuals, "
+        f"{len(fields_df)} fields, {len(measures_df)} measures, "
+        f"{len(columns_df)} columns"
+    )
     if validation_skipped and not validation_issues:
         log(f"Validation       : skipped ({validation_skipped} fields NOT VALIDATED)")
     else:
