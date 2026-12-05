@@ -2,12 +2,9 @@ import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
-  ChevronDown,
-  ChevronRight,
-  MoreVertical,
   Search,
 } from "lucide-react";
-import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exportAnalysis,
@@ -27,6 +24,7 @@ import { copyText } from "../lib/clipboard";
 import { toast } from "../state/toast";
 import { AnalysisItemDialog } from "./AnalysisItemDialog";
 import { AnalysisPreviewDialog } from "./AnalysisPreviewDialog";
+import { AnalysisTable } from "./AnalysisTable";
 import {
   itemKind,
   itemLabel,
@@ -58,6 +56,7 @@ interface Column {
   key: string;
   label: string;
   num?: boolean;
+  width?: string;
 }
 
 interface TabConfig {
@@ -71,36 +70,34 @@ const TABS: TabConfig[] = [
     id: "all",
     label: "All results",
     columns: [
-      { key: "name", label: "Name" },
-      { key: "type", label: "Type" },
-      { key: "table", label: "Table" },
-      { key: "data_type", label: "Data type" },
-      { key: "size", label: "Size", num: true },
-      { key: "status", label: "Status" },
-      { key: "uses", label: "Uses", num: true },
-      { key: "direct_refs", label: "Direct", num: true },
-      { key: "transitive_refs", label: "Transitive", num: true },
-      { key: "reports", label: "Reports", num: true },
-      { key: "format_string", label: "Format string" },
-      { key: "has_error", label: "Has error" },
-      { key: "display_folder", label: "Display folder" },
+      { key: "name", label: "Name", width: "24%" },
+      { key: "type", label: "Type", width: "7%" },
+      { key: "table", label: "Table / page", width: "9%" },
+      { key: "source", label: "Source", width: "6%" },
+      { key: "data_type", label: "Data type", width: "7%" },
+      { key: "size", label: "Size", num: true, width: "7%" },
+      { key: "status", label: "Status", width: "13%" },
+      { key: "uses", label: "Uses", num: true, width: "7%" },
+      { key: "format_string", label: "Format string", width: "8%" },
+      { key: "has_error", label: "Has error", width: "5%" },
+      { key: "display_folder", label: "Display folder", width: "7%" },
     ],
   },
   {
     id: "tables",
     label: "Tables",
     columns: [
-      { key: "name", label: "Name" },
-      { key: "type_label", label: "Type" },
-      { key: "storage_mode", label: "Mode" },
-      { key: "rows", label: "Rows", num: true },
-      { key: "size", label: "Size", num: true },
-      { key: "partition_count", label: "Partitions", num: true },
-      { key: "column_count", label: "Columns", num: true },
-      { key: "measure_count", label: "Measures", num: true },
-      { key: "table_uses", label: "Uses", num: true },
-      { key: "status_label", label: "Status" },
-      { key: "has_error", label: "Has error" },
+      { key: "name", label: "Name", width: "24%" },
+      { key: "type_label", label: "Type", width: "8%" },
+      { key: "table", label: "Table", width: "7%" },
+      { key: "source", label: "Source", width: "7%" },
+      { key: "data_type", label: "Data type", width: "7%" },
+      { key: "size", label: "Size", num: true, width: "6%" },
+      { key: "status_label", label: "Status", width: "13%" },
+      { key: "table_uses", label: "Uses", num: true, width: "6%" },
+      { key: "has_error", label: "Has error", width: "7%" },
+      { key: "storage_mode", label: "Mode", width: "8%" },
+      { key: "partition_count", label: "Partitions", num: true, width: "7%" },
     ],
   },
   {
@@ -248,23 +245,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function text(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "number") return new Intl.NumberFormat("en-US").format(value);
-  if (Array.isArray(value)) {
-    if (value.length > 4) return `${value.length} item(s)`;
-    return value.map((item) => text(item)).join(", ");
-  }
-  if (typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    if (typeof record.label === "string") return record.label;
-    if (typeof record.name === "string") return record.name;
-    return JSON.stringify(value).slice(0, 120);
-  }
-  return String(value);
-}
-
 function rowsFor(result: AnalysisResult, tab: TabId): AnalysisRow[] {
   switch (tab) {
     case "tables":
@@ -326,146 +306,6 @@ function sizeLabel(bytes: number | undefined): string {
   if (value >= 1048576) return `${(value / 1048576).toFixed(1)} MB`;
   if (value >= 1024) return `${Math.round(value / 1024)} KB`;
   return `${value} B`;
-}
-
-function DataTable({
-  rows,
-  columns,
-  tab,
-  expanded,
-  onToggle,
-  onOpen,
-  onMenu,
-  interactive,
-}: {
-  rows: AnalysisRow[];
-  columns: Column[];
-  tab: string;
-  expanded: Set<string>;
-  onToggle: (key: string) => void;
-  onOpen: (row: AnalysisRow, tab: string) => void;
-  onMenu: (event: React.MouseEvent, row: AnalysisRow, tab: string) => void;
-  interactive: boolean;
-}) {
-  return (
-    <div className="compare-table-wrap">
-      <table className="mini-table analysis-table">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} className={column.num ? "num" : ""}>
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const key = rowKey(row, tab);
-            const groups = usageGroups(row);
-            const isOpen = expanded.has(key);
-            return (
-              <Fragment key={`${key}:${index}`}>
-                <tr
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    onMenu(event, row, tab);
-                  }}
-                >
-                  {columns.map((column, columnIndex) => (
-                    <td key={column.key} className={column.num ? "num" : ""}>
-                      {columnIndex === 0 ? (
-                        <span className="row-name">
-                          {groups.length ? (
-                            <button
-                              className="row-toggle"
-                              type="button"
-                              aria-expanded={isOpen}
-                              aria-label={isOpen ? "Collapse row" : "Expand row"}
-                              onClick={() => onToggle(key)}
-                            >
-                              {isOpen ? (
-                                <ChevronDown size={12} />
-                              ) : (
-                                <ChevronRight size={12} />
-                              )}
-                            </button>
-                          ) : (
-                            <span className="row-toggle-spacer" />
-                          )}
-                          <button
-                            className="row-name-button"
-                            type="button"
-                            title={text(row[column.key])}
-                            onClick={() => onOpen(row, tab)}
-                            disabled={!interactive}
-                          >
-                            {text(row[column.key])}
-                          </button>
-                          <button
-                            className="row-menu-button"
-                            type="button"
-                            aria-label="Row actions"
-                            title="Row actions"
-                            onClick={(event) => onMenu(event, row, tab)}
-                          >
-                            <MoreVertical size={12} />
-                          </button>
-                        </span>
-                      ) : (
-                        text(row[column.key])
-                      )}
-                    </td>
-                  ))}
-                </tr>
-                {isOpen && groups.length ? (
-                  <tr className="analysis-expand-row">
-                    <td colSpan={columns.length}>
-                      {groups.map((group) => (
-                        <section className="usage-group" key={group.label}>
-                          <h4>
-                            {group.label}{" "}
-                            <span className="tab-count">{group.count}</span>
-                          </h4>
-                          <table className="mini-table">
-                            <thead>
-                              <tr>
-                                {group.columns.map((column) => (
-                                  <th key={column.index}>{column.label}</th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {group.rows.slice(0, 100).map((child, childIndex) => (
-                                <tr key={childIndex}>
-                                  {group.columns.map((column) => (
-                                    <td key={column.index} title={child.cells?.[String(column.index)] ?? child.name ?? ""}>
-                                      {column.index === 0
-                                        ? child.cells?.["0"] ?? child.name ?? "-"
-                                        : child.cells?.[String(column.index)] ?? "-"}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                          {group.rows.length > 100 ? (
-                            <p className="helper">
-                              Showing the first 100 of {group.rows.length} rows.
-                            </p>
-                          ) : null}
-                        </section>
-                      ))}
-                    </td>
-                  </tr>
-                ) : null}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 export function AnalysisView() {
@@ -720,9 +560,15 @@ export function AnalysisView() {
             <div className="card-head">
               Source &amp; options
               <span className="card-head-spacer" />
-              <span className={state.data.credentials_missing.length ? "status-pill status-warn" : "status-pill status-ok"}>
+              <span className={state.data.credentials_missing.length && !result ? "status-pill status-warn" : "status-pill status-ok"}>
                 <span className="status-dot" />
-                {state.data.credentials_missing.length ? "Not signed in" : "Signed in"}
+                {result
+                  ? result.coverage_complete
+                    ? "Full coverage"
+                    : "Partial coverage"
+                  : state.data.credentials_missing.length
+                    ? "Not signed in"
+                    : "Signed in"}
               </span>
             </div>
             <div className="filter-row">
@@ -807,38 +653,50 @@ export function AnalysisView() {
             <Stat
               label="Dataset size"
               value={totals ? sizeLabel(totals.model_bytes) : "—"}
-              hint={totals ? "Model in memory" : "Not analyzed yet"}
+              hint={totals ? `${totals.tables} tables in the model` : "Not analyzed yet"}
             />
             <Stat
               label="Total columns"
               value={totals?.columns ?? "—"}
-              hint="Includes hidden columns"
+              hint={totals ? `${totals.hidden_columns} hidden columns` : "Includes hidden columns"}
             />
             <Stat
               label="Total measures"
               value={totals?.measures ?? "—"}
-              hint="DAX expressions in the model"
+              hint="measures in the model"
             />
             <Stat
               label="Unused columns"
               value={totals?.unused_columns ?? "—"}
-              hint="No visual or model reference"
+              hint={
+                totals
+                  ? `${sizeLabel(totals.unused_bytes)} · ${Math.round(
+                      (Number(totals.unused_bytes || 0) / Math.max(1, Number(totals.model_bytes || 0))) * 100,
+                    )}% dataset`
+                  : "No visual or model reference"
+              }
               tone="warn"
             />
             <Stat
               label="Unused measures"
               value={totals?.unused_measures ?? "—"}
-              hint="Not referenced"
+              hint={
+                totals
+                  ? `${Math.round(
+                      (Number(totals.unused_measures || 0) / Math.max(1, Number(totals.measures || 0))) * 100,
+                    )}% of total measures`
+                  : "Not referenced"
+              }
               tone="warn"
             />
             <Stat
               label="Reports & pages"
-              value={
+              value={totals ? `${totals.reports_scanned ?? 0} reports` : "—"}
+              hint={
                 totals
-                  ? `${totals.reports_scanned ?? 0}/${totals.reports ?? 0}`
-                  : "—"
+                  ? `${totals.pages} pages · ${totals.visuals} visuals`
+                  : "Visuals, pages, and filters"
               }
-              hint="Visuals, pages, and filters"
             />
           </div>
 
@@ -857,6 +715,9 @@ export function AnalysisView() {
                   }}
                 >
                   {item.label}
+                  <span className="tab-count">
+                    {result ? rowsFor(result, item.id).length : 0}
+                  </span>
                 </button>
               ))}
             </div>
@@ -954,7 +815,7 @@ export function AnalysisView() {
                     ))}
                   </ul>
                 ) : null}
-                <DataTable
+                <AnalysisTable
                   rows={rows}
                   columns={config.columns}
                   tab={tab}

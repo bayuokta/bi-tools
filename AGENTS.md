@@ -216,6 +216,20 @@ Project Power BI (PBIP, TMDL, PBIR) ada di repo terpisah: `..\..\Power BI\<proje
 | `libs\*.dll` | dependency | Jangan dibaca atau diubah; ADOMD `19.120.1.0` dan `libs\tom\` TOM/MSAL `19.120.1.0` (net472). Versi ini wajib untuk properti `Interactive Login`/`Identity Mode`; jangan turunkan ke 19.84/19.117 atau login XMLA user akan gagal |
 | `README.md` | dokumentasi | Cara pakai lengkap |
 
+## Migrasi React (stack wajib)
+
+Selama migrasi React belum disetujui dan `main` belum di-merge, aturan berikut mengikat:
+
+- Sumber kebenaran visual adalah **legacy `/`**, bukan desain baru. React tetap di `/next/`. Jangan menghapus `web/` sebelum semua halaman disetujui.
+- Stack wajib: Vite, TypeScript strict, React 19, TanStack Query, Zustand, **TanStack Table + TanStack Virtual**, **@xyflow/react + elkjs Web Worker**, **Radix UI**, lucide-react, **CSS global + CSS Modules per komponen**, Vitest + Testing Library + **@playwright/test**, dan tipe OpenAPI (`openapi-typescript`).
+- Tabel data wajib memakai TanStack Table + Virtual; sorting/filtering/expansion dari row model, header/footer sticky, baris divisualisasikan. Jangan menambah tabel HTML biasa untuk hasil besar.
+- Dialog, menu, tooltip, popover, dan combobox wajib memakai Radix UI. Jangan membuat Modal/menu/select custom baru.
+- Styling komponen wajib CSS Modules; file global hanya token, reset, dan primitif layout. Migrasi CSS Modules dilakukan sebagai satu rangkaian perubahan dengan checkpoint screenshot (shell, tabel, dialog/form, console).
+- Layout Lineage dihitung klien dengan elkjs Web Worker; server hanya mengirim graph. Arah tetap upstream kiri, root tengah, downstream kanan.
+- Verifikasi visual pada 1280/1440/1920 (termasuk sidebar collapse) dan **state berisi data**, bukan hanya empty state. Halaman dianggap selesai hanya setelah screenshot legacy vs React disetujui.
+- Dataset uji read-only: workspace `370c1e2e-2a3a-43a0-a22a-cc44b0753cef`, dataset `05e083c3-1253-4e64-a5fd-4f949d73196b`. Jangan refresh partisi, restore, atau mengubah data.
+- Jangan merge ke `main` atau menerbitkan `0.15.0` tanpa perintah eksplisit pengguna.
+
 ## Urutan baca yang disarankan
 
 1. `README.md` untuk cara pakai dan struktur.

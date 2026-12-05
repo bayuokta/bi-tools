@@ -3,6 +3,22 @@
 Migrasi UI web ke React + TypeScript + Vite. Fase 1 menyediakan fondasi
 React di `/next/`; UI lama tetap di `/`.
 
+## Stack migrasi (wajib)
+
+- Vite, TypeScript strict, React 19.
+- TanStack Query (server state) dan Zustand (UI state).
+- **TanStack Table + TanStack Virtual** untuk semua tabel data.
+- **@xyflow/react + elkjs Web Worker** untuk Lineage.
+- **Radix UI** untuk dialog, menu, tooltip, popover, dan combobox.
+- lucide-react untuk ikon.
+- CSS global (token/reset/primitif) + **CSS Modules per komponen**.
+- Vitest + Testing Library + **@playwright/test**.
+- Tipe API dari OpenAPI FastAPI lewat `openapi-typescript`.
+
+Aturan paritas: legacy `/` adalah acuan visual; React di `/next/`. Jangan
+menghapus `web/`, merge ke `main`, atau merilis `0.15.0` sebelum paritas
+disetujui. Verifikasi pada 1280/1440/1920 dan state berisi data.
+
 ## Perintah
 
 ```powershell

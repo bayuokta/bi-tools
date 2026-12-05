@@ -2657,3 +2657,97 @@ body {
 .side-foot {
   padding-top: 11px;
 }
+
+.analysis-table-scroll {
+  max-height: 430px;
+  overflow: auto;
+}
+
+.analysis-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.th-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort-mark {
+  color: var(--accent-text);
+  font-size: 9px;
+}
+
+.analysis-table {
+  table-layout: fixed;
+  min-width: 1100px;
+}
+
+.analysis-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-table tbody tr.is-unused td {
+  background: #fdecef;
+}
+
+.analysis-table tbody tr.is-unused:hover td {
+  background: #fbdfe4;
+}
+
+.analysis-table tbody tr.is-review td {
+  background: #fff7e6;
+}
+
+.analysis-table tbody tr.is-keep td {
+  background: #eef7f1;
+}
+
+.analysis-table tbody tr:hover td {
+  background: var(--row-hover, #f3f6fa);
+}
+
+.row-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-3);
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-chip .status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-chip.is-unused {
+  color: var(--danger);
+}
+
+.status-chip.is-used {
+  color: var(--ok);
+}
+
+.status-chip.is-review {
+  color: var(--warn);
+}
+
+.status-chip.is-keep {
+  color: var(--ok);
+}
