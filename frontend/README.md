@@ -54,6 +54,7 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Backup and Restore: workspace/items, folder/prefix, job backup live (SSE + polling fallback), history.
 - Partitions: workspace/model picker, inventory job, grouped partition table, selection, refresh dengan konfirmasi PROCESS.
 - Compare model: source/target dataset atau Desktop, 11 opsi ALM, job compare, statistik, filter item, diff baris, export CSV/script.
+- Generate TSD: source local/service, report/model picker, extraction + TSD job, opsi dokumen/screenshot/RLS, rebuild dari workbook, preview HTML.
 - Console log SSE, copy, auto-scroll, Verbose.
 - Halaman lain masih placeholder.
 - Build `frontend/dist` tidak di-commit.

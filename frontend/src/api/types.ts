@@ -317,3 +317,119 @@ export interface CompareResult {
   target: CompareSideSpec & { label: string };
   read_only: boolean;
 }
+
+export interface MetadataInstance {
+  port: number;
+  catalog: string;
+  file_name?: string;
+  model_name?: string;
+  modified?: string;
+  label: string;
+}
+
+export interface ReportOption {
+  id: string;
+  name: string;
+  datasetId?: string;
+  dataset_id?: string;
+  format?: string;
+  reportFormat?: string;
+  reportType?: string;
+  [key: string]: unknown;
+}
+
+export interface WorkspaceContents {
+  workspace: Record<string, unknown>;
+  datasets: DatasetOption[];
+  reports: ReportOption[];
+  endpoint?: string;
+}
+
+export interface TsdFileStatus {
+  path: string;
+  exists: boolean;
+  size: number;
+  modified?: string;
+}
+
+export interface TsdForm {
+  report_workbook: string;
+  model_workbook: string;
+  template_path: string;
+  manual_path: string;
+  out_dir: string;
+  out_name: string;
+  report_name: string;
+  report_id: string;
+  draft: boolean;
+  expand_all: boolean;
+  screenshots: boolean;
+  workspace_id: string;
+  rls_username: string;
+  rls_roles: string;
+  shot_scope: string;
+  shot_scale: number;
+  shot_mobile: boolean;
+  include_decorative: boolean;
+  auto_install_browser: boolean;
+  [key: string]: unknown;
+}
+
+export interface TsdState {
+  form: TsdForm;
+  paths: {
+    out_dir: string;
+    out_file: string;
+    out_name: string;
+    suggested_name: string;
+    manual_path: string;
+    assets_dir: string;
+  };
+  status: {
+    report: TsdFileStatus;
+    model: TsdFileStatus;
+    template: TsdFileStatus;
+    manual: TsdFileStatus;
+    output: TsdFileStatus;
+    cache: {
+      path: string;
+      exists: boolean;
+      summary: string;
+      pages: number;
+      visuals: number;
+      mobile: number;
+    };
+  };
+  can_run: boolean;
+  screenshots_ready: boolean;
+  checklist: Record<string, boolean>;
+  credentials_missing: string[];
+  scopes: Array<{ value: string; label: string }>;
+  scales: Array<{ value: string; label: string }>;
+}
+
+export interface TsdRunResult {
+  output?: string;
+  manual?: string;
+  report_workbook?: string;
+  model_workbook?: string;
+  pages?: number;
+  visuals?: number;
+  tables?: number;
+  measures?: number;
+  todos?: number;
+  size?: number;
+  screenshot_pages?: number;
+  screenshot_visuals?: number;
+  screenshot_mobile?: number;
+  screenshot_missing?: number;
+  screenshot_error?: string;
+  state?: TsdState;
+  [key: string]: unknown;
+}
+
+export interface TsdPipelineResult {
+  metadata: Record<string, unknown>;
+  tsd: TsdRunResult | null;
+  tsd_error: string;
+}
