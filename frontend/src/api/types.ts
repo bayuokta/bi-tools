@@ -204,3 +204,116 @@ export interface PartitionInventory {
   warnings: string[];
   loaded_at: string;
 }
+
+export interface DatasetOption {
+  id: string;
+  name: string;
+  label?: string;
+  [key: string]: unknown;
+}
+
+export interface CompareWorkspace {
+  id: string;
+  name: string;
+  type?: string;
+  active?: boolean;
+  label: string;
+}
+
+export interface CompareInstance {
+  port: number;
+  catalog: string;
+  file_name?: string;
+  model_name?: string;
+  modified?: string;
+  label: string;
+}
+
+export interface CompareState {
+  database: string;
+  hint: string;
+  workspaces: CompareWorkspace[];
+  instances: CompareInstance[];
+  instance_hint: string;
+}
+
+export interface CompareSideSpec {
+  type: "dataset" | "desktop";
+  workspace_id?: string;
+  dataset_id?: string;
+  workspace_name?: string;
+  dataset_name?: string;
+  port?: number;
+  catalog?: string;
+}
+
+export interface CompareOptions {
+  measures: boolean;
+  relationships: boolean;
+  expressions: boolean;
+  roles: boolean;
+  perspectives: boolean;
+  cultures: boolean;
+  partitions: boolean;
+  annotations: boolean;
+  lineage_tag: boolean;
+  tmsl: boolean;
+  measure_dependencies: boolean;
+}
+
+export interface CompareLine {
+  number: number;
+  text: string;
+  segments?: Array<{ text: string; changed?: boolean }>;
+}
+
+export interface CompareDiffRow {
+  kind: "equal" | "delete" | "insert" | "replace";
+  block: number | null;
+  source: CompareLine | null;
+  target: CompareLine | null;
+}
+
+export interface CompareItem {
+  id: string;
+  type: string;
+  key: string;
+  name: string;
+  source_name: string;
+  target_name: string;
+  parent: string;
+  status: "same" | "different" | "source_only" | "target_only" | string;
+  action: string;
+  source_definition: string;
+  target_definition: string;
+  diff: {
+    rows: CompareDiffRow[];
+    stats: {
+      blocks: number;
+      added: number;
+      removed: number;
+      changed: number;
+      source_lines: number;
+      target_lines: number;
+    };
+  };
+  properties: unknown[];
+}
+
+export interface CompareResult {
+  options: CompareOptions;
+  items: CompareItem[];
+  warnings: string[];
+  stats: {
+    total: number;
+    same: number;
+    different: number;
+    source_only: number;
+    target_only: number;
+    by_type: Record<string, number>;
+  };
+  generated_at: string;
+  source: CompareSideSpec & { label: string };
+  target: CompareSideSpec & { label: string };
+  read_only: boolean;
+}
