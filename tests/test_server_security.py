@@ -21,16 +21,17 @@ from server.settings_store import SettingsStore
 def build_client(token: str = "token-uji") -> TestClient:
     tmp = tempfile.TemporaryDirectory()
     root = Path(tmp.name)
-    web = root / "web"
-    web.mkdir()
-    (web / "index.html").write_text("<h1>uji</h1>", encoding="utf-8")
+    frontend = root / "frontend"
+    (frontend / "assets").mkdir(parents=True)
+    (frontend / "index.html").write_text("<h1>uji</h1>", encoding="utf-8")
+    (frontend / "assets" / "app.js").write_text("", encoding="utf-8")
     store = SettingsStore(root / "settings.json", registry_reader=lambda: {})
     app = create_app(
         settings_store=store,
         token=token,
         allowed_hosts=["testserver"],
         allowed_origins=["http://testserver"],
-        web_root=web,
+        frontend_root=frontend,
     )
     client = TestClient(app)
     client._tmp = tmp  # type: ignore[attr-defined]
@@ -73,7 +74,7 @@ class LocalGuardTests(unittest.TestCase):
         self.addCleanup(client._tmp.cleanup)  # type: ignore[attr-defined]
         response = client.get("/next/?t=rahasia", follow_redirects=False)
         self.assertEqual(response.status_code, 303)
-        self.assertEqual(response.headers["location"], "/next/")
+        self.assertEqual(response.headers["location"], "/")
         self.assertIn(COOKIE_NAME, response.headers["set-cookie"])
 
     def test_next_without_token_shows_session_page(self) -> None:

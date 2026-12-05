@@ -131,8 +131,9 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn('collect_all("playwright")', text)
         self.assertIn('collect_submodules("server")', text)
         self.assertIn('collect_submodules("uvicorn")', text)
-        for asset in ("templates", "libs", "web", "rules"):
+        for asset in ("templates", "libs", "rules"):
             self.assertIn(asset, text)
+        self.assertNotIn('"web", "rules"', text)
         self.assertIn("FRONTEND_DIST", text)
         self.assertIn('target_root / "web-next"', text)
         self.assertIn("COLLECT(", text)

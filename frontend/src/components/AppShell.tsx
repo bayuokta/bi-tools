@@ -64,9 +64,6 @@ export function AppShell() {
             <h1>{TITLES[view]}</h1>
           </div>
           <div className="topbar-actions">
-            <a className="text-link" href="/">
-              Legacy UI
-            </a>
             <button
               className="icon-button"
               type="button"
@@ -76,7 +73,7 @@ export function AppShell() {
             >
               {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
-            <span className="app-badge">React preview</span>
+            <span className="app-badge">React</span>
           </div>
         </header>
         <main className="view-scroll">

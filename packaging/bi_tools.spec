@@ -10,10 +10,10 @@ Mode **onedir** dipakai dengan sengaja. ``core/paths.py`` menentukan folder
 aplikasi dari folder ``.exe``, dan ``core/pbix.py``/``core/tsd.py``/
 ``core/xmla_client.py``/``core/best_practice.py`` mencari ``templates/``,
 ``libs/``, serta ``rules/`` **di samping exe**, bukan di ``sys._MEIPASS``.
-Aset ``web/`` (UI lama), ``web-next/`` (build React), serta ``templates/``,
-``libs/``, dan ``rules/`` juga dicari lewat ``core/paths.APP_DIR``. Karena itu
-kelima folder itu disalin ke akar folder hasil setelah COLLECT (bukan lewat
-``datas`` yang masuk ke ``_internal``).
+Aset ``web-next/`` (build React), ``templates/``, ``libs/``, dan ``rules/``
+juga dicari lewat ``core/paths.APP_DIR``. Karena itu keempat folder itu disalin
+ke akar folder hasil setelah COLLECT (bukan lewat ``datas`` yang masuk ke
+``_internal``).
 Mode onefile akan memutus pencarian itu; jangan diubah tanpa menyesuaikan
 ``core/paths.py``.
 
@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT))
 from core.version import APP_NAME, __version__, version_tuple  # noqa: E402
 
 ICON_PATH = ROOT / "packaging" / "bi-tools.ico"
-ASSET_DIRS = ("templates", "libs", "web", "rules")
+ASSET_DIRS = ("templates", "libs", "rules")
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 
 for asset in ASSET_DIRS:
@@ -241,10 +241,10 @@ collected = COLLECT(
     name=APP_NAME,
 )
 
-# templates/, libs/, dan web/ harus berada di samping exe (lihat docstring).
+# templates/, libs/, dan rules/ harus berada di samping exe (lihat docstring).
 target_root = Path(DISTPATH) / APP_NAME  # noqa: F821 - disediakan PyInstaller
 for asset in ASSET_DIRS:
     shutil.copytree(ROOT / asset, target_root / asset, dirs_exist_ok=True)
 
-# UI React disajikan di /next/ dari web-next (core.paths.frontend_dist).
+# UI React disajikan di / dari web-next (core.paths.frontend_dist).
 shutil.copytree(FRONTEND_DIST, target_root / "web-next", dirs_exist_ok=True)

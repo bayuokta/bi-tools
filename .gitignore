@@ -71,3 +71,6 @@ m-query*.csv
 /TSD_*.json
 /results.xlsx
 /tests/data/pembanding_results.xlsx
+
+# Playwright MCP artifacts
+.playwright-mcp/

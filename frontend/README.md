@@ -38,13 +38,10 @@ npm run build
 python -m server --no-browser
 ```
 
-Buka link sesi dari console, lalu:
+Buka link sesi dari console, lalu buka `/`.
 
-- `/` untuk UI lama,
-- `/next/` untuk UI React.
-
-`/next/` memakai cookie sesi yang sama; `?t=<token>` juga bisa langsung
-dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
+`?t=<token>` bisa langsung dipakai di `/` dan akan diarahkan ke `/` tanpa
+token. `/next/` lama juga diarahkan ke `/`.
 
 ## Status
 
@@ -57,6 +54,6 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Generate TSD: source local/service, report/model picker, extraction + TSD job, opsi dokumen/screenshot/RLS, rebuild dari workbook, preview HTML.
 - Analysis: dataset picker, opsi report usage/workspace/personal/refresh, run job, ringkasan, 10 tab tabel (All results, Tables, Relationships, Report results, DAX, M, Unloaded, Health, Best practice, Roles), pencarian, baris dapat di-expand (grup pemakaian), menu baris (copy, detail, lineage, expression, preview, raw metadata), dialog detail (Properties/Usage/Dependencies/Raw JSON), dialog lineage React Flow (arah/depth/kategori, graph + outline compact/full), ekspor tab aktif.
 - Lineage: state database, pencarian report/dataset/workspace + filter tipe node, kanvas React Flow (posisi dari server, pan/zoom/fit, minimap), arah upstream/downstream (sisi lain diredupkan), depth 1-15, detail node, reroot lewat double-click, ekspor CSV.
-- Tiap view di-lazy-load sebagai chunk terpisah; React Flow hanya dimuat saat Lineage dibuka.
+- Tiap view di-lazy-load sebagai chunk terpisah; React Flow hanya dimuat saat Lineage atau dialog lineage Analysis dibuka.
 - Console log SSE, copy, auto-scroll, Verbose.
 - Build `frontend/dist` tidak di-commit.

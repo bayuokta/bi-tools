@@ -76,7 +76,7 @@ server\                         server web lokal (FastAPI + uvicorn, hanya 127.0
   shared_db.py                  resolusi snapshot database bersama
   presenters\                   logika web tanpa Qt: settings, metadata, tsd, analysis, compare, lineage, partitions
   api\                          system, settings, catalog, metadata, tsd, analysis, compare, lineage, partitions, files, jobs
-web\                            aset statis: index.html, styles.css, app.js, api.js, js\core, js\views (tanpa build step)
+frontend\                       UI React + TypeScript + Vite (src\, dist\ hasil build)
 templates\tsd.template.html     template TSD gaya Confluence (salinan repo template-tsd)
 tests\                          uji angka acuan, TSD, lineage, dan penanganan error
 libs\Microsoft.AnalysisServices.AdomdClient.dll   dependency ADOMD (v19.120.1.0; mendukung Interactive Login)
@@ -775,7 +775,7 @@ Hasil: `dist\BI Tools\` (folder aplikasi), `dist\BITools-<versi>-portable.zip`, 
 
 Catatan paket:
 
-- Paket memakai mode **onedir**. `templates\`, `libs\` (ADOMD), dan `web\` disalin ke samping exe karena `core\paths.py` mencari aset di folder aplikasi, bukan di `sys._MEIPASS`; mode onefile akan memutus pencarian itu.
+- Paket memakai mode **onedir**. `templates\`, `libs\` (ADOMD), `rules\`, dan `web-next\` (build React) disalin ke samping exe karena `core\paths.py` mencari aset di folder aplikasi, bukan di `sys._MEIPASS`; mode onefile akan memutus pencarian itu.
 - Installer memasang per pengguna (`%LOCALAPPDATA%\Programs\BI Tools`) sehingga tidak perlu UAC. Opsi "all users" tetap tersedia; dalam kasus itu `outputs\` dan `data\` otomatis pindah ke `%LOCALAPPDATA%\BI Tools`.
 - Uninstaller tidak menghapus `outputs\` dan `data\`.
 - Screenshot TSD butuh Chromium (±150 MB) dan tidak ikut dibundel. Capture pertama mengunduhnya otomatis ke `%LOCALAPPDATA%\ms-playwright` (bertahan saat aplikasi di-upgrade); installer juga menyediakan task opsional, dan kapan saja bisa diulang dengan `bi-tools-cli install-browser` (tanpa argumen = `install chromium`).
@@ -816,7 +816,7 @@ python -m playwright install chromium
 $env:RUN_WEB_SMOKE = "1"; python -m unittest tests.test_web_smoke -v
 ```
 
-Workflow `.github\workflows\web-smoke.yml` menjalankan uji yang sama saat `web\`, `server\`, atau berkas smoke berubah. Endpoint daftar instance Desktop dipalsukan di uji ini supaya tidak bergantung pada Power BI Desktop yang terbuka.
+Workflow `.github\workflows\web-smoke.yml` membangun frontend lalu menjalankan smoke React saat `frontend\`, `server\`, atau berkas smoke berubah.
 
 ## Catatan
 

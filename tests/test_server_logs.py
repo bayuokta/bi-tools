@@ -99,7 +99,7 @@ class LogEndpointTests(unittest.TestCase):
         web.mkdir()
         (web / "index.html").write_text("ok", encoding="utf-8")
         store = SettingsStore(root / "settings.json", registry_reader=lambda: {})
-        self.app = create_app(settings_store=store, web_root=web)
+        self.app = create_app(settings_store=store)
         self.client = TestClient(self.app)
 
     def test_session_log_endpoint_exposes_request_lines(self) -> None:

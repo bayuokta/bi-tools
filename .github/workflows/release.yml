@@ -102,8 +102,6 @@ jobs:
           $required = @(
             "dist\BI Tools\BI Tools.exe",
             "dist\BI Tools\bi-tools-cli.exe",
-            "dist\BI Tools\web\index.html",
-            "dist\BI Tools\web\app.js",
             "dist\BI Tools\web-next\index.html",
             "dist\BI Tools\templates\tsd.template.html",
             "dist\BI Tools\libs\Microsoft.AnalysisServices.AdomdClient.dll"

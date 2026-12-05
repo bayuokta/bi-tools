@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from core.errors import ExtractionError
@@ -30,7 +30,6 @@ from .api import (
     system,
     tsd,
 )
-from .config import web_dir
 from .jobs import JobManager, JobNotFound
 from .logs import RequestLogMiddleware, SessionLog
 from .security import LocalGuard
@@ -132,7 +131,6 @@ def create_app(
     allowed_hosts: Sequence[str] = (),
     allowed_origins: Sequence[str] = (),
     shutdown: Callable[[], None] | None = None,
-    web_root: Path | str | None = None,
     frontend_root: Path | str | None = None,
 ) -> FastAPI:
     """Bangun aplikasi; parameter eksplisit dipakai uji tanpa jaringan."""
@@ -148,7 +146,6 @@ def create_app(
     app.state.jobs = job_manager or JobManager()
     app.state.logs = SessionLog()
     app.state.shutdown = shutdown
-    app.state.web_root = Path(web_root) if web_root else web_dir()
     app.state.frontend_root = (
         Path(frontend_root) if frontend_root else frontend_dist()
     )
@@ -175,13 +172,21 @@ def create_app(
     def favicon() -> Response:
         return Response(status_code=204)
 
+    # UI React adalah antarmuka utama di "/". Path lama "/next" dipertahankan
+    # sebagai redirect agar bookmark/link sesi lama tetap bekerja.
+    @app.get("/next", include_in_schema=False)
+    @app.get("/next/{path:path}", include_in_schema=False)
+    def legacy_next_redirect(request: Request, path: str = "") -> RedirectResponse:
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(url=f"/{query}", status_code=307)
+
     if app.state.frontend_root.is_dir():
         app.mount(
-            "/next",
+            "/",
             NoCacheStatic(
                 StaticFiles(directory=str(app.state.frontend_root), html=True)
             ),
-            name="next",
+            name="frontend",
         )
     else:
 
@@ -196,30 +201,13 @@ def create_app(
                 },
             )
 
-        @app.get("/next", include_in_schema=False)
+        @app.get("/", include_in_schema=False)
         def missing_frontend() -> JSONResponse:
             return frontend_missing()
 
-        @app.get("/next/{path:path}", include_in_schema=False)
-        def missing_frontend_path(path: str) -> JSONResponse:
+        @app.get("/index.html", include_in_schema=False)
+        def missing_frontend_index() -> JSONResponse:
             return frontend_missing()
-
-    if app.state.web_root.is_dir():
-        app.mount(
-            "/",
-            NoCacheStatic(StaticFiles(directory=str(app.state.web_root), html=True)),
-            name="web",
-        )
-    else:
-
-        @app.get("/", include_in_schema=False)
-        def missing_ui() -> JSONResponse:
-            return JSONResponse(
-                status_code=503,
-                content={
-                    "detail": f"Web asset not found: {app.state.web_root}",
-                },
-            )
 
     if token:
         app.add_middleware(

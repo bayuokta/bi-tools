@@ -54,7 +54,7 @@ class CompareEndpointTests(unittest.TestCase):
             self.root / "settings.json", registry_reader=lambda: {}
         )
         self.store.set_lineage_db(self.root / "katalog.db")
-        self.app = create_app(settings_store=self.store, web_root=web)
+        self.app = create_app(settings_store=self.store)
         self.client = TestClient(self.app)
 
     def test_state(self) -> None:

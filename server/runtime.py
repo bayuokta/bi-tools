@@ -195,7 +195,6 @@ def run(
     *,
     open_browser: bool = True,
     settings_path: Path | str | None = None,
-    web_root: Path | str | None = None,
 ) -> int:
     """Jalankan server; kembalikan kode keluar untuk ``__main__``."""
     lock = InstanceLock()
@@ -250,7 +249,6 @@ def run(
             token=token,
             allowed_hosts=hosts,
             allowed_origins=origins,
-            web_root=web_root,
         )
 
         import uvicorn
@@ -341,11 +339,6 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=f"JSON preferences file (default: {default_path()})",
     )
-    parser.add_argument(
-        "--web-root",
-        default=None,
-        help="web asset folder (default: web in the app folder)",
-    )
     args = parser.parse_args(argv)
     if sys.platform == "win32":
         try:
@@ -356,5 +349,4 @@ def main(argv: list[str] | None = None) -> int:
         port=args.port,
         open_browser=not args.no_browser,
         settings_path=args.settings,
-        web_root=args.web_root,
     )

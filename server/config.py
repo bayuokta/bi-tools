@@ -5,20 +5,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from core.paths import APP_DIR, data_dir
+from core.paths import data_dir
 
-WEB_DIR_NAME = "web"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 PORT_ATTEMPTS = 10
 STATE_FILE_NAME = "server.json"
 SETTINGS_FILE_NAME = "settings.json"
 SETTINGS_ENV = "BI_TOOLS_SETTINGS"
-
-
-def web_dir() -> Path:
-    """Folder aset statis; di paket onedir berada di samping executable."""
-    return APP_DIR / WEB_DIR_NAME
 
 
 def state_file() -> Path:

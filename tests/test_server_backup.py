@@ -111,7 +111,7 @@ class StateTests(_StoreCase):
 class EndpointTests(_StoreCase):
     def setUp(self) -> None:
         super().setUp()
-        self.app = create_app(settings_store=self.store, web_root=self.web)
+        self.app = create_app(settings_store=self.store)
         self.client = TestClient(self.app)
 
     def test_state_endpoint(self) -> None:

@@ -23,7 +23,7 @@ BOOTSTRAP_PATHS = {"/", "/index.html", "/next", "/next/", "/next/index.html"}
 
 def bootstrap_target(path: str) -> str:
     """Halaman bersih setelah token di URL dipakai sekali."""
-    return "/next/" if path.startswith("/next") else "/"
+    return "/"
 
 Scope = dict
 Message = dict

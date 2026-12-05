@@ -229,7 +229,7 @@ class PipelineEndpointTests(unittest.TestCase):
         web = self.root / "web"
         web.mkdir()
         (web / "index.html").write_text("ok", encoding="utf-8")
-        self.app = create_app(settings_store=self.store, web_root=web)
+        self.app = create_app(settings_store=self.store)
         self.client = TestClient(self.app)
 
     def payload(self, **metadata: object) -> dict[str, object]:

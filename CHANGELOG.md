@@ -7,6 +7,43 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## 2026-12-06 - Rilis 0.15.0
+
+### Fitur
+
+- UI React menjadi antarmuka utama di `/`: System, Analysis, Compare model, Partitions,
+  Generate TSD, Lineage, Backup and Restore, dan Settings. Build React (`web-next`)
+  ikut dipaketkan oleh PyInstaller dan installer.
+- Halaman **Analysis** menambah baris yang dapat di-expand, menu konteks, dialog detail
+  (Properties/Usage/Dependencies/Raw JSON), raw metadata, preview nilai, dan dialog
+  lineage React Flow dengan graph/outline.
+- Halaman **Backup and Restore** menambah tab restore: pilih file backup, workspace
+  tujuan, validasi, overwrite item, job restore, dan ringkasan hasil.
+- Halaman **Lineage** memakai React Flow: pencarian, filter tipe node, kanvas dua arah,
+  detail node, reroot double-click, dan ekspor CSV.
+- View React di-lazy-load per chunk; React Flow hanya dimuat saat Lineage/dialog lineage
+  dibuka.
+
+### Perbaikan
+
+- Token bootstrap, `Host`/`Origin`, dan static mount disesuaikan untuk React di `/`;
+  `/next/*` lama diarahkan ke `/`.
+- `packaging/build.ps1`, workflow rilis, dan CI membangun frontend sebelum packaging;
+  job frontend berjalan di semua PR.
+
+### Perubahan
+
+- UI legacy `web/` dan mount `/legacy` dihapus. Tes arsitektur, smoke browser, dan
+  dokumentasi dipindahkan ke React.
+
+### Uji
+
+- 1.184 tes Python lulus (10 skip), flake8 bersih.
+- 18 tes Vitest lulus.
+- Smoke React dengan Playwright: semua halaman, redirect `/next`, `/legacy` 404,
+  kontrol Analysis/Lineage, tanpa error console.
+- PyInstaller onedir memuat `web-next` dan paket dijalankan untuk smoke `/`.
+
 ## 2026-12-05 - Rilis 0.14.0
 
 ### Fitur

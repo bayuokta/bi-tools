@@ -12,8 +12,6 @@ from core.paths import data_dir, outputs_dir
 from core.update_check import UpdateInfo, check_for_update
 from core.version import APP_NAME, __version__
 
-from ..config import web_dir
-
 router = APIRouter(tags=["system"])
 
 UPDATE_TTL_SECONDS = 15 * 60
@@ -51,7 +49,6 @@ def system_state(request: Request) -> dict[str, Any]:
         "settings": settings.describe(),
         "data_dir": str(data_dir()),
         "outputs_dir": str(outputs_dir()),
-        "web_dir": str(web_dir()),
         "shutdown_available": callable(getattr(request.app.state, "shutdown", None)),
     }
 

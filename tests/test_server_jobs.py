@@ -152,7 +152,7 @@ class JobEndpointTests(unittest.TestCase):
         self.manager = JobManager()
         store = SettingsStore(root / "settings.json", registry_reader=lambda: {})
         self.app = create_app(
-            settings_store=store, job_manager=self.manager, web_root=web
+            settings_store=store, job_manager=self.manager
         )
         self.client = TestClient(self.app)
 

@@ -200,7 +200,7 @@ class LineageEndpointTests(unittest.TestCase):
         )
         self.store.set_shared_db_local(str(self.root / "shared" / "bi_tools.db"))
         self.store.set_lineage_db(self.root / "lineage.db")
-        self.app = create_app(settings_store=self.store, web_root=web)
+        self.app = create_app(settings_store=self.store)
         self.client = TestClient(self.app)
 
     def test_state(self) -> None:
