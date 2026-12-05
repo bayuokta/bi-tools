@@ -132,6 +132,72 @@ describe("AnalysisView", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        if (url.includes("/api/analysis/lineage")) {
+          return jsonResponse({
+            seed: { id: "col:Sales:Customer", kind: "column", table: "Sales", name: "Customer" },
+            direction: "both",
+            depth: 4,
+            category: "all",
+            nodes: [
+              {
+                id: "col:Sales:Customer",
+                kind: "column",
+                label: "Customer",
+                context: "Sales",
+                status: "Unused",
+                hidden: false,
+                x: 60,
+                y: 120,
+                w: 180,
+                h: 64,
+              },
+              {
+                id: "report:R1",
+                kind: "report",
+                label: "Report",
+                context: "Report",
+                x: 340,
+                y: 60,
+                w: 240,
+                h: 36,
+              },
+            ],
+            edges: [],
+            canvas_edges: [{ from: "col:Sales:Customer", to: "report:R1", kind: "usage" }],
+            highlight_edges: [],
+            tree_edges: [],
+            outline: {
+              upstream: [],
+              downstream: [
+                {
+                  id: "report:R1",
+                  kind: "report",
+                  label: "Report",
+                  context: "Report",
+                  children: [],
+                },
+              ],
+            },
+            artifacts: [
+              {
+                id: "artifact:model",
+                kind: "model",
+                label: "Model",
+                sub: "",
+                x: 40,
+                y: 100,
+                w: 220,
+                h: 120,
+                head_id: "",
+              },
+            ],
+            groups: [],
+            width: 700,
+            height: 400,
+            truncated: 0,
+            notices: [],
+          });
+        }
         if (url.includes("/api/analysis/details")) {
           return jsonResponse({
             details: {
@@ -178,5 +244,18 @@ describe("AnalysisView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Customer" }));
     expect(await screen.findByText("Analysis item details")).toBeInTheDocument();
     expect(await screen.findByText("Properties")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(screen.getAllByLabelText("Row actions")[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Column lineage" }));
+    expect(await screen.findByText(/Sales\[Customer\] · Lineage/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Outline" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Outline" }));
+    expect(
+      await screen.findByRole("heading", { name: "Upstream" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Downstream" }),
+    ).toBeInTheDocument();
   });
 });

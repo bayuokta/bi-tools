@@ -549,6 +549,86 @@ export interface AnalysisRawMetadataPayload {
   row: Record<string, unknown> | null;
 }
 
+export interface AnalysisLineageNode {
+  id: string;
+  kind: string;
+  label: string;
+  context?: string;
+  status?: string;
+  hidden?: boolean;
+  role?: string;
+  group?: string;
+  side?: string;
+  detail?: string;
+  count?: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  [key: string]: unknown;
+}
+
+export interface AnalysisLineageBox {
+  id: string;
+  kind: string;
+  label: string;
+  label_key?: string;
+  sub: string;
+  sub_key?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  head_id?: string;
+  members?: string[];
+  [key: string]: unknown;
+}
+
+export interface AnalysisLineageEdge {
+  from: string;
+  to: string;
+  kind?: string;
+}
+
+export interface AnalysisLineageOutlineItem {
+  id: string;
+  kind: string;
+  label: string;
+  context?: string;
+  status?: string;
+  detail?: string;
+  usage_kind?: string;
+  visual_title?: string;
+  visual_type?: string;
+  hidden?: boolean;
+  count?: number;
+  children?: AnalysisLineageOutlineItem[];
+  [key: string]: unknown;
+}
+
+export interface AnalysisLineagePayload {
+  seed: Record<string, unknown>;
+  direction: string;
+  depth: number;
+  category: string;
+  m_lineage?: Record<string, unknown>;
+  nodes: AnalysisLineageNode[];
+  edges: AnalysisLineageEdge[];
+  canvas_edges: AnalysisLineageEdge[];
+  highlight_edges: AnalysisLineageEdge[];
+  tree_edges: AnalysisLineageEdge[];
+  outline: {
+    upstream: AnalysisLineageOutlineItem[];
+    downstream: AnalysisLineageOutlineItem[];
+  };
+  artifacts: AnalysisLineageBox[];
+  groups: AnalysisLineageBox[];
+  width: number;
+  height: number;
+  truncated: number;
+  notices: string[];
+}
+
 export interface LineageState {
   database: string;
   exists: boolean;

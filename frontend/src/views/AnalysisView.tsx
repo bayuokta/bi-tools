@@ -10,7 +10,7 @@ import {
   Search,
   XCircle,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exportAnalysis,
@@ -37,6 +37,12 @@ import {
   rowKey,
   usageGroups,
 } from "./analysis-utils";
+
+const AnalysisLineageDialog = lazy(() =>
+  import("./AnalysisLineageDialog").then((module) => ({
+    default: module.AnalysisLineageDialog,
+  })),
+);
 
 type TabId =
   | "all"
@@ -450,6 +456,11 @@ export function AnalysisView() {
   const [expression, setExpression] = useState<{
     title: string;
     text: string;
+  } | null>(null);
+  const [lineage, setLineage] = useState<{
+    kind: AnalysisItemKind;
+    table: string;
+    name: string;
   } | null>(null);
   const runner = useJobRunner();
   const actionRef = useRef("");
@@ -973,8 +984,7 @@ export function AnalysisView() {
                 View M expression
               </button>
             ) : null}
-            {supportsItems &&
-            (menuItem.kind === "column" || menuItem.kind === "measure") ? (
+            {supportsItems && (menuItem.kind === "column" || menuItem.kind === "measure") ? (
               <button
                 type="button"
                 role="menuitem"
@@ -988,6 +998,29 @@ export function AnalysisView() {
                 }}
               >
                 Preview values
+              </button>
+            ) : null}
+            {supportsItems &&
+            (menuItem.kind === "column" ||
+              menuItem.kind === "measure" ||
+              menuItem.kind === "table") ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setLineage({
+                    kind: menuItem.kind,
+                    table: menuItem.table,
+                    name: menuItem.name,
+                  });
+                  setMenu(null);
+                }}
+              >
+                {menuItem.kind === "table"
+                  ? "Table lineage"
+                  : menuItem.kind === "measure"
+                    ? "Measure lineage"
+                    : "Column lineage"}
               </button>
             ) : null}
             {supportsItems ? (
@@ -1025,6 +1058,18 @@ export function AnalysisView() {
           name={preview.name}
           onClose={() => setPreview(null)}
         />
+      ) : null}
+
+      {lineage && result ? (
+        <Suspense fallback={null}>
+          <AnalysisLineageDialog
+            datasetId={result.dataset.id}
+            kind={lineage.kind}
+            table={lineage.table}
+            name={lineage.name}
+            onClose={() => setLineage(null)}
+          />
+        </Suspense>
       ) : null}
 
       {expression ? (

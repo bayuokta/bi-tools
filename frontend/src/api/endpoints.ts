@@ -1,6 +1,7 @@
 import { api } from "./client";
 import type {
   AnalysisDetailsPayload,
+  AnalysisLineagePayload,
   AnalysisResult,
   AnalysisState,
   BackupItems,
@@ -274,6 +275,29 @@ export function fetchAnalysisDetails(payload: {
     name: payload.name,
   });
   return api.get<AnalysisDetailsPayload>(`/api/analysis/details?${params.toString()}`);
+}
+
+export function fetchAnalysisLineage(payload: {
+  dataset_id: string;
+  kind: string;
+  table: string;
+  name: string;
+  direction: string;
+  depth: number;
+  category: string;
+  outline_mode: string;
+}): Promise<AnalysisLineagePayload> {
+  const params = new URLSearchParams({
+    dataset_id: payload.dataset_id,
+    kind: payload.kind,
+    table: payload.table,
+    name: payload.name,
+    direction: payload.direction,
+    depth: String(payload.depth),
+    category: payload.category,
+    outline_mode: payload.outline_mode,
+  });
+  return api.get<AnalysisLineagePayload>(`/api/analysis/lineage?${params.toString()}`);
 }
 
 export function fetchLineageState(): Promise<LineageState> {
