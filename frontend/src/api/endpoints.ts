@@ -18,6 +18,9 @@ import type {
   TsdState,
   UpdateInfo,
   WorkspaceContents,
+  LineageNodePayload,
+  LineageSearchResult,
+  LineageState,
 } from "./types";
 
 export function fetchHealth(): Promise<Health> {
@@ -231,6 +234,48 @@ export function exportAnalysis(payload: {
   tab: string;
 }): Promise<{ path: string; size: number }> {
   return api.post<{ path: string; size: number }>("/api/analysis/export", payload);
+}
+
+export function fetchLineageState(): Promise<LineageState> {
+  return api.get<LineageState>("/api/lineage/state");
+}
+
+export function searchLineage(
+  query: string,
+  nodeType = "",
+  limit = 100,
+): Promise<LineageSearchResult> {
+  const params = new URLSearchParams({
+    q: query,
+    type: nodeType,
+    limit: String(limit),
+  });
+  return api.get<LineageSearchResult>(`/api/lineage/search?${params.toString()}`);
+}
+
+export function fetchLineageNode(
+  nodeId: string,
+  direction: string,
+  depth: number,
+): Promise<LineageNodePayload> {
+  const params = new URLSearchParams({
+    direction,
+    depth: String(depth),
+  });
+  return api.get<LineageNodePayload>(
+    `/api/lineage/node/${encodeURIComponent(nodeId)}?${params.toString()}`,
+  );
+}
+
+export function exportLineageCsv(payload: {
+  node_id: string;
+  direction: string;
+  depth: number;
+}): Promise<{ path: string; size: number; items: number }> {
+  return api.post<{ path: string; size: number; items: number }>(
+    "/api/lineage/export",
+    payload,
+  );
 }
 
 export function shutdownServer(): Promise<{ status: string }> {
