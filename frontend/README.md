@@ -55,7 +55,7 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Partitions: workspace/model picker, inventory job, grouped partition table, selection, refresh dengan konfirmasi PROCESS.
 - Compare model: source/target dataset atau Desktop, 11 opsi ALM, job compare, statistik, filter item, diff baris, export CSV/script.
 - Generate TSD: source local/service, report/model picker, extraction + TSD job, opsi dokumen/screenshot/RLS, rebuild dari workbook, preview HTML.
-- Analysis: dataset picker, opsi report usage/workspace/personal/refresh, run job, ringkasan, 10 tab tabel (All results, Tables, Relationships, Report results, DAX, M, Unloaded, Health, Best practice, Roles), pencarian, ekspor tab aktif.
+- Analysis: dataset picker, opsi report usage/workspace/personal/refresh, run job, ringkasan, 10 tab tabel (All results, Tables, Relationships, Report results, DAX, M, Unloaded, Health, Best practice, Roles), pencarian, baris dapat di-expand (grup pemakaian), menu baris (copy, detail, expression, preview, raw metadata), dialog detail (Properties/Usage/Dependencies/Raw JSON), ekspor tab aktif.
 - Lineage: state database, pencarian report/dataset/workspace + filter tipe node, kanvas React Flow (posisi dari server, pan/zoom/fit, minimap), arah upstream/downstream (sisi lain diredupkan), depth 1-15, detail node, reroot lewat double-click, ekspor CSV.
 - Tiap view di-lazy-load sebagai chunk terpisah; React Flow hanya dimuat saat Lineage dibuka.
 - Console log SSE, copy, auto-scroll, Verbose.
