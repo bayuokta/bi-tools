@@ -206,3 +206,50 @@ class ApiTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FrontendMountTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.web = self.root / "web"
+        self.web.mkdir()
+        (self.web / "index.html").write_text("<h1>old</h1>", encoding="utf-8")
+        self.frontend = self.root / "frontend" / "dist"
+        (self.frontend / "assets").mkdir(parents=True)
+        (self.frontend / "index.html").write_text(
+            "<div id='root'>react-ui</div>", encoding="utf-8"
+        )
+        (self.frontend / "assets" / "app.js").write_text(
+            "console.log('react');", encoding="utf-8"
+        )
+        self.store = SettingsStore(
+            self.root / "settings.json", registry_reader=lambda: {}
+        )
+
+    def client_for(self, frontend: Path | None = None) -> TestClient:
+        app = create_app(
+            settings_store=self.store,
+            web_root=self.web,
+            frontend_root=frontend if frontend is not None else self.frontend,
+        )
+        return TestClient(app)
+
+    def test_next_mount_serves_build_without_cache(self) -> None:
+        client = self.client_for()
+        index = client.get("/next/")
+        self.assertEqual(index.status_code, 200)
+        self.assertIn("react-ui", index.text)
+        self.assertEqual(index.headers.get("cache-control"), "no-store")
+        asset = client.get("/next/assets/app.js")
+        self.assertEqual(asset.status_code, 200)
+        self.assertIn("react", asset.text)
+        self.assertEqual(asset.headers.get("cache-control"), "no-store")
+        self.assertEqual(client.get("/").status_code, 200)
+        self.assertIn("old", client.get("/").text)
+
+    def test_missing_next_build_returns_helpful_404(self) -> None:
+        client = self.client_for(self.root / "missing")
+        response = client.get("/next/")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("npm run build", response.json()["detail"])

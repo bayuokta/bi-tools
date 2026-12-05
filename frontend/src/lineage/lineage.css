@@ -1,0 +1,129 @@
+.lineage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.lineage-toolbar button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lineage-toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.lineage-status {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.lineage-card {
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--text-3);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+.lineage-card.kind-datasource {
+  border-left-color: #38bdf8;
+}
+
+.lineage-card.kind-table {
+  border-left-color: #34d399;
+}
+
+.lineage-card.kind-column {
+  border-left-color: #a78bfa;
+}
+
+.lineage-card.kind-measure {
+  border-left-color: #fbbf24;
+}
+
+.lineage-card.kind-mstep {
+  border-left-color: #818cf8;
+}
+
+.lineage-card.kind-page,
+.lineage-card.kind-visual {
+  border-left-color: #f472b6;
+}
+
+.lineage-card.kind-filter {
+  border-left-color: #fb7185;
+}
+
+.lineage-card.status-unused {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.lineage-card-kind {
+  color: var(--text-3);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.lineage-card-label {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineage-card-subtitle {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineage-handle {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--bg);
+  background: var(--text-3);
+}
+
+.lineage-group {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 32%, transparent);
+}
+
+.lineage-group-title {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}

@@ -1,28 +1,55 @@
-# BI Tools web (React spike)
+# BI Tools web (React)
 
-Prototipe migrasi UI web ke React + TypeScript + Vite.
-
-Fokus spike:
-
-- React Flow untuk render graph lineage.
-- ELK.js (`elkjs`) untuk layout compound graph di Web Worker.
-- Custom node untuk kartu lineage dan grup.
-- Build statis siap disalin ke samping executable.
+Migrasi UI web ke React + TypeScript + Vite. Fase 1 menyediakan fondasi
+React di `/next/`; UI lama tetap di `/`.
 
 ## Perintah
 
 ```powershell
 cd frontend
 npm ci
-npm run dev       # dev server Vite
+npm run dev       # Vite dev server (proxy /api ke server Python)
 npm run build     # hasil ke frontend/dist
+npm test          # Vitest
 npm run typecheck
 ```
 
-Build output `frontend/dist` tidak di-commit (lihat `.gitignore`).
+Generate tipe OpenAPI (dari root repo):
+
+```powershell
+python frontend/scripts/export_openapi.py
+cd frontend
+npm run api:types
+```
+
+## Mode pengembangan
+
+- Jalankan `python -m server --no-browser` dari root repo.
+- Jalankan `npm run dev` dari `frontend/`.
+- Buka `http://127.0.0.1:5173/`.
+
+Vite mem-proxy `/api` ke server Python dan menyuntikkan cookie token dari
+`data/server.json` khusus untuk dev. Token tidak ditulis ke log atau HTML.
+
+## Mode build
+
+```powershell
+npm run build
+python -m server --no-browser
+```
+
+Buka link sesi dari console, lalu:
+
+- `/` untuk UI lama,
+- `/next/` untuk UI React.
+
+`/next/` memakai cookie sesi yang sama; `?t=<token>` juga bisa langsung
+dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 
 ## Status
 
-Spike ini berdiri sendiri dan belum disajikan oleh server Python. Integrasi
-`web_root`, token bootstrap, API client, dan packaging dilakukan pada fase
-berikutnya di branch `rewrite/react-web`.
+- Shell, sidebar, tema, toast.
+- System overview dengan data asli.
+- Console log SSE, copy, auto-scroll, Verbose.
+- Halaman lain masih placeholder.
+- Build `frontend/dist` tidak di-commit.

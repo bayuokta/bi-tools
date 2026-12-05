@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from core.errors import ExtractionError
+from core.paths import frontend_dist
 from core.version import APP_NAME, __version__
 
 from .api import (
@@ -132,6 +133,7 @@ def create_app(
     allowed_origins: Sequence[str] = (),
     shutdown: Callable[[], None] | None = None,
     web_root: Path | str | None = None,
+    frontend_root: Path | str | None = None,
 ) -> FastAPI:
     """Bangun aplikasi; parameter eksplisit dipakai uji tanpa jaringan."""
     app = FastAPI(
@@ -147,6 +149,9 @@ def create_app(
     app.state.logs = SessionLog()
     app.state.shutdown = shutdown
     app.state.web_root = Path(web_root) if web_root else web_dir()
+    app.state.frontend_root = (
+        Path(frontend_root) if frontend_root else frontend_dist()
+    )
 
     for router in ROUTERS:
         app.include_router(router)
@@ -169,6 +174,35 @@ def create_app(
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon() -> Response:
         return Response(status_code=204)
+
+    if app.state.frontend_root.is_dir():
+        app.mount(
+            "/next",
+            NoCacheStatic(
+                StaticFiles(directory=str(app.state.frontend_root), html=True)
+            ),
+            name="next",
+        )
+    else:
+
+        def frontend_missing() -> JSONResponse:
+            return JSONResponse(
+                status_code=404,
+                content={
+                    "detail": (
+                        "Frontend build not found: "
+                        f"{app.state.frontend_root}. Run npm run build in frontend."
+                    )
+                },
+            )
+
+        @app.get("/next", include_in_schema=False)
+        def missing_frontend() -> JSONResponse:
+            return frontend_missing()
+
+        @app.get("/next/{path:path}", include_in_schema=False)
+        def missing_frontend_path(path: str) -> JSONResponse:
+            return frontend_missing()
 
     if app.state.web_root.is_dir():
         app.mount(

@@ -17,6 +17,7 @@ import type { Edge, NodeTypes } from "@xyflow/react";
 import { layoutLineage, type FlowNode } from "./elk";
 import { LineageCard, LineageGroup } from "./nodes";
 import { sampleLineage } from "./sampleGraph";
+import "./lineage.css";
 
 const nodeTypes: NodeTypes = {
   lineage: LineageCard,
