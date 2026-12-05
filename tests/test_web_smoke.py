@@ -1373,6 +1373,8 @@ class WebSmokeTests(unittest.TestCase):
             lambda route: route.fulfill(json={"ok": True}, status=200),
         )
         result = self._analysis_fixture()
+        result["tables"][0]["table_uses"] = 1234
+        result["tables"][0]["partition_count"] = 12
         self._render_analysis(page, result, "all")
 
         self.assertEqual(page.locator("#analyzeHead th").count(), 11)
@@ -1404,8 +1406,23 @@ class WebSmokeTests(unittest.TestCase):
         page.wait_for_selector("#analyzeBody tr")
         headers = [text.lower() for text in page.locator("#analyzeHead th").all_inner_texts()]
         self.assertEqual(headers[0], "name")
+        self.assertEqual(headers[7], "uses")
         self.assertEqual(headers[10], "partitions")
         self.assertEqual(page.locator("#analyzeBody tr").count(), 1)
+        self.assertIn("1,234", page.inner_text("#analyzeBody"))
+        alignments = page.evaluate(
+            """() => {
+                const head = document.querySelectorAll('#analyzeHead th')[7];
+                const cell = document.querySelector(
+                    '#analyzeBody tr td:nth-child(8)'
+                );
+                return [
+                    getComputedStyle(head).textAlign,
+                    getComputedStyle(cell).textAlign
+                ];
+            }"""
+        )
+        self.assertEqual(alignments, ["right", "right"])
         self.assertIn("Export tables", page.inner_text("#exportXlsx"))
         self.assertIn("Sales", page.inner_text("#analyzeBody"))
 

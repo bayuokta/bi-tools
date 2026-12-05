@@ -672,6 +672,11 @@ tr.subhead-row td{
 }
 #analyzeTable th{ padding:8px 9px; font-size:10px; letter-spacing:.04em; }
 #analyzeTable td{ padding:9px 9px; }
+#analyzeTable th.num,
+#analyzeTable td.num{ text-align:right; }
+#analyzeTable td .cell-num{
+  display:block; text-align:right; font-variant-numeric:tabular-nums;
+}
 #analyzeTable td.cell-name{ padding-left:calc(9px + var(--depth, 0) * 16px); }
 table.data tbody tr.group-row:hover td{ background:var(--surface-3); }
 tr.group-row td.cell-name{ font-weight:600; }

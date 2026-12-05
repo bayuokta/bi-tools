@@ -194,7 +194,7 @@ import {
           escapeHtml(data.data_type || "—"),
           item.kind === "measure" ? "0 B" : escapeHtml(data.size || "—"),
           analysisStatusChip(data.status),
-          String(data.uses || 0),
+          fmtInt(data.uses || 0),
           escapeHtml(data.format_string || "—"),
           data.has_error ? "Yes" : "No",
           escapeHtml(data.display_folder || "—")
@@ -231,7 +231,7 @@ import {
       return [
         { label: "Name" }, { label: "Type" }, { label: "Table" },
         { label: "Source" }, { label: "Data type" }, { label: "Size", num: true },
-        { label: "Status" }, { label: "# used", num: true },
+        { label: "Status" }, { label: "Uses", num: true },
         { label: "Has error" }, { label: "Mode" },
         { label: "Partitions", num: true }
       ];
@@ -242,7 +242,7 @@ import {
       { label: "Data type", key: "data_type" },
       { label: "Size", key: "size", num: true },
       { label: "Status", key: "status" },
-      { label: "# used", key: "uses", num: true },
+      { label: "Uses", key: "uses", num: true },
       { label: "Format string", key: "format_string" },
       { label: "Has error", key: "has_error" },
       { label: "Display folder", key: "display_folder" }
@@ -282,10 +282,10 @@ import {
           escapeHtml(info.type_label || "Table"), "—", "Model", "—",
           escapeHtml(size || "—"),
           analysisTableSummary(usedItems, totalItems, statuses),
-          String(info.table_uses != null ? info.table_uses : usedItems),
+          fmtInt(info.table_uses != null ? info.table_uses : usedItems),
           info.has_error ? "Yes" : "No",
           escapeHtml(info.storage_mode || "—"),
-          String(info.partition_count || 0)
+          fmtInt(info.partition_count || 0)
         ],
         numCols: [5, 7, 10]
       });
@@ -297,7 +297,7 @@ import {
     });
     return {
       headers: analysisTreeHeaders(true),
-      widths: ["22%", "8%", "7%", "7%", "7%", "7%", "13%", "6%", "7%", "8%", "8%"],
+      widths: ["24%", "8%", "7%", "7%", "7%", "6%", "13%", "6%", "7%", "8%", "7%"],
       rows: rows,
       summary: (state.analysisNote ? state.analysisNote + " " : "") +
         itemCount + " items · " + groups.length + " tables · " +
@@ -370,7 +370,7 @@ import {
           escapeHtml(rel.cardinality || "—"),
           analysisRelationshipChip(status),
           escapeHtml(rel.auto || "No"),
-          String(rel.used || 0),
+          fmtInt(rel.used || 0),
           '<span class="mono-trunc" title="' + escapeHtml(fromText) + '">' +
             escapeHtml(fromText) + "</span>",
           '<span class="mono-trunc" title="' + escapeHtml(toText) + '">' +
@@ -476,7 +476,7 @@ import {
           escapeHtml(row.table || "—"),
           escapeHtml(row.type),
           row.has_error === null ? "N/A" : (row.has_error ? "Yes" : "No"),
-          String(row.violations || 0),
+          fmtInt(row.violations || 0),
           escapeHtml(row.source || "—"),
           escapeHtml(row.source_type || "—"),
           '<span class="mono-trunc" title="' + escapeHtml(row.lineage_tag) + '">' +
@@ -1024,11 +1024,17 @@ import {
     return '<span class="chip ' + item[0] + '"><span class="dot"></span>' +
       escapeHtml(item[1]) + "</span>";
   }
+  function numericCell(text) {
+    var value = String(text == null ? "" : text);
+    if (!value || value === "-") return value;
+    return '<span class="cell-num">' + escapeHtml(value) + "</span>";
+  }
   export function analysisReportCells(
     nameHtml, type, source, visual, pages, theme, hidden, extra
   ) {
     extra = extra || {};
-    var broken = extra.broken == null ? "-" : fmtInt(extra.broken);
+    var broken = extra.broken == null || extra.broken === ""
+      ? "-" : fmtInt(extra.broken);
     var score = "-";
     if (extra.score != null) {
       var scoreClass = extra.score >= 80 ? "is-good"
@@ -1038,15 +1044,17 @@ import {
       score = '<span class="health-score ' + scoreClass + '"' + title + ">" +
         fmtInt(extra.score) + "</span>";
     }
+    var visualText = visual == null || visual === "" ? "" : fmtInt(visual);
+    var pagesText = pages == null || pages === "" ? "-" : fmtInt(pages);
     return [
       nameHtml,
       escapeHtml(type || "") +
         (hidden ? ' <span class="chip chip-idle">Hidden</span>' : ""),
       escapeHtml(source || ""),
-      visual == null ? "" : String(visual),
-      broken,
+      numericCell(visualText),
+      numericCell(broken),
       "-",
-      pages == null ? "-" : String(pages),
+      numericCell(pagesText),
       theme ? '<span title="' + escapeHtml(theme) + '">' + escapeHtml(theme) + "</span>" : "-",
       score
     ];
