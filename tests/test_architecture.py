@@ -874,7 +874,7 @@ class WebLayerTests(unittest.TestCase):
             self.assertIn(f'"{label}"', presenter, f"grup {label} hilang dari presenter")
         self.assertIn('label: "Auto created"', js)
         self.assertIn('label: "DAX uses", key: "used", num: true', js)
-        self.assertIn('label: "# used", key: "uses", num: true', js)
+        self.assertIn('label: "Uses", key: "uses", num: true', js)
         self.assertNotIn('{ label: "Security filter"', js)
         self.assertNotIn('kind: "subhead"', js)
         self.assertIn('"columns": [', presenter)
