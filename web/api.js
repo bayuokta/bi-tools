@@ -25,7 +25,14 @@
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
     }
-    return fetch(path, init).then(function (response) {
+    return fetch(path, init).catch(function (error) {
+      if (error && error.name === "AbortError") throw error;
+      var failure = new Error(
+        "Cannot reach the local server. It may be stopped or restarting."
+      );
+      failure.cause = error;
+      throw failure;
+    }).then(function (response) {
       return response.text().then(function (text) {
         var data = null;
         if (text) {

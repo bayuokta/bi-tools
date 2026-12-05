@@ -26,6 +26,17 @@ class SessionLog:
         self._lines: list[str] = []
         self._max_lines = max(1, int(max_lines))
         self._condition = threading.Condition()
+        self._stopping = threading.Event()
+
+    @property
+    def stopping(self) -> bool:
+        return self._stopping.is_set()
+
+    def stop(self) -> None:
+        """Hentikan semua aliran SSE aktif (dipakai saat server shutdown)."""
+        self._stopping.set()
+        with self._condition:
+            self._condition.notify_all()
 
     def log(self, level: str, source: str, message: str) -> None:
         text = str(message)
@@ -45,20 +56,30 @@ class SessionLog:
 
     def stream(self, start: int = 0, *, ping: float = 15.0) -> Iterator[str]:
         index = max(0, int(start))
+        last_ping = time.monotonic()
         while True:
             with self._condition:
                 lines = self._lines[index:]
                 index += len(lines)
                 if not lines:
-                    self._condition.wait(ping)
+                    if self._stopping.is_set():
+                        return
+                    self._condition.wait(min(ping, 0.5))
+                    if self._stopping.is_set():
+                        return
                     lines = self._lines[index:]
                     index += len(lines)
+            if lines:
+                last_ping = time.monotonic()
             for offset, line in enumerate(lines):
                 yield format_event(
                     "log", {"index": index - len(lines) + offset, "line": line}
                 )
             if not lines:
-                yield ": ping\n\n"
+                now = time.monotonic()
+                if now - last_ping >= ping:
+                    last_ping = now
+                    yield ": ping\n\n"
 
 
 def format_event(event: str, payload: Any) -> str:
