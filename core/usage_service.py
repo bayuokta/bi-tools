@@ -313,6 +313,7 @@ def analyze_dataset(
         f"Auth: {type(principal).__name__}; "
         f"interactive_xmla={interactive}"
     )
+    log("XMLA: opening the semantic model connection.")
 
     if client_factory is not None:
         client = client_factory()
@@ -359,6 +360,10 @@ def analyze_dataset(
             "the previous snapshot was not modified."
         )
 
+    log(
+        f"XMLA: model metadata loaded ({len(stats.columns)} columns, "
+        f"{len(stats.measures)} measures)."
+    )
     references = model_references(model)
     measure_refs = measure_references(model)
     log(

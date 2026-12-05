@@ -218,6 +218,21 @@ class WebSmokeTests(unittest.TestCase):
             heading = page.inner_text(f"#view-{view} .view-title").strip()
             self.assertEqual(heading, title, view)
 
+    def test_console_records_actions_and_api_calls(self) -> None:
+        page = self.open_page()
+        page.wait_for_function(
+            "() => (document.getElementById('consoleLog').textContent || '')"
+            ".includes('/api/partitions/state')"
+        )
+        self.show_view(page, "partisi")
+        text = page.text_content("#consoleLog") or ""
+        self.assertIn("UI", text)
+        self.assertIn("click", text)
+        self.assertIn("API", text)
+        self.assertIn("/api/partitions/state", text)
+        self.assertRegex(text, r"(?i)INFO.*API")
+
+
     def test_partition_inventory_groups_render(self) -> None:
         """Modul Partisi dirender dengan state palsu tanpa XMLA.
 

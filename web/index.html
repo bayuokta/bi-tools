@@ -1565,7 +1565,11 @@
           <button class="btn btn-ghost btn-sm" id="clearLog" type="button">Clear</button>
         </div>
         <div class="console-body" id="consoleBody" hidden="">
-          <pre id="consoleLog" tabindex="0" aria-label="Isi log konsol"></pre>
+          <div class="console-tools">
+            <label class="check"><input type="checkbox" id="consoleVerbose"> <span>Verbose</span></label>
+            <span class="helper">DEBUG lines from API, XMLA, and TOM are hidden by default.</span>
+          </div>
+          <pre id="consoleLog" tabindex="0" aria-label="Console log content"></pre>
         </div>
       </div>
 

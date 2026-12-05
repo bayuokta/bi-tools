@@ -7,6 +7,14 @@ import { applyWorkflowPhases, NEWLINE } from "./nav.js";
 import { state } from "./state.js";
 import { setChip, toast } from "./ui.js";
 
+var MAX_LOG_ENTRIES = 5000;
+var LOG_LEVELS = { debug: true, info: true, warn: true, error: true };
+var renderQueued = false;
+var sessionLogStream = null;
+var sessionLogIndex = 0;
+var sessionLogRetry = 0;
+var actionLoggingInstalled = false;
+
 var hooks = {
   inspectTsd: function () {},
   loadCatalogStatus: function () {},
@@ -31,31 +39,195 @@ export function pendingFeature(name) {
 
 export function renderLog() {
   var log = document.getElementById("consoleLog");
-  log.innerHTML = state.logs.map(function (entry) {
+  var verbose = document.getElementById("consoleVerbose");
+  var showDebug = Boolean(verbose && verbose.checked);
+  var visible = state.logs.filter(function (entry) {
+    return showDebug || entry.level !== "debug";
+  });
+  log.innerHTML = visible.map(function (entry) {
     return '<span class="log-time">[' + entry.time + "]</span> " +
-      '<span class="log-' + entry.level + '">' + escapeHtml(entry.text) + "</span>";
+      '<span class="log-level log-' + entry.level + '">' +
+      escapeHtml(String(entry.level || "info").toUpperCase()) + "</span> " +
+      '<span class="log-source">' + escapeHtml(entry.source || "APP") + "</span> " +
+      '<span class="log-text log-' + entry.level + '">' +
+      escapeHtml(entry.text) + "</span>";
   }).join(NEWLINE);
   var scroller = document.getElementById("consoleBody");
-  if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  var count = state.logs.length;
+  if (scroller) {
+    var follow = scroller.scrollTop + scroller.clientHeight >=
+      scroller.scrollHeight - 24;
+    if (follow) scroller.scrollTop = scroller.scrollHeight;
+  }
+  var count = visible.length;
   var badge = document.getElementById("consoleCount");
   badge.textContent = String(count);
   badge.hidden = count === 0;
   var preview = document.getElementById("consolePreview");
   preview.textContent = count
-    ? state.logs[count - 1].text
+    ? visible[count - 1].text
     : "No activity in this session yet.";
 }
 
-export function addLog(text, level) {
-  var now = new Date();
-  var time = now.toLocaleTimeString("en-US", {
+function normalizeLevel(level) {
+  var value = String(level || "info").toLowerCase();
+  return LOG_LEVELS[value] ? value : "info";
+}
+
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  window.setTimeout(function () {
+    renderQueued = false;
+    renderLog();
+  }, 0);
+}
+
+export function addLog(text, level, source) {
+  var now = new Date();  var time = now.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit"
   });
-  state.logs.push({ time: time, text: text, level: level || "info" });
-  renderLog();
+  state.logs.push({
+    time: time,
+    text: String(text == null ? "" : text),
+    level: normalizeLevel(level),
+    source: String(source || "APP").toUpperCase()
+  });
+  if (state.logs.length > MAX_LOG_ENTRIES) {
+    state.logs.splice(0, state.logs.length - MAX_LOG_ENTRIES);
+  }
+  queueRender();
+}
+
+function parseLogLine(text, defaultSource) {
+  var value = String(text == null ? "" : text);
+  var match = /^(DEBUG|INFO|WARN|ERROR)\|([A-Z0-9_-]+)\|([\s\S]*)$/.exec(value);
+  if (match) {
+    return {
+      level: match[1].toLowerCase(),
+      source: match[2],
+      text: match[3]
+    };
+  }
+  var level = "info";
+  if (/^(ERROR|FAILED)/i.test(value)) level = "error";
+  else if (/^(CATATAN|PERINGATAN|WARN)/i.test(value)) level = "warn";
+  return {
+    level: level,
+    source: String(defaultSource || "JOB").toUpperCase(),
+    text: value
+  };
+}
+
+export function logLine(text, source) {
+  var parsed = parseLogLine(text, source);
+  addLog(parsed.text, parsed.level, parsed.source);
+}
+
+export function reportError(error) {
+  var message = error && error.message ? (error.message) : String(error);
+  if (error && error.status) {
+    message = "HTTP " + error.status + ": " + message;
+  }
+  if (error && error.requestId) {
+    message += " [rid " + error.requestId + "]";
+  }
+  addLog(message, "error", "UI");
+  toast(message);
+  return message;
+}
+
+function elementLabel(element) {
+  if (!element) return "";
+  var parts = [];
+  if (element.id) parts.push("#" + element.id);
+  var text = element.getAttribute("aria-label") ||
+    element.getAttribute("title") ||
+    (element.innerText || "");
+  text = String(text || "").replace(/\s+/g, " ").trim();
+  if (text) parts.push(text.slice(0, 100));
+  if (!parts.length && element.tagName) parts.push(element.tagName.toLowerCase());
+  return parts.join(" ");
+}
+
+function isSensitiveField(element) {
+  var marker = [
+    element.id || "",
+    element.getAttribute("name") || "",
+    element.getAttribute("autocomplete") || ""
+  ].join(" ");
+  return element.type === "password" ||
+    /(password|secret|token|client|rls|credential|api[-_ ]?key)/i.test(marker);
+}
+
+function fieldValue(element) {
+  if (element.type === "checkbox" || element.type === "radio") {
+    return element.checked ? "checked" : "unchecked";
+  }
+  if (element.type === "password" || isSensitiveField(element)) {
+    return "<redacted>";
+  }
+  return String(element.value || "").slice(0, 120);
+}
+
+export function installActionLogging() {
+  if (actionLoggingInstalled) return;
+  actionLoggingInstalled = true;
+
+  document.addEventListener("click", function (event) {
+    var target = event.target && event.target.closest
+      ? event.target.closest("button, [role='tab'], .nav-item, .combo-option, tr.item-row, tr.group-row, .result-item")
+      : null;
+    if (!target || target.closest("#consoleDock, [data-log-ignore]")) return;
+    if (target.matches("input, textarea, select")) return;
+    addLog("click " + elementLabel(target), "info", "UI");
+  }, true);
+
+  document.addEventListener("change", function (event) {
+    var target = event.target;
+    if (!target || !target.matches ||
+        !target.matches("select, input[type='checkbox'], input[type='radio'], input[type='date'], input[type='text'], input[type='search']")) {
+      return;
+    }
+    if (target.closest("#consoleBody, [data-log-ignore]")) return;
+    addLog(
+      "change " + elementLabel(target) + " = " + fieldValue(target),
+      "info",
+      "UI"
+    );
+  }, true);
+
+  window.addEventListener("error", function (event) {
+    var where = event.filename
+      ? " (" + event.filename + ":" + (event.lineno || 0) + ")"
+      : "";
+    addLog("Unhandled error: " + (event.message || "unknown") + where, "error", "UI");
+  });
+
+  window.addEventListener("unhandledrejection", function (event) {
+    var reason = event.reason;
+    var message = reason && reason.message ? reason.message : String(reason || "unknown");
+    addLog("Unhandled promise rejection: " + message, "error", "UI");
+  });
+}
+
+export function connectSessionLog() {
+  if (!apiReady() || !api().streamLogs || sessionLogStream) return;
+  sessionLogStream = api().streamLogs({
+    onLog: function (line, index) {
+      sessionLogRetry = 0;
+      sessionLogIndex = Math.max(sessionLogIndex, Number(index || 0) + 1);
+      logLine(line, "APP");
+    },
+    onError: function (error) {
+      sessionLogStream = null;
+      addLog(error.message + " Retrying…", "warn", "APP");
+      if (sessionLogRetry >= 10) return;
+      sessionLogRetry += 1;
+      window.setTimeout(connectSessionLog, 3000);
+    }
+  }, sessionLogIndex);
 }
 
 export function setConsole(open) {
@@ -71,21 +243,6 @@ export function setConsole(open) {
     var scroller = document.getElementById("consoleBody");
     scroller.scrollTop = scroller.scrollHeight;
   }
-}
-
-export function logLine(text) {
-  var value = String(text == null ? "" : text);
-  var level = "info";
-  if (/^(ERROR|FAILED)/i.test(value)) level = "error";
-  else if (/^(CATATAN|PERINGATAN|WARN)/i.test(value)) level = "warn";
-  addLog(value, level);
-}
-
-export function reportError(error) {
-  var message = error && error.message ? (error.message) : String(error);
-  addLog(message, "error");
-  toast(message);
-  return message;
 }
 
 export function clearJobState() {
@@ -135,11 +292,9 @@ function finishJob(options, snapshot) {
   }
   if (status === "error") {
     var message = (snapshot && snapshot.error) || "Job failed.";
-    addLog(message, "error");
     toast(message);
     if (options.onError) options.onError(snapshot || {}, message);
   } else if (status === "cancelled") {
-    addLog("Job cancelled.", "warn");
     toast("Job cancelled");
     if (options.onError) options.onError(snapshot || {}, "Job cancelled");
   } else if (options.onDone) {
@@ -160,7 +315,9 @@ function pollJob(jobId, options) {
       window.clearInterval(timer);
       clearJobState();
       if (options.button) options.button.disabled = false;
-      (snapshot.log || []).slice(state.jobLogCount || 0).forEach(logLine);
+      (snapshot.log || []).slice(state.jobLogCount || 0).forEach(function (line) {
+        logLine(line, "JOB");
+      });
       finishJob(options, snapshot);
     }).catch(function (error) {
       window.clearInterval(timer);
@@ -210,7 +367,7 @@ export function startJob(options) {
   }
   state.jobLogCount = 0;
   if (!options.silent) setConsole(true);
-  addLog((options.label || "Job") + " started.", "info");
+  addLog((options.label || "Job") + " started.", "info", "UI");
   if (options.button) options.button.disabled = true;
   state.jobPending = true;
   api().post(options.path, options.body || {}).then(function (data) {
@@ -219,7 +376,7 @@ export function startJob(options) {
     state.jobStream = api().streamJob(data.job_id, {
       onLog: function (line) {
         state.jobLogCount += 1;
-        logLine(line);
+        logLine(line, "JOB");
       },
       onState: function (snapshot) {
         state.lastJob = snapshot;
@@ -233,7 +390,8 @@ export function startJob(options) {
       onError: function (error) {
         addLog(
           "Live log disconnected (" + error.message + "); switching to polling.",
-          "warn"
+          "warn",
+          "JOB"
         );
         pollJob(data.job_id, options);
       }

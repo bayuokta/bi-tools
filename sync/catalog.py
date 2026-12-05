@@ -130,7 +130,7 @@ def run_workspace_sync(
             f"Workspace       : {workspace_count} received, "
             f"{added} new, {updated} updated"
         )
-        log(f"Workspace aktif : {summary['active']} (total {summary['total']})")
+        log(f"Active workspaces: {summary['active']} (total {summary['total']})")
         return WorkspaceSyncResult(
             database=database_path,
             sync_id=sync_id,

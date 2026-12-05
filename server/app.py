@@ -22,6 +22,7 @@ from .api import (
     files,
     jobs,
     lineage,
+    logs,
     metadata,
     partitions,
     settings,
@@ -30,6 +31,7 @@ from .api import (
 )
 from .config import web_dir
 from .jobs import JobManager, JobNotFound
+from .logs import RequestLogMiddleware, SessionLog
 from .security import LocalGuard
 from .settings_store import SettingsError, SettingsStore
 
@@ -80,6 +82,7 @@ ROUTERS = (
     partitions.router,
     files.router,
     jobs.router,
+    logs.router,
 )
 
 
@@ -141,6 +144,7 @@ def create_app(
     )
     app.state.settings = settings_store or SettingsStore()
     app.state.jobs = job_manager or JobManager()
+    app.state.logs = SessionLog()
     app.state.shutdown = shutdown
     app.state.web_root = Path(web_root) if web_root else web_dir()
 
@@ -190,5 +194,6 @@ def create_app(
             allowed_hosts=allowed_hosts,
             allowed_origins=allowed_origins,
         )
+    app.add_middleware(RequestLogMiddleware, log=app.state.logs)
 
     return app
