@@ -155,3 +155,52 @@ export interface BackupState {
   history: BackupHistoryRow[];
   files: unknown[];
 }
+
+export interface PartitionWorkspace {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface PartitionDataset {
+  id: string;
+  name: string;
+  [key: string]: unknown;
+}
+
+export interface PartitionState {
+  database: string;
+  hint: string;
+  workspaces: PartitionWorkspace[];
+  refresh_types: string[];
+  confirmation: string;
+  credentials_missing: string[];
+}
+
+export interface PartitionRow {
+  table: string;
+  partition: string;
+  rows: number | null;
+  range: string;
+  range_start: string;
+  range_end: string;
+  range_source: string;
+  mode: string;
+  data_view: string;
+  source_type: string;
+  state: string;
+  last_processed: string;
+  modified: string;
+  description: string;
+  is_calculated: boolean;
+  expression: string;
+}
+
+export interface PartitionInventory {
+  workspace: { id: string; name: string };
+  dataset: { id: string; name: string };
+  endpoint: string;
+  partitions: PartitionRow[];
+  warnings: string[];
+  loaded_at: string;
+}

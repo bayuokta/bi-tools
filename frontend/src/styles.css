@@ -382,6 +382,48 @@ code {
   color: var(--text-2);
 }
 
+.card-head-spacer {
+  flex: 1;
+}
+
+.inventory-table {
+  font-size: 11.5px;
+}
+
+.inventory-table th,
+.inventory-table td {
+  padding: 5px 7px;
+}
+
+.inventory-table .inventory-group td {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.group-toggle:hover {
+  color: var(--accent);
+}
+
+.warning-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 11.5px;
+}
+
 .card-head {
   display: flex;
   align-items: center;

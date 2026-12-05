@@ -8,6 +8,7 @@ import { PlaceholderView } from "../views/PlaceholderView";
 import { SettingsView } from "../views/SettingsView";
 import { SystemView } from "../views/SystemView";
 import { BackupView } from "../views/BackupView";
+import { PartitionsView } from "../views/PartitionsView";
 
 const TITLES: Record<View, string> = {
   system: "System",
@@ -57,6 +58,8 @@ export function AppShell() {
             <SettingsView />
           ) : view === "backup" ? (
             <BackupView />
+          ) : view === "partitions" ? (
+            <PartitionsView />
           ) : (
             <PlaceholderView title={TITLES[view]} />
           )}
