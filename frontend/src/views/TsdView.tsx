@@ -3,6 +3,7 @@ import { Select } from "../components/Select";
 import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
+  FolderOpen,
   Image,
   Play,
   RefreshCw,
@@ -383,24 +384,29 @@ export function TsdView() {
             <div className={s("card-head")}>
               <FileText size={16} /> Source
             </div>
+            <div className={s("segmented")} role="group" aria-label="Source type">
+              <button
+                className={s(`segmented-item${source === "service" ? " is-active" : ""}`)}
+                type="button"
+                onClick={() => setSource("service")}
+              >
+                Service
+              </button>
+              <button
+                className={s(`segmented-item${source === "local" ? " is-active" : ""}`)}
+                type="button"
+                onClick={() => setSource("local")}
+              >
+                Desktop
+              </button>
+            </div>
             <div className={s("filter-row")}>
-              <label className={s("field")}>
-                <span>Source</span>
-                <Select value={source} onChange={(event) => setSource(event.target.value)}>
-                  <option value="local">Local .pbix</option>
-                  <option value="service">Power BI Service</option>
-                </Select>
-              </label>
               <label className={s("field")}>
                 <span>Scope</span>
                 <Select value={scope} onChange={(event) => setScope(event.target.value)}>
                   <option value="both">Report + semantic model</option>
                   <option value="report">Report only</option>
                 </Select>
-              </label>
-              <label className={s("field grow")}>
-                <span>Output folder</span>
-                <input className={s("mono")} value={outDir} onChange={(event) => setOutDir(event.target.value)} />
               </label>
             </div>
 
@@ -502,6 +508,18 @@ export function TsdView() {
             {reportContents.error ? <p className={s("error-text")}>{errorText(reportContents.error)}</p> : null}
             {modelContents.error ? <p className={s("error-text")}>{errorText(modelContents.error)}</p> : null}
             {instances.data?.hint ? <p className={s("helper")}>{instances.data.hint}</p> : null}
+          </article>
+
+          <article className={s("card card-wide")}>
+            <div className={s("card-head")}>
+              <FolderOpen size={16} /> Output
+            </div>
+            <div className={s("filter-row")}>
+              <label className={s("field grow")}>
+                <span>Output folder</span>
+                <input className={s("mono")} value={outDir} onChange={(event) => setOutDir(event.target.value)} />
+              </label>
+            </div>
           </article>
 
           <article className={s("card")}>
