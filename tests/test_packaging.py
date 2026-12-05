@@ -133,6 +133,8 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn('collect_submodules("uvicorn")', text)
         for asset in ("templates", "libs", "web", "rules"):
             self.assertIn(asset, text)
+        self.assertIn("FRONTEND_DIST", text)
+        self.assertIn('target_root / "web-next"', text)
         self.assertIn("COLLECT(", text)
 
     def test_adomd_dll_follows_app_dir(self) -> None:
@@ -168,6 +170,9 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn("packaging\\bi_tools.spec", text)
         self.assertIn("bi-tools.iss", text)
         self.assertIn("/DMyAppVersion=", text)
+        self.assertIn("npm ci", text)
+        self.assertIn("npm run build", text)
+        self.assertIn("web-next\\index.html", text)
 
     def test_icon_is_valid_ico(self) -> None:
         data = (PACKAGING / "bi-tools.ico").read_bytes()
@@ -189,6 +194,13 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn("actions/upload-artifact", text)
         self.assertIn("gh release create", text)
         self.assertIn("SHA256SUMS.txt", text)
+        self.assertIn("actions/setup-node@v7", text)
+        self.assertIn("npm run build", text)
+
+    def test_frontend_job_always_runs(self) -> None:
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("npm run build", text)
+        self.assertNotIn("rewrite/react-web", text)
 
     def test_workflows_use_node24_actions(self) -> None:
         # Action lama (Node 20) memunculkan anotasi deprecation di setiap run.
@@ -260,6 +272,7 @@ class PackagingAssetsTests(unittest.TestCase):
         self.assertIn("RUN_WEB_SMOKE", text)
         self.assertIn("tests.test_web_smoke", text)
         self.assertIn('      - "web/**"', text)
+        self.assertIn('      - "frontend/**"', text)
         self.assertIn('      - "server/**"', text)
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertNotIn("playwright", ci.lower())

@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "web/**"
+      - "frontend/**"
       - "server/**"
       - "tests/test_web_smoke.py"
       - ".github/workflows/web-smoke.yml"
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "frontend/**"
       - "server/**"
       - "tests/test_web_smoke.py"
       - ".github/workflows/web-smoke.yml"

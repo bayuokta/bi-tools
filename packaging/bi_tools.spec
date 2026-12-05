@@ -10,9 +10,10 @@ Mode **onedir** dipakai dengan sengaja. ``core/paths.py`` menentukan folder
 aplikasi dari folder ``.exe``, dan ``core/pbix.py``/``core/tsd.py``/
 ``core/xmla_client.py``/``core/best_practice.py`` mencari ``templates/``,
 ``libs/``, serta ``rules/`` **di samping exe**, bukan di ``sys._MEIPASS``.
-Aset ``web/`` juga dicari lewat ``core/paths.APP_DIR``. Karena itu keempat
-folder itu disalin ke akar folder hasil setelah COLLECT (bukan lewat ``datas``
-yang masuk ke ``_internal``).
+Aset ``web/`` (UI lama), ``web-next/`` (build React), serta ``templates/``,
+``libs/``, dan ``rules/`` juga dicari lewat ``core/paths.APP_DIR``. Karena itu
+kelima folder itu disalin ke akar folder hasil setelah COLLECT (bukan lewat
+``datas`` yang masuk ke ``_internal``).
 Mode onefile akan memutus pencarian itu; jangan diubah tanpa menyesuaikan
 ``core/paths.py``.
 
@@ -34,10 +35,17 @@ from core.version import APP_NAME, __version__, version_tuple  # noqa: E402
 
 ICON_PATH = ROOT / "packaging" / "bi-tools.ico"
 ASSET_DIRS = ("templates", "libs", "web", "rules")
+FRONTEND_DIST = ROOT / "frontend" / "dist"
 
 for asset in ASSET_DIRS:
     if not (ROOT / asset).is_dir():
         raise SystemExit(f"Aset wajib tidak ditemukan: {ROOT / asset}")
+
+if not FRONTEND_DIST.is_dir():
+    raise SystemExit(
+        "Build React tidak ditemukan: "
+        f"{FRONTEND_DIST}. Jalankan 'npm ci' dan 'npm run build' di frontend/."
+    )
 
 
 def _version_file() -> str:
@@ -237,3 +245,6 @@ collected = COLLECT(
 target_root = Path(DISTPATH) / APP_NAME  # noqa: F821 - disediakan PyInstaller
 for asset in ASSET_DIRS:
     shutil.copytree(ROOT / asset, target_root / asset, dirs_exist_ok=True)
+
+# UI React disajikan di /next/ dari web-next (core.paths.frontend_dist).
+shutil.copytree(FRONTEND_DIST, target_root / "web-next", dirs_exist_ok=True)
