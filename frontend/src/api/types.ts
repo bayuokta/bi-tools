@@ -483,3 +483,71 @@ export interface AnalysisResult {
   };
   messages: string[];
 }
+
+export interface LineageState {
+  database: string;
+  exists: boolean;
+  readable: boolean;
+  items: number;
+  workspaces: number;
+  last_scan: string;
+  modified: string;
+  error: string;
+  status: string;
+  node_types: string[];
+  depth: number;
+  direction: string;
+}
+
+export interface LineageNodeItem {
+  node_id: string;
+  node_type: string;
+  name: string;
+  workspace_id?: string;
+  workspace_name?: string;
+  last_modified_at?: string;
+  is_active?: number;
+  [key: string]: unknown;
+}
+
+export interface LineageSearchResult {
+  results: LineageNodeItem[];
+  message: string;
+}
+
+export interface LineageGraphNode {
+  id: string;
+  type: string;
+  name: string;
+  workspace: string;
+  depth: number;
+  column: number;
+  row: number;
+  side: string;
+  payload: Record<string, unknown>;
+}
+
+export interface LineageGraphEdge {
+  source: string;
+  target: string;
+  type: string;
+}
+
+export interface LineageGraph {
+  root: string;
+  truncated: number;
+  nodes: LineageGraphNode[];
+  edges: LineageGraphEdge[];
+}
+
+export interface LineageNodePayload {
+  node: LineageNodeItem;
+  root: LineageNodeItem;
+  result: Record<string, unknown>;
+  graph: LineageGraph;
+  direction: string;
+  depth: number;
+  upstream_count: number;
+  downstream_count: number;
+  truncated: number;
+}
