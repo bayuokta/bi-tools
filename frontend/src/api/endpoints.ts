@@ -3,6 +3,8 @@ import type {
   BackupItems,
   BackupState,
   CatalogStatus,
+  CompareState,
+  DatasetOption,
   Health,
   JobsResponse,
   PartitionDataset,
@@ -129,6 +131,27 @@ export function fetchPartitionDatasets(
     workspace: Record<string, unknown>;
     datasets: PartitionDataset[];
   }>(`/api/partitions/workspaces/${encodeURIComponent(workspaceId)}/datasets`);
+}
+
+export function fetchCompareState(): Promise<CompareState> {
+  return api.get<CompareState>("/api/compare/state");
+}
+
+export function fetchAnalysisDatasets(
+  workspaceId: string,
+): Promise<{ workspace: Record<string, unknown>; datasets: DatasetOption[] }> {
+  return api.get<{
+    workspace: Record<string, unknown>;
+    datasets: DatasetOption[];
+  }>(`/api/analysis/workspaces/${encodeURIComponent(workspaceId)}/datasets`);
+}
+
+export function exportCompareCsv(): Promise<{ path: string; size: number }> {
+  return api.post<{ path: string; size: number }>("/api/compare/export");
+}
+
+export function generateCompareScript(): Promise<{ path: string; size: number }> {
+  return api.post<{ path: string; size: number }>("/api/compare/script");
 }
 
 export function shutdownServer(): Promise<{ status: string }> {

@@ -53,6 +53,7 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Settings: account, shared database, RLS, path database, UI preferences, extraction defaults, stop server.
 - Backup and Restore: workspace/items, folder/prefix, job backup live (SSE + polling fallback), history.
 - Partitions: workspace/model picker, inventory job, grouped partition table, selection, refresh dengan konfirmasi PROCESS.
+- Compare model: source/target dataset atau Desktop, 11 opsi ALM, job compare, statistik, filter item, diff baris, export CSV/script.
 - Console log SSE, copy, auto-scroll, Verbose.
 - Halaman lain masih placeholder.
 - Build `frontend/dist` tidak di-commit.
