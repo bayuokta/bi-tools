@@ -1562,6 +1562,9 @@
             <span class="chip chip-idle" id="consoleCount" hidden="">0</span>
             <span class="console-preview" id="consolePreview">No activity in this session yet.</span>
           </button>
+          <button class="btn btn-ghost btn-sm console-icon-btn" id="copyLog" type="button" aria-label="Copy console log" title="Copy console log">
+            <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-copy"></use></svg>
+          </button>
           <button class="btn btn-ghost btn-sm" id="clearLog" type="button">Clear</button>
         </div>
         <div class="console-body" id="consoleBody" hidden="">
@@ -1571,6 +1574,9 @@
           </div>
           <pre id="consoleLog" tabindex="0" aria-label="Console log content"></pre>
         </div>
+        <button class="console-jump" id="consoleJump" type="button" aria-label="Jump to latest log" title="Jump to latest log" hidden="">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </button>
       </div>
 
     </main>

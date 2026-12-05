@@ -169,6 +169,7 @@ class WebSmokeTests(unittest.TestCase):
         self, width: int = 1366, height: int = 768, timezone_id: str | None = None
     ):
         options: dict = {"viewport": {"width": width, "height": height}}
+        options["permissions"] = ["clipboard-read", "clipboard-write"]
         if timezone_id:
             options["timezone_id"] = timezone_id
         context = self._browser.new_context(**options)
@@ -235,6 +236,26 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("API", text)
         self.assertIn("/api/partitions/state", text)
         self.assertRegex(text, r"(?i)INFO.*API")
+
+    def test_console_copy_and_auto_scroll(self) -> None:
+        page = self.open_page()
+        page.click("#consoleToggle")
+        page.wait_for_selector("#consoleLog", state="visible")
+        page.wait_for_function(
+            "() => (document.getElementById('consoleLog').textContent || '').length > 0"
+        )
+        page.wait_for_function(
+            "() => { var s = document.getElementById('consoleBody');"
+            " return s.scrollTop + s.clientHeight >= s.scrollHeight - 2; }"
+        )
+        page.click("#copyLog")
+        page.wait_for_function(
+            "() => (document.getElementById('toastText').textContent || '')"
+            ".includes('Copied to clipboard')"
+        )
+        clipboard = page.evaluate("() => navigator.clipboard.readText()")
+        self.assertIn("INFO", clipboard)
+        self.assertIn("API", clipboard)
 
 
     def test_partition_inventory_groups_render(self) -> None:

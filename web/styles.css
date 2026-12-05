@@ -886,7 +886,7 @@ tr.code-row pre{
 .kv dd{ margin:0; color:var(--text); overflow-wrap:anywhere; }
 .dep-chips{ display:flex; flex-wrap:wrap; gap:6px; }
 
-.console{ border-top:1px solid var(--border); background:var(--surface); }
+.console{ position:relative; border-top:1px solid var(--border); background:var(--surface); }
 .console-head{ display:flex; align-items:center; gap:6px; padding-right:10px; }
 .console-toggle{
   flex:1; min-width:0; display:flex; align-items:center; gap:10px; height:36px; padding:0 14px;
@@ -923,6 +923,17 @@ tr.code-row pre{
 .console-tools{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
 .console-tools .helper{ font-size:10.5px; }
 .console-tools .check{ font-size:11.5px; }
+.console-icon-btn{ width:28px; height:26px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.console-icon-btn .od-icon{ --od-icon-size:14px; }
+.console-jump{
+  position:absolute; right:12px; bottom:12px; width:28px; height:28px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--border); border-radius:999px; background:var(--surface);
+  color:var(--text-2); box-shadow:var(--shadow); cursor:pointer; z-index:2;
+}
+.console-jump:hover{ background:var(--surface-2); color:var(--text); }
+.console-jump:focus-visible{ outline:2px solid var(--accent-text); outline-offset:2px; }
+.console-jump .od-icon{ --od-icon-size:14px; }
 
 .toast{
   position:fixed; left:calc(var(--sidebar-w) + 20px); right:auto; bottom:20px; z-index:60;
