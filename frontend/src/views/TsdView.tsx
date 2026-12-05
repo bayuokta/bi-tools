@@ -300,15 +300,73 @@ export function TsdView() {
             screenshots when available, and renders the TSD document.
           </p>
         </div>
-        <button
-          className={s("button")}
-          type="button"
-          onClick={() => void tsdState.refetch()}
-          disabled={tsdState.isFetching}
-        >
-          <RefreshCw size={14} /> Reload
-        </button>
+        <div className={s("card-actions")}>
+          <label className={s("check")}>
+            <input
+              type="checkbox"
+              checked={screenshots}
+              disabled={source === "local"}
+              onChange={(event) => setScreenshots(event.target.checked)}
+            />
+            <span>Capture screenshots</span>
+          </label>
+          <button
+            className={s("button")}
+            type="button"
+            disabled={runner.busy || !canRebuild}
+            onClick={() => void rebuild()}
+          >
+            <FileText size={14} /> Rebuild document
+          </button>
+          <button
+            className={s("button primary")}
+            type="button"
+            disabled={runner.busy || !canGenerate}
+            onClick={() => void generate()}
+          >
+            <Play size={14} /> {runner.busy ? "Working..." : "Generate TSD"}
+          </button>
+          {runner.busy ? (
+            <button className={s("button")} type="button" onClick={() => void runner.cancel()}>
+              <XCircle size={14} /> Cancel
+            </button>
+          ) : null}
+          <button
+            className={s("button")}
+            type="button"
+            title="Reload TSD state"
+            aria-label="Reload TSD state"
+            onClick={() => void tsdState.refetch()}
+            disabled={tsdState.isFetching}
+          >
+            <RefreshCw size={14} />
+          </button>
+        </div>
       </header>
+
+      <div className={s("meta-steps")}>
+        <div className={s("meta-step is-active")}>
+          <span className={s("step-num")}>1</span>
+          <div>
+            <strong>Report &amp; model</strong>
+            <span>{runner.busy ? "Running" : "Ready to extract"}</span>
+          </div>
+        </div>
+        <div className={s("meta-step")}>
+          <span className={s("step-num")}>2</span>
+          <div>
+            <strong>Screenshots</strong>
+            <span>{screenshots ? "Enabled" : "Skipped"}</span>
+          </div>
+        </div>
+        <div className={s("meta-step")}>
+          <span className={s("step-num")}>3</span>
+          <div>
+            <strong>TSD document</strong>
+            <span>{result ? "Rendered" : "Ready"}</span>
+          </div>
+        </div>
+      </div>
 
       {tsdState.isLoading ? <p className={s("muted")}>Loading TSD state...</p> : null}
       {tsdState.error ? <p className={s("error-text")}>{errorText(tsdState.error)}</p> : null}
@@ -470,19 +528,6 @@ export function TsdView() {
               <input type="checkbox" checked={expandAll} onChange={(event) => setExpandAll(event.target.checked)} />
               <span>Expand all panels</span>
             </label>
-            <div className={s("card-actions")}>
-              <button className={s("button")} type="button" disabled={runner.busy || !canGenerate} onClick={() => void generate()}>
-                <Play size={14} /> {runner.busy ? "Working..." : "Generate TSD"}
-              </button>
-              <button className={s("button")} type="button" disabled={runner.busy || !canRebuild} onClick={() => void rebuild()}>
-                <FileText size={14} /> Rebuild document
-              </button>
-              {runner.busy ? (
-                <button className={s("button")} type="button" onClick={() => void runner.cancel()}>
-                  <XCircle size={14} /> Cancel
-                </button>
-              ) : null}
-            </div>
             {!canRebuild ? (
               <p className={s("helper")}>
                 Rebuild needs Report_Metadata.xlsx and Semantic_Model_Metadata.xlsx
