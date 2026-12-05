@@ -119,9 +119,10 @@ function SideEditor({ label, side, state, onChange }: SideEditorProps) {
     side.type === "desktop" ? `${side.port ?? 0}|${side.catalog ?? ""}` : "";
 
   return (
-    <article className={s("card")}>
-      <div className={s("card-head")}>
-        <GitCompare size={16} /> {label}
+    <article className={s("card compare-side")}>
+      <div className={s("compare-side-head")}>
+        <span className={s("compare-side-badge")}>{label === "Source" ? "S" : "T"}</span>
+        <span className={s("compare-side-title")}>{label}</span>
       </div>
       <label className={s("field")}>
         <span>Source type</span>
@@ -362,16 +363,6 @@ export function CompareView() {
           <button
             className={s("button")}
             type="button"
-            onClick={() => {
-              setSource(target);
-              setTarget(source);
-            }}
-          >
-            <ArrowLeftRight size={14} /> Swap
-          </button>
-          <button
-            className={s("button")}
-            type="button"
             onClick={() => void state.refetch()}
             disabled={state.isFetching}
           >
@@ -386,18 +377,36 @@ export function CompareView() {
 
       {state.data ? (
         <div className={s("card-grid")}>
-          <SideEditor
-            label="Source"
-            side={source}
-            state={state.data}
-            onChange={setSource}
-          />
-          <SideEditor
-            label="Target"
-            side={target}
-            state={state.data}
-            onChange={setTarget}
-          />
+          <div className={s("compare-grid card-wide")}>
+            <SideEditor
+              label="Source"
+              side={source}
+              state={state.data}
+              onChange={setSource}
+            />
+            <div className={s("compare-switch")}>
+              <span className={s("compare-switch-line")} />
+              <button
+                className={s("button compare-switch-button")}
+                type="button"
+                title="Swap source and target"
+                aria-label="Swap source and target"
+                onClick={() => {
+                  setSource(target);
+                  setTarget(source);
+                }}
+              >
+                <ArrowLeftRight size={14} />
+              </button>
+              <span className={s("compare-switch-line")} />
+            </div>
+            <SideEditor
+              label="Target"
+              side={target}
+              state={state.data}
+              onChange={setTarget}
+            />
+          </div>
 
           <article className={s("card card-wide")}>
             <div className={s("card-head")}>
