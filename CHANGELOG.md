@@ -7,6 +7,38 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## 2026-12-05 - Rilis 0.14.0
+
+### Fitur
+
+- Console log sesi web mencatat aksi UI, request API, aktivitas XMLA/TOM, dan error
+  JavaScript dalam satu aliran. Baris memakai format `LEVEL|SOURCE|message`
+  (`DEBUG`/`INFO`/`WARN`/`ERROR`; sumber `API`/`JOB`/`UI`/`APP`), dengan tombol
+  **Verbose**, **Copy**, auto-scroll yang berhenti saat pengguna membaca riwayat,
+  dan tombol kembali ke bawah. Log job dan log sesi disiarkan lewat SSE.
+- Sheet `02_Tables` pada `Semantic_Model_Metadata.xlsx` menambah kolom `source_table`
+  dan `source_origin` hasil parsing M: `schema.table` untuk database, entity untuk
+  dataflow, `file[sheet]` untuk berkas, `inline`, atau `calculated`. Referensi shared
+  query di-resolve lewat registry.
+- Tabel halaman Analisa merapikan kolom angka: rata kanan, `fmtInt()` dengan pemisah
+  ribuan, label `# used` menjadi **Uses**, dan lebar tab Tables di-rebalance.
+
+### Perbaikan
+
+- Ctrl+C pada `python -m server` menutup SSE console/job lebih dulu sehingga server
+  berhenti dalam hitungan detik, bukan menggantung. Tombol **Shutdown** di UI memakai
+  jalur yang sama; `timeout_graceful_shutdown` menjadi cadangan.
+- Ringkasan report dan model di console dipadatkan menjadi satu baris; detail tetap
+  tersedia di workbook.
+- Error jaringan di UI menampilkan `Cannot reach the local server. It may be stopped
+  or restarting.` alih-alih `Failed to fetch`.
+
+### Uji
+
+- 1.222 tes Python lulus (10 skip), flake8 bersih.
+- 37 tes smoke browser lulus, termasuk console copy/auto-scroll dan alignment tabel
+  angka.
+
 ## 2026-12-03 - Rilis 0.13.0
 
 ### Fitur
