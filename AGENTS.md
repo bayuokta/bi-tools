@@ -529,6 +529,8 @@ Tes presenter/endpoint menyetel `shared_db_local` ke path sementara. Jangan meng
 - Header kolom dan nama sheet dalam Bahasa Inggris; penjelasan dan catatan dalam Bahasa Indonesia.
 - Teks DAX/M disimpan utuh dalam satu sel; jangan dipotong.
 - Jangan commit `*.pbix`, `.pbi\*`, `*.db`, `.env`, `outputs\`, atau cache.
+- `main` dilindungi: jangan push langsung. Buat branch pendek (`feat/`, `fix/`, `chore/`, `docs/`), buka Pull Request, tunggu status `test`, lalu squash merge dan hapus branch. Tidak memakai branch `develop` kecuali jumlah kontributor sudah banyak.
+- Rilis lewat branch `chore/release-X.Y.Z` (bump `core\version.py` + judul `CHANGELOG.md`) yang di-PR ke `main`, lalu tag `vX.Y.Z` dari `main`. Tag `v*` diproteksi agar tidak dipindah/dihapus.
 - Sumber report hanya `.pbix` (PBIR GA). Sumber model hanya XMLA atau workbook.
 - Path `.pbix` selalu eksplisit: CLI report/model mewajibkan `--report` (model boleh `--no-report`), `verify_reference.py` mewajibkan `--pbix`, web memilih file sendiri. Jangan menambahkan path bawaan, env default, atau nama file pelanggan di kode (`DEFAULT_PBIX`/`DRAGON_PBIX_SOURCE` sudah dihapus).
 - Struktur flat di root tooling (tidak pakai subfolder `_report_metadata`); hasil generate masuk `outputs\`.

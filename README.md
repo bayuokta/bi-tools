@@ -706,6 +706,31 @@ Ekspor workbook lama (semua sheet) tetap tersedia lewat `tab=full` di API (`POST
 | `10_BestPractice_Model` | temuan Best Practice model + skor per aturan |
 | `11_BestPractice_Model_Rules` | status 71 aturan katalog (Violation/Pass/Not evaluated/Needs coverage) |
 
+## Alur branch dan pull request
+
+`main` dilindungi: perubahan tidak di-push langsung, tetapi lewat branch pendek dan Pull Request.
+
+```powershell
+git switch -c feat/nama-perubahan
+# edit dan uji lokal
+git add -A
+git commit -m "feat: ..."
+git push -u origin feat/nama-perubahan
+
+gh pr create --fill
+gh pr checks --watch
+gh pr merge --squash --delete-branch
+```
+
+Aturan minimal:
+
+- Wajib Pull Request; tidak ada push langsung ke `main`.
+- Status check **`test`** harus lulus sebelum merge.
+- Squash merge dan hapus branch setelah merge.
+- Tidak memakai branch `develop`; tambahkan hanya bila jumlah kontributor sudah banyak.
+- Tag rilis `v*` diproteksi agar tidak dipindah atau dihapus.
+- Untuk perubahan darurat, admin tetap bisa bypass proteksi.
+
 ## Paket dan rilis
 
 Aplikasi dibagikan sebagai paket Windows: `BI Tools.exe` (server web lokal + browser) dan `bi-tools-cli.exe` (perintah baris). Semua perintah di bagian sebelumnya memakai bentuk `bi-tools-cli <perintah>` saat dijalankan dari paket, mis. `bi-tools-cli report --report "path\ke\Report.pbix"`.
@@ -714,9 +739,16 @@ Paket membawa DLL ADOMD di `libs\` dan DLL TOM/MSAL di `libs\tom\`. Halaman Part
 
 Rilis otomatis berjalan di GitHub Actions setiap tag `vX.Y.Z`:
 
-1. ubah `core\version.py` (`__version__`) dan `CHANGELOG.md`;
-2. commit, lalu `git tag -a v<versi> -m "BI Tools <versi>"`;
-3. `git push origin main --tags`.
+1. buat branch `chore/release-X.Y.Z` dari `main`;
+2. ubah `core\version.py` (`__version__`) dan `CHANGELOG.md` (ganti judul `## Belum dirilis` menjadi `## <tanggal> - Rilis X.Y.Z`);
+3. buka PR, tunggu status `test`, lalu squash merge;
+4. buat tag dari `main` dan push tag:
+   ```powershell
+   git switch main
+   git pull
+   git tag -a v<versi> -m "BI Tools <versi>"
+   git push origin v<versi>
+   ```
 
 `.github\workflows\release.yml` menjalankan uji, membangun paket, lalu menerbitkan rilis dengan tiga aset:
 
