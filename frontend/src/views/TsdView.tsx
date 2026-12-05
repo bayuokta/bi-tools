@@ -524,7 +524,7 @@ export function TsdView() {
 
           <article className={s("card")}>
             <div className={s("card-head")}>
-              <FileText size={16} /> Document
+              <FileText size={16} /> Document options
             </div>
             <label className={s("field")}>
               <span>Report name</span>
@@ -556,7 +556,7 @@ export function TsdView() {
 
           <article className={s("card")}>
             <div className={s("card-head")}>
-              <Image size={16} /> Screenshots
+              <Image size={16} /> Screenshot options
             </div>
             <label className={s("check")}>
               <input
@@ -600,7 +600,7 @@ export function TsdView() {
 
           <article className={s("card")}>
             <div className={s("card-head")}>
-              <Image size={16} /> RLS
+              <Image size={16} /> Row-level security
             </div>
             <label className={s("field")}>
               <span>Username</span>
@@ -615,7 +615,7 @@ export function TsdView() {
 
           <article className={s("card card-wide")}>
             <div className={s("card-head")}>
-              <FileText size={16} /> Status
+              <FileText size={16} /> Result summary
             </div>
             <div className={s("stats-row")}>
               <Stat label="Report workbook" value={tsdState.data.status.report.exists ? "Ready" : "Missing"} />
