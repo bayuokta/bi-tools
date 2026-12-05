@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AnalysisState } from "../api/types";
+import type { AnalysisResult, AnalysisState } from "../api/types";
 import { AnalysisView } from "./AnalysisView";
 
 const STATE: AnalysisState = {
@@ -23,6 +23,72 @@ const STATE: AnalysisState = {
   credentials_missing: [],
 };
 
+const RESULT = {
+  dataset: {
+    id: "22222222-2222-2222-2222-222222222222",
+    name: "Demo model",
+    workspace_id: "11111111-1111-1111-1111-111111111111",
+    workspace_name: "Demo",
+  },
+  analyzed_at: "2026-12-01 10:00",
+  method: "service",
+  coverage: "Complete",
+  coverage_complete: true,
+  reports_included: true,
+  totals: {
+    model_bytes: 1024,
+    columns: 1,
+    measures: 0,
+    tables: 1,
+    unused_columns: 1,
+    unused_measures: 0,
+    reports: 1,
+    reports_scanned: 1,
+  },
+  counts: {},
+  columns: [
+    {
+      name: "Customer",
+      type: "Column",
+      table: "Sales",
+      status: "Unused",
+      uses: 0,
+      size: "1 KB",
+      size_bytes: 1024,
+      data_type: "Text",
+      direct_refs: 0,
+      transitive_refs: 0,
+      reports: 0,
+      children: [
+        {
+          label: "Used in visuals",
+          icon: "page",
+          count: 1,
+          columns: [
+            { index: 0, label: "Name" },
+            { index: 1, label: "Type" },
+          ],
+          rows: [
+            { name: "Chart", icon: "page", cells: { "0": "Chart", "1": "barChart" } },
+          ],
+        },
+      ],
+    },
+  ],
+  measures: [],
+  hierarchies: [],
+  functions: [],
+  tables: [],
+  relationships: [],
+  roles: [],
+  reports: [],
+  m_queries: [],
+  unloaded_queries: [],
+  health: { items: [] },
+  best_practice: { items: [] },
+  messages: [],
+} as unknown as AnalysisResult;
+
 function renderAnalysis() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -34,21 +100,20 @@ function renderAnalysis() {
   );
 }
 
+function jsonResponse(payload: unknown): Response {
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("AnalysisView", () => {
   it("renders the dataset picker and analysis options", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify(STATE), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      ),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(STATE)));
 
     renderAnalysis();
 
@@ -60,5 +125,58 @@ describe("AnalysisView", () => {
     expect(
       screen.getByRole("button", { name: "Analyze now" }),
     ).toBeInTheDocument();
+  });
+
+  it("expands usage groups and opens item details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/analysis/details")) {
+          return jsonResponse({
+            details: {
+              kind: "column",
+              name: "Customer",
+              type: "Column",
+              table_name: "Sales",
+              status: "Unused",
+              is_used_visuals: false,
+              model_dependencies: [],
+              visual_dependencies: [],
+              unsupported: [],
+            },
+          });
+        }
+        if (url.includes("/datasets")) {
+          return jsonResponse({ datasets: [{ id: "ds", name: "Demo model" }] });
+        }
+        if (url.includes("/api/analysis/snapshot")) {
+          return jsonResponse({ result: RESULT });
+        }
+        return jsonResponse(STATE);
+      }),
+    );
+
+    renderAnalysis();
+    await screen.findByText("Demo (11111111)");
+
+    fireEvent.change(screen.getByLabelText("Workspace"), {
+      target: { value: "11111111-1111-1111-1111-111111111111" },
+    });
+    const model = await screen.findByLabelText("Semantic model");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "Demo model" })).toBeInTheDocument(),
+    );
+    fireEvent.change(model, { target: { value: "ds" } });
+
+    expect(await screen.findByRole("button", { name: "Customer" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand row" }));
+    expect(await screen.findByText("Used in visuals")).toBeInTheDocument();
+    expect(await screen.findByText("barChart")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Customer" }));
+    expect(await screen.findByText("Analysis item details")).toBeInTheDocument();
+    expect(await screen.findByText("Properties")).toBeInTheDocument();
   });
 });

@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
+  ChevronDown,
+  ChevronRight,
   Download,
+  MoreVertical,
   Play,
   RefreshCw,
   Search,
   XCircle,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exportAnalysis,
@@ -15,9 +18,25 @@ import {
   fetchAnalysisSnapshot,
   fetchAnalysisState,
 } from "../api/endpoints";
-import type { AnalysisResult, AnalysisRow } from "../api/types";
+import type {
+  AnalysisItemKind,
+  AnalysisResult,
+  AnalysisRow,
+} from "../api/types";
+import { Modal } from "../components/Modal";
 import { useJobRunner } from "../hooks/useJobRunner";
+import { copyText } from "../lib/clipboard";
 import { toast } from "../state/toast";
+import { AnalysisItemDialog } from "./AnalysisItemDialog";
+import { AnalysisPreviewDialog } from "./AnalysisPreviewDialog";
+import {
+  itemKind,
+  itemLabel,
+  itemName,
+  itemTable,
+  rowKey,
+  usageGroups,
+} from "./analysis-utils";
 
 type TabId =
   | "all"
@@ -259,7 +278,25 @@ function Stat({
   );
 }
 
-function DataTable({ rows, columns }: { rows: AnalysisRow[]; columns: Column[] }) {
+function DataTable({
+  rows,
+  columns,
+  tab,
+  expanded,
+  onToggle,
+  onOpen,
+  onMenu,
+  interactive,
+}: {
+  rows: AnalysisRow[];
+  columns: Column[];
+  tab: string;
+  expanded: Set<string>;
+  onToggle: (key: string) => void;
+  onOpen: (row: AnalysisRow, tab: string) => void;
+  onMenu: (event: React.MouseEvent, row: AnalysisRow, tab: string) => void;
+  interactive: boolean;
+}) {
   return (
     <div className="compare-table-wrap">
       <table className="mini-table analysis-table">
@@ -273,15 +310,108 @@ function DataTable({ rows, columns }: { rows: AnalysisRow[]; columns: Column[] }
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={String(row.id ?? row.name ?? index)}>
-              {columns.map((column) => (
-                <td key={column.key} className={column.num ? "num" : ""}>
-                  {text(row[column.key])}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, index) => {
+            const key = rowKey(row, tab);
+            const groups = usageGroups(row);
+            const isOpen = expanded.has(key);
+            return (
+              <Fragment key={`${key}:${index}`}>
+                <tr
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    onMenu(event, row, tab);
+                  }}
+                >
+                  {columns.map((column, columnIndex) => (
+                    <td key={column.key} className={column.num ? "num" : ""}>
+                      {columnIndex === 0 ? (
+                        <span className="row-name">
+                          {groups.length ? (
+                            <button
+                              className="row-toggle"
+                              type="button"
+                              aria-expanded={isOpen}
+                              aria-label={isOpen ? "Collapse row" : "Expand row"}
+                              onClick={() => onToggle(key)}
+                            >
+                              {isOpen ? (
+                                <ChevronDown size={12} />
+                              ) : (
+                                <ChevronRight size={12} />
+                              )}
+                            </button>
+                          ) : (
+                            <span className="row-toggle-spacer" />
+                          )}
+                          <button
+                            className="row-name-button"
+                            type="button"
+                            title={text(row[column.key])}
+                            onClick={() => onOpen(row, tab)}
+                            disabled={!interactive}
+                          >
+                            {text(row[column.key])}
+                          </button>
+                          <button
+                            className="row-menu-button"
+                            type="button"
+                            aria-label="Row actions"
+                            title="Row actions"
+                            onClick={(event) => onMenu(event, row, tab)}
+                          >
+                            <MoreVertical size={12} />
+                          </button>
+                        </span>
+                      ) : (
+                        text(row[column.key])
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                {isOpen && groups.length ? (
+                  <tr className="analysis-expand-row">
+                    <td colSpan={columns.length}>
+                      {groups.map((group) => (
+                        <section className="usage-group" key={group.label}>
+                          <h4>
+                            {group.label}{" "}
+                            <span className="tab-count">{group.count}</span>
+                          </h4>
+                          <table className="mini-table">
+                            <thead>
+                              <tr>
+                                {group.columns.map((column) => (
+                                  <th key={column.index}>{column.label}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {group.rows.slice(0, 100).map((child, childIndex) => (
+                                <tr key={childIndex}>
+                                  {group.columns.map((column) => (
+                                    <td key={column.index} title={child.cells?.[String(column.index)] ?? child.name ?? ""}>
+                                      {column.index === 0
+                                        ? child.cells?.["0"] ?? child.name ?? "-"
+                                        : child.cells?.[String(column.index)] ?? "-"}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {group.rows.length > 100 ? (
+                            <p className="helper">
+                              Showing the first 100 of {group.rows.length} rows.
+                            </p>
+                          ) : null}
+                        </section>
+                      ))}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -299,6 +429,28 @@ export function AnalysisView() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [tab, setTab] = useState<TabId>("all");
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    row: AnalysisRow;
+    tab: string;
+  } | null>(null);
+  const [detail, setDetail] = useState<{
+    kind: AnalysisItemKind;
+    table: string;
+    name: string;
+    initialTab: "properties" | "usage" | "dependencies" | "raw";
+  } | null>(null);
+  const [preview, setPreview] = useState<{
+    kind: AnalysisItemKind;
+    table: string;
+    name: string;
+  } | null>(null);
+  const [expression, setExpression] = useState<{
+    title: string;
+    text: string;
+  } | null>(null);
   const runner = useJobRunner();
   const actionRef = useRef("");
   const handledRef = useRef("");
@@ -359,6 +511,83 @@ export function AnalysisView() {
       Object.values(row).join(" ").toLowerCase().includes(term),
     );
   }, [query, result, tab]);
+
+  const supportsItems = tab === "all" || tab === "tables" || tab === "dax";
+
+  const toggleRow = (key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const openItem = (
+    row: AnalysisRow,
+    sourceTab: string,
+    initialTab: "properties" | "usage" | "dependencies" | "raw" = "properties",
+  ) => {
+    if (!supportsItems || !result) return;
+    const kind = itemKind(row, sourceTab);
+    setDetail({
+      kind,
+      table: itemTable(row, sourceTab),
+      name: itemName(row),
+      initialTab,
+    });
+  };
+
+  const openMenu = (
+    event: React.MouseEvent,
+    row: AnalysisRow,
+    sourceTab: string,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const fromButton = event.type !== "contextmenu";
+    setMenu({
+      x: fromButton ? rect.left : event.clientX,
+      y: fromButton ? rect.bottom + 2 : event.clientY,
+      row,
+      tab: sourceTab,
+    });
+  };
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menu]);
+
+  const menuItem = menu
+    ? {
+        kind: itemKind(menu.row, menu.tab),
+        table: itemTable(menu.row, menu.tab),
+        name: itemName(menu.row),
+        groups: usageGroups(menu.row),
+        key: rowKey(menu.row, menu.tab),
+      }
+    : null;
+
+  const mExpressionFor = (table: string): string => {
+    const match = (result?.m_queries ?? []).find(
+      (row) =>
+        String(row.kind ?? "").toLowerCase() === "table" &&
+        (String(row.name ?? "") === table || String(row.table ?? "") === table),
+    );
+    return String(match?.expression ?? "");
+  };
+
+  const copyValue = async (value: string, message: string) => {
+    if (await copyText(value)) toast(message);
+    else toast("Copy failed");
+    setMenu(null);
+  };
 
   const run = async () => {
     if (!workspaceId || !datasetId) {
@@ -597,6 +826,8 @@ export function AnalysisView() {
                       onClick={() => {
                         setTab(item.id);
                         setQuery("");
+                        setExpanded(new Set());
+                        setMenu(null);
                       }}
                     >
                       {item.label}
@@ -619,12 +850,202 @@ export function AnalysisView() {
                     </span>
                   </label>
                 </div>
-                <DataTable rows={rows} columns={config.columns} />
+                <DataTable
+                  rows={rows}
+                  columns={config.columns}
+                  tab={tab}
+                  expanded={expanded}
+                  onToggle={toggleRow}
+                  onOpen={(row, sourceTab) => openItem(row, sourceTab)}
+                  onMenu={openMenu}
+                  interactive={supportsItems}
+                />
                 <p className="helper">{rows.length} row(s) shown.</p>
               </article>
             </>
           ) : null}
         </div>
+      ) : null}
+
+      {menu && menuItem ? (
+        <>
+          <div className="menu-backdrop" onMouseDown={() => setMenu(null)} />
+          <div
+            className="context-menu"
+            role="menu"
+            style={{
+              left: Math.min(menu.x, window.innerWidth - 240),
+              top: Math.min(menu.y, window.innerHeight - 320),
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            {menuItem.groups.length ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  toggleRow(menuItem.key);
+                  setMenu(null);
+                }}
+              >
+                {expanded.has(menuItem.key)
+                  ? "Collapse items below"
+                  : "Expand items below"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() =>
+                void copyValue(
+                  itemLabel(menuItem.kind, menuItem.table, menuItem.name),
+                  "Name copied",
+                )
+              }
+            >
+              Copy text
+            </button>
+            {menuItem.kind === "table" && supportsItems ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() =>
+                  void copyValue(String(menu.row.name ?? ""), "Table name copied")
+                }
+              >
+                Copy table name
+              </button>
+            ) : null}
+            {supportsItems ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  openItem(menu.row, menu.tab);
+                  setMenu(null);
+                }}
+              >
+                {menuItem.kind === "table"
+                  ? "Table details"
+                  : menuItem.kind === "measure"
+                    ? "Measure details"
+                    : menuItem.kind === "column"
+                      ? "Column details"
+                      : "Item details"}
+              </button>
+            ) : null}
+            {String(menu.row.expression ?? "").trim() ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setExpression({
+                    title: itemLabel(
+                      menuItem.kind,
+                      menuItem.table,
+                      menuItem.name,
+                    ),
+                    text: String(menu.row.expression ?? ""),
+                  });
+                  setMenu(null);
+                }}
+              >
+                View expression
+              </button>
+            ) : null}
+            {menuItem.kind === "table" && supportsItems ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const text = mExpressionFor(menuItem.table);
+                  if (!text) {
+                    toast("No M expression found for this table");
+                  } else {
+                    setExpression({
+                      title: `${menuItem.table} · M query`,
+                      text,
+                    });
+                  }
+                  setMenu(null);
+                }}
+              >
+                View M expression
+              </button>
+            ) : null}
+            {supportsItems &&
+            (menuItem.kind === "column" || menuItem.kind === "measure") ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setPreview({
+                    kind: menuItem.kind,
+                    table: menuItem.table,
+                    name: menuItem.name,
+                  });
+                  setMenu(null);
+                }}
+              >
+                Preview values
+              </button>
+            ) : null}
+            {supportsItems ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  openItem(menu.row, menu.tab, "raw");
+                  setMenu(null);
+                }}
+              >
+                Raw metadata
+              </button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+
+      {detail && result ? (
+        <AnalysisItemDialog
+          datasetId={result.dataset.id}
+          kind={detail.kind}
+          table={detail.table}
+          name={detail.name}
+          initialTab={detail.initialTab}
+          onClose={() => setDetail(null)}
+        />
+      ) : null}
+
+      {preview && result ? (
+        <AnalysisPreviewDialog
+          datasetId={result.dataset.id}
+          kind={preview.kind}
+          table={preview.table}
+          name={preview.name}
+          onClose={() => setPreview(null)}
+        />
+      ) : null}
+
+      {expression ? (
+        <Modal
+          title={expression.title}
+          subtitle="Expression"
+          onClose={() => setExpression(null)}
+          wide
+        >
+          <div className="code-cell">
+            <button
+              className="copy-code"
+              type="button"
+              title="Copy expression"
+              onClick={() => void copyValue(expression.text, "Expression copied")}
+            >
+              Copy
+            </button>
+            <pre>{expression.text}</pre>
+          </div>
+        </Modal>
       ) : null}
     </section>
   );

@@ -487,8 +487,7 @@ export interface AnalysisResult {
     name: string;
     workspace_id: string;
     workspace_name: string;
-  };
-  analyzed_at: string;
+  };  analyzed_at: string;
   method: string;
   coverage: string;
   coverage_complete: boolean;
@@ -519,6 +518,35 @@ export interface AnalysisResult {
     not_evaluated?: number;
   };
   messages: string[];
+}
+
+export type AnalysisItemKind =
+  | "column"
+  | "measure"
+  | "table"
+  | "function"
+  | "hierarchy";
+
+export interface AnalysisDetailsPayload {
+  details: Record<string, unknown>;
+}
+
+export interface AnalysisPreviewPayload {
+  columns: string[];
+  rows: unknown[][];
+  row_count: number;
+  limit: number;
+  truncated: boolean;
+  query: string;
+}
+
+export interface AnalysisRawMetadataPayload {
+  found: boolean;
+  kind: string;
+  dmv: string;
+  table: string;
+  name: string;
+  row: Record<string, unknown> | null;
 }
 
 export interface LineageState {
