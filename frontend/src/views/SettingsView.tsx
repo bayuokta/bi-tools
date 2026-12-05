@@ -221,7 +221,7 @@ export function SettingsView() {
       <header className="view-header">
         <div>
           <h2>Settings</h2>
-          <p>Account, snapshot, row-level security, paths, and UI preferences.</p>
+          <p>Credentials, local catalog, and application appearance.</p>
         </div>
         <button
           className="button"

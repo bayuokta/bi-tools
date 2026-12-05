@@ -350,7 +350,11 @@ export function CompareView() {
       <header className="view-header">
         <div>
           <h2>Compare model</h2>
-          <p>Read-only comparison of two semantic models using TOM snapshots.</p>
+          <p>
+            Compare two semantic models from Power BI Service or Desktop: tables,
+            measures, relationships, and expressions. Comparison is read-only; no
+            changes are made to the target.
+          </p>
         </div>
         <div className="card-actions">
           <button

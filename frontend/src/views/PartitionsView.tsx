@@ -192,8 +192,11 @@ export function PartitionsView() {
     <section className="view">
       <header className="view-header">
         <div>
-          <h2>Partitions</h2>
-          <p>Read and refresh semantic model partitions through XMLA/TOM.</p>
+          <h2>Semantic model partitions</h2>
+          <p>
+            Partition inventory from Power BI Service via XMLA. Load the inventory,
+            select partitions, then process them. Processing changes model data.
+          </p>
         </div>
         <button
           className="button"

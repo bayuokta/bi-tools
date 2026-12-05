@@ -109,7 +109,10 @@ export function BackupView() {
       <header className="view-header">
         <div>
           <h2>Backup and Restore</h2>
-          <p>Save model and report definitions, then restore them from a backup file.</p>
+          <p>
+            Save semantic model and report definitions per workspace, per model, or
+            per report - then restore from a backup file when needed.
+          </p>
         </div>
         <button
           className="button"

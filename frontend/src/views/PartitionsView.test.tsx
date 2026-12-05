@@ -45,7 +45,7 @@ describe("PartitionsView", () => {
 
     renderPartitions();
 
-    expect(await screen.findByText("Partitions")).toBeInTheDocument();
+    expect(await screen.findByText("Semantic model partitions")).toBeInTheDocument();
     expect(await screen.findByText("Demo (11111111)")).toBeInTheDocument();
     expect(screen.getByDisplayValue("full")).toBeInTheDocument();
     expect(screen.getByText(/Load inventory/i)).toBeInTheDocument();

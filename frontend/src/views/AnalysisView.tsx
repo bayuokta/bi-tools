@@ -3,12 +3,8 @@ import {
   BarChart3,
   ChevronDown,
   ChevronRight,
-  Download,
   MoreVertical,
-  Play,
-  RefreshCw,
   Search,
-  XCircle,
 } from "lucide-react";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
@@ -212,6 +208,22 @@ const TABS: TabConfig[] = [
   },
 ];
 
+const TAB_ORDER = [
+  "all",
+  "tables",
+  "relationships",
+  "roles",
+  "report",
+  "dax",
+  "m",
+  "unloaded",
+  "health",
+  "bestpractice",
+];
+const TAB_LIST = [...TABS].sort(
+  (left, right) => TAB_ORDER.indexOf(left.id) - TAB_ORDER.indexOf(right.id),
+);
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -270,18 +282,30 @@ function rowsFor(result: AnalysisResult, tab: TabId): AnalysisRow[] {
 function Stat({
   label,
   value,
+  hint,
   tone,
 }: {
   label: string;
   value: string | number;
+  hint?: string;
   tone?: "ok" | "warn";
 }) {
   return (
     <div className={`stat${tone ? ` tone-${tone}` : ""}`}>
       <span>{label}</span>
       <strong>{value}</strong>
+      {hint ? <small>{hint}</small> : null}
     </div>
   );
+}
+
+function sizeLabel(bytes: number | undefined): string {
+  const value = Number(bytes || 0);
+  if (!value) return "—";
+  if (value >= 1073741824) return `${(value / 1073741824).toFixed(1)} GB`;
+  if (value >= 1048576) return `${(value / 1048576).toFixed(1)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${value} B`;
 }
 
 function DataTable({
@@ -431,10 +455,12 @@ export function AnalysisView() {
   const [includeReports, setIncludeReports] = useState(true);
   const [includeOther, setIncludeOther] = useState(true);
   const [includePersonal, setIncludePersonal] = useState(false);
-  const [refresh, setRefresh] = useState(false);
+  const [refresh] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [tab, setTab] = useState<TabId>("all");
   const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [unusedOnly, setUnusedOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{
     x: number;
@@ -513,15 +539,30 @@ export function AnalysisView() {
   }, [runner.jobId, runner.snapshot?.result, runner.snapshot?.status]);
 
   const config = TABS.find((item) => item.id === tab) ?? TABS[0];
+  const typeOptions = useMemo(() => {
+    if (!result) return [] as string[];
+    const values = new Set<string>();
+    for (const row of rowsFor(result, tab)) {
+      const value = String(row.type ?? "").trim();
+      if (value) values.add(value);
+    }
+    return [...values].sort((left, right) => left.localeCompare(right));
+  }, [result, tab]);
   const rows = useMemo(() => {
     if (!result) return [];
-    const all = rowsFor(result, tab);
+    let all = rowsFor(result, tab);
+    if (unusedOnly) {
+      all = all.filter((row) => String(row.status ?? "") === "Unused");
+    }
+    if (typeFilter) {
+      all = all.filter((row) => String(row.type ?? "") === typeFilter);
+    }
     const term = query.trim().toLowerCase();
     if (!term) return all;
     return all.filter((row) =>
       Object.values(row).join(" ").toLowerCase().includes(term),
     );
-  }, [query, result, tab]);
+  }, [query, result, tab, typeFilter, unusedOnly]);
 
   const supportsItems = tab === "all" || tab === "tables" || tab === "dax";
 
@@ -633,40 +674,40 @@ export function AnalysisView() {
   };
 
   const totals = result?.totals;
-  const healthCount = result?.health.items.length ?? 0;
-  const bestPracticeScore = result?.best_practice.score;
 
   return (
     <section className="view">
       <header className="view-header">
         <div>
-          <h2>Analysis</h2>
-          <p>Read-only semantic model analysis and report usage.</p>
+          <h2>Semantic model analysis</h2>
+          <p>
+            Inventory of columns, measures, relationships, reports, DAX, and M
+            queries with usage status. Read-only.
+          </p>
         </div>
         <button
-          className="button"
+          className="button primary"
           type="button"
-          onClick={() => void state.refetch()}
-          disabled={state.isFetching}
+          disabled={runner.busy}
+          onClick={() => void run()}
         >
-          <RefreshCw size={14} /> Reload
+          {runner.busy ? "Analyzing..." : "Analysis"}
         </button>
       </header>
 
       {state.isLoading ? <p className="muted">Loading analysis state...</p> : null}
       {state.error ? <p className="error-text">{errorText(state.error)}</p> : null}
-      {state.data?.credentials_missing.length ? (
-        <p className="error-text">
-          Credentials are incomplete: {state.data.credentials_missing.join(", ")}.
-          Complete them in Settings.
-        </p>
-      ) : null}
 
       {state.data ? (
         <div className="card-grid">
           <article className="card card-wide">
             <div className="card-head">
-              <BarChart3 size={16} /> Semantic model
+              Source &amp; options
+              <span className="card-head-spacer" />
+              <span className={state.data.credentials_missing.length ? "status-pill status-warn" : "status-pill status-ok"}>
+                <span className="status-dot" />
+                {state.data.credentials_missing.length ? "Not signed in" : "Signed in"}
+              </span>
             </div>
             <div className="filter-row">
               <label className="field">
@@ -707,6 +748,14 @@ export function AnalysisView() {
                   ))}
                 </select>
               </label>
+              <button
+                className="button"
+                type="button"
+                onClick={() => void state.refetch()}
+                disabled={state.isFetching}
+              >
+                Reload
+              </button>
             </div>
             <div className="filter-row">
               <label className="check">
@@ -715,7 +764,7 @@ export function AnalysisView() {
                   checked={includeReports}
                   onChange={(event) => setIncludeReports(event.target.checked)}
                 />
-                <span>Include report usage</span>
+                <span>Include report usage (pages, visuals, filters)</span>
               </label>
               <label className="check">
                 <input
@@ -723,7 +772,7 @@ export function AnalysisView() {
                   checked={includeOther}
                   onChange={(event) => setIncludeOther(event.target.checked)}
                 />
-                <span>Reports from other workspaces</span>
+                <span>Include reports from other workspaces (snapshot)</span>
               </label>
               <label className="check">
                 <input
@@ -731,25 +780,119 @@ export function AnalysisView() {
                   checked={includePersonal}
                   onChange={(event) => setIncludePersonal(event.target.checked)}
                 />
-                <span>Include My Workspace</span>
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={refresh}
-                  onChange={(event) => setRefresh(event.target.checked)}
-                />
-                <span>Refresh report cache</span>
+                <span>Include My Workspace (personal)</span>
               </label>
             </div>
-            <div className="card-actions">
+            {datasets.error ? <p className="error-text">{errorText(datasets.error)}</p> : null}
+            {snapshot.error ? <p className="error-text">{errorText(snapshot.error)}</p> : null}
+          </article>
+
+          <div className="stats-row">
+            <Stat
+              label="Dataset size"
+              value={totals ? sizeLabel(totals.model_bytes) : "—"}
+              hint={totals ? "Model in memory" : "Not analyzed yet"}
+            />
+            <Stat
+              label="Total columns"
+              value={totals?.columns ?? "—"}
+              hint="Includes hidden columns"
+            />
+            <Stat
+              label="Total measures"
+              value={totals?.measures ?? "—"}
+              hint="DAX expressions in the model"
+            />
+            <Stat
+              label="Unused columns"
+              value={totals?.unused_columns ?? "—"}
+              hint="No visual or model reference"
+              tone={totals?.unused_columns ? "warn" : undefined}
+            />
+            <Stat
+              label="Unused measures"
+              value={totals?.unused_measures ?? "—"}
+              hint="Not referenced"
+              tone={totals?.unused_measures ? "warn" : undefined}
+            />
+            <Stat
+              label="Reports & pages"
+              value={
+                totals
+                  ? `${totals.reports_scanned ?? 0}/${totals.reports ?? 0}`
+                  : "—"
+              }
+              hint="Visuals, pages, and filters"
+            />
+          </div>
+
+          <article className="card card-wide result-panel">
+            <div className="analysis-tabs">
+              {TAB_LIST.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`tab-button${tab === item.id ? " is-active" : ""}`}
+                  onClick={() => {
+                    setTab(item.id);
+                    setQuery("");
+                    setExpanded(new Set());
+                    setMenu(null);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="result-tools">
+              <label className="field result-search">
+                <span>Search items</span>
+                <span className="search-field">
+                  <Search size={13} />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Column, measure, or table name"
+                  />
+                </span>
+              </label>
+              <label className="field">
+                <span>Type</span>
+                <select
+                  value={typeFilter}
+                  onChange={(event) => setTypeFilter(event.target.value)}
+                >
+                  <option value="">All types</option>
+                  {typeOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="check result-unused">
+                <input
+                  type="checkbox"
+                  checked={unusedOnly}
+                  onChange={(event) => setUnusedOnly(event.target.checked)}
+                />
+                <span>Unused only</span>
+              </label>
               <button
                 className="button"
                 type="button"
-                disabled={runner.busy || !workspaceId || !datasetId}
-                onClick={() => void run()}
+                disabled={!result || !rows.some((row) => usageGroups(row).length)}
+                onClick={() => setExpanded(new Set(rows.map((row) => rowKey(row, tab))))}
               >
-                <Play size={14} /> {runner.busy ? "Analyzing..." : "Analyze now"}
+                Expand
+              </button>
+              <button
+                className="button"
+                type="button"
+                disabled={!expanded.size}
+                onClick={() => setExpanded(new Set())}
+              >
+                Collapse
               </button>
               <button
                 className="button"
@@ -757,58 +900,26 @@ export function AnalysisView() {
                 disabled={!result}
                 onClick={() => void exportTab()}
               >
-                <Download size={14} /> Export current tab
+                Export Result
               </button>
-              {runner.busy ? (
-                <button className="button" type="button" onClick={() => void runner.cancel()}>
-                  <XCircle size={14} /> Cancel
-                </button>
-              ) : null}
             </div>
-            {datasets.error ? <p className="error-text">{errorText(datasets.error)}</p> : null}
-            {snapshot.error ? <p className="error-text">{errorText(snapshot.error)}</p> : null}
-          </article>
 
-          {runner.jobId || runner.snapshot ? (
-            <article className="card card-wide">
-              <div className="card-head">
-                <RefreshCw size={16} /> Job
-              </div>
-              <p className="status-text">
-                {runner.snapshot?.status || (runner.busy ? "running" : "starting")}
-                {runner.jobId ? ` · ${runner.jobId}` : ""}
-              </p>
-              {runner.error ? <p className="error-text">{runner.error}</p> : null}
-              <div className="job-log">
-                {runner.logs.slice(-8).map((line, index) => (
-                  <div key={`${index}-${line}`}>{line}</div>
-                ))}
-                {!runner.logs.length ? <span className="muted">Waiting for logs...</span> : null}
-              </div>
-            </article>
-          ) : null}
-
-          {result && totals ? (
-            <>
-              <article className="card card-wide">
-                <div className="card-head">
-                  <BarChart3 size={16} /> Result summary
-                </div>
-                <div className="stats-row">
-                  <Stat label="Model size" value={new Intl.NumberFormat("en-US").format(totals.model_bytes || 0) + " B"} />
-                  <Stat label="Columns" value={totals.columns ?? 0} />
-                  <Stat label="Measures" value={totals.measures ?? 0} />
-                  <Stat label="Tables" value={totals.tables ?? 0} />
-                  <Stat label="Unused columns" value={totals.unused_columns ?? 0} tone="warn" />
-                  <Stat label="Unused measures" value={totals.unused_measures ?? 0} tone="warn" />
-                  <Stat label="Reports" value={`${totals.reports_scanned ?? 0}/${totals.reports ?? 0}`} />
-                  <Stat label="Health" value={healthCount} tone={healthCount ? "warn" : "ok"} />
-                  <Stat label="Best practice" value={bestPracticeScore ?? "-"} />
-                </div>
-                <p className="helper">
-                  {result.dataset.workspace_name} / {result.dataset.name} ·{" "}
-                  {result.coverage} · {result.analyzed_at}
+            {!result ? (
+              <div className="analysis-empty">
+                <span className="analysis-empty-icon">
+                  <BarChart3 size={20} />
+                </span>
+                <strong>No analysis results yet</strong>
+                <p>
+                  Choose a workspace and semantic model, then press{" "}
+                  <button className="button-link" type="button" onClick={() => void run()}>
+                    Analyze now
+                  </button>
+                  .
                 </p>
+              </div>
+            ) : (
+              <>
                 {!result.coverage_complete ? (
                   <p className="error-text">
                     Coverage is incomplete. Objects without references remain
@@ -817,50 +928,11 @@ export function AnalysisView() {
                 ) : null}
                 {result.messages.length ? (
                   <ul className="warning-list">
-                    {result.messages.slice(0, 6).map((message) => (
+                    {result.messages.slice(0, 4).map((message) => (
                       <li key={message}>{message}</li>
                     ))}
                   </ul>
                 ) : null}
-              </article>
-
-              <article className="card card-wide">
-                <div className="card-head">
-                  <BarChart3 size={16} /> Details
-                </div>
-                <div className="analysis-tabs">
-                  {TABS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`tab-button${tab === item.id ? " is-active" : ""}`}
-                      onClick={() => {
-                        setTab(item.id);
-                        setQuery("");
-                        setExpanded(new Set());
-                        setMenu(null);
-                      }}
-                    >
-                      {item.label}
-                      <span className="tab-count">
-                        {rowsFor(result, item.id).length}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className="filter-row">
-                  <label className="field grow">
-                    <span>Search items</span>
-                    <span className="search-field">
-                      <Search size={13} />
-                      <input
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Name, type, table, status"
-                      />
-                    </span>
-                  </label>
-                </div>
                 <DataTable
                   rows={rows}
                   columns={config.columns}
@@ -871,10 +943,18 @@ export function AnalysisView() {
                   onMenu={openMenu}
                   interactive={supportsItems}
                 />
-                <p className="helper">{rows.length} row(s) shown.</p>
-              </article>
-            </>
-          ) : null}
+              </>
+            )}
+
+            <div className="result-foot">
+              <span>
+                {result
+                  ? `${result.dataset.workspace_name} / ${result.dataset.name}`
+                  : "Not analyzed yet"}
+              </span>
+              <span>Read-only mode - no changes to the model</span>
+            </div>
+          </article>
         </div>
       ) : null}
 

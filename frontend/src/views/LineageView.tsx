@@ -375,7 +375,10 @@ export function LineageView() {
       <header className="view-header">
         <div>
           <h2>Lineage</h2>
-          <p>Two-way lineage from the local catalog database.</p>
+          <p>
+            Trace an item's origin and impact: reports, semantic models, tables,
+            measures, down to dataflows.
+          </p>
         </div>
         <div className="card-actions">
           <button className="button" type="button" disabled={!rootId} onClick={() => void exportCsv()}>

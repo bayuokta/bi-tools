@@ -1,4 +1,3 @@
-import { Moon, Sun } from "lucide-react";
 import { Suspense, lazy } from "react";
 
 import { ConsoleDock } from "../components/ConsoleDock";
@@ -36,7 +35,7 @@ const LineageView = lazy(() =>
 
 const TITLES: Record<View, string> = {
   system: "System",
-  analysis: "Analysis",
+  analysis: "Model analysis",
   compare: "Compare model",
   partitions: "Partitions",
   tsd: "Generate TSD",
@@ -51,35 +50,12 @@ function ViewFallback() {
 
 export function AppShell() {
   const view = useAppStore((state) => state.view);
-  const theme = useAppStore((state) => state.theme);
-  const setTheme = useAppStore((state) => state.setTheme);
 
   return (
     <div className="app-shell">
       <Sidebar />
       <div className="workspace">
-        <header className="topbar">
-          <div className="topbar-title">
-            <span className="section-label">BI Tools</span>
-            <h1>{TITLES[view]}</h1>
-          </div>
-          <div className="topbar-actions">
-            <a className="text-link" href="/">
-              Legacy UI
-            </a>
-            <button
-              className="icon-button"
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            >
-              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-            <span className="app-badge">React preview</span>
-          </div>
-        </header>
-        <main className="view-scroll">
+        <main className="view-scroll" data-view={view}>
           <Suspense fallback={<ViewFallback />}>
             {view === "system" ? (
               <SystemView />

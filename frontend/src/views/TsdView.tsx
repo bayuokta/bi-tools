@@ -293,7 +293,10 @@ export function TsdView() {
       <header className="view-header">
         <div>
           <h2>Generate TSD</h2>
-          <p>Extract metadata and render the TSD document.</p>
+          <p>
+            One run extracts the report and semantic model metadata, captures
+            screenshots when available, and renders the TSD document.
+          </p>
         </div>
         <button
           className="button"

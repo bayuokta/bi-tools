@@ -25,8 +25,8 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      view: "system",
-      theme: "dark",
+      view: "analysis",
+      theme: "light",
       sidebarCollapsed: false,
       setView: (view) => set({ view }),
       setTheme: (theme) => set({ theme }),

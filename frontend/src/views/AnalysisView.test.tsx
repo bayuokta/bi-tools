@@ -118,10 +118,12 @@ describe("AnalysisView", () => {
     renderAnalysis();
 
     expect(
-      await screen.findByRole("heading", { name: "Analysis" }),
+      await screen.findByRole("heading", { name: "Semantic model analysis" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("Demo (11111111)")).toBeInTheDocument();
-    expect(screen.getByText("Include report usage")).toBeInTheDocument();
+    expect(
+      screen.getByText("Include report usage (pages, visuals, filters)"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Analyze now" }),
     ).toBeInTheDocument();

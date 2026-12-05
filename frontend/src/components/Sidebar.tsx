@@ -1,16 +1,18 @@
+import { useQuery } from "@tanstack/react-query";
 import {
-  Activity,
   Archive,
   BarChart3,
+  ChartLine,
   FileText,
   GitCompare,
   Layers,
-  Menu,
   Network,
+  PanelLeftClose,
   Settings,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { fetchSystemState } from "../api/endpoints";
 import { useAppStore, type View } from "../state/app";
 
 interface NavItem {
@@ -19,56 +21,78 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-const NAV: NavItem[] = [
-  { view: "system", label: "System", icon: Activity },
-  { view: "analysis", label: "Analysis", icon: BarChart3 },
+const TOOLS: NavItem[] = [
+  { view: "analysis", label: "Model analysis", icon: BarChart3 },
   { view: "compare", label: "Compare model", icon: GitCompare },
   { view: "partitions", label: "Partitions", icon: Layers },
   { view: "tsd", label: "Generate TSD", icon: FileText },
   { view: "lineage", label: "Lineage", icon: Network },
   { view: "backup", label: "Backup and Restore", icon: Archive },
-  { view: "settings", label: "Settings", icon: Settings },
 ];
+
+const SYSTEM: NavItem[] = [{ view: "settings", label: "Settings", icon: Settings }];
 
 export function Sidebar() {
   const view = useAppStore((state) => state.view);
   const collapsed = useAppStore((state) => state.sidebarCollapsed);
   const setView = useAppStore((state) => state.setView);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
+  const system = useQuery({ queryKey: ["system-state"], queryFn: fetchSystemState });
+  const version = system.data?.version ?? "0.15.0";
+
+  const renderItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = view === item.view;
+    return (
+      <button
+        key={item.view}
+        type="button"
+        className="nav-item"
+        onClick={() => setView(item.view)}
+        title={collapsed ? item.label : undefined}
+        aria-current={active ? "page" : undefined}
+      >
+        <Icon size={17} />
+        {!collapsed ? <span className="label">{item.label}</span> : null}
+      </button>
+    );
+  };
 
   return (
     <aside className={`sidebar${collapsed ? " is-collapsed" : ""}`}>
-      <div className="sidebar-brand">
-        <span className="brand-mark">BI</span>
-        {!collapsed ? <span className="brand-name">BI Tools</span> : null}
+      <div className="side-brand">
+        <span className="logo" aria-hidden="true">
+          <ChartLine size={19} />
+        </span>
+        <div className="text">
+          {!collapsed ? (
+            <>
+              <div className="side-brand-name">Metadata Tools</div>
+              <div className="side-brand-sub">Power BI · {version}</div>
+            </>
+          ) : null}
+        </div>
       </div>
-      <nav className="sidebar-nav" aria-label="Main navigation">
-        {NAV.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.view}
-              type="button"
-              className={`nav-item${view === item.view ? " is-active" : ""}`}
-              onClick={() => setView(item.view)}
-              title={collapsed ? item.label : undefined}
-              aria-current={view === item.view ? "page" : undefined}
-            >
-              <Icon size={16} />
-              {!collapsed ? <span>{item.label}</span> : null}
-            </button>
-          );
-        })}
+      <nav className="side-nav" aria-label="Application sections">
+        {!collapsed ? <div className="nav-label">Tools</div> : null}
+        {TOOLS.map(renderItem)}
+        {!collapsed ? <div className="nav-label">System</div> : null}
+        {SYSTEM.map(renderItem)}
+        <button
+          className="nav-item nav-toggle"
+          type="button"
+          onClick={toggleSidebar}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <PanelLeftClose size={17} />
+          {!collapsed ? <span className="label">Collapse sidebar</span> : null}
+        </button>
       </nav>
-      <button
-        className="sidebar-toggle"
-        type="button"
-        onClick={toggleSidebar}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        <Menu size={16} />
-      </button>
+      <div className="side-foot">
+        {!collapsed ? <div className="side-meta">Version {version}</div> : null}
+      </div>
     </aside>
   );
 }
