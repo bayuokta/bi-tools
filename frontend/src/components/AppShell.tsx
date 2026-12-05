@@ -7,6 +7,7 @@ import { useAppStore, type View } from "../state/app";
 import { PlaceholderView } from "../views/PlaceholderView";
 import { SettingsView } from "../views/SettingsView";
 import { SystemView } from "../views/SystemView";
+import { BackupView } from "../views/BackupView";
 
 const TITLES: Record<View, string> = {
   system: "System",
@@ -54,6 +55,8 @@ export function AppShell() {
             <SystemView />
           ) : view === "settings" ? (
             <SettingsView />
+          ) : view === "backup" ? (
+            <BackupView />
           ) : (
             <PlaceholderView title={TITLES[view]} />
           )}

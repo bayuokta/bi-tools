@@ -1,5 +1,7 @@
 import { api } from "./client";
 import type {
+  BackupItems,
+  BackupState,
   CatalogStatus,
   Health,
   JobsResponse,
@@ -91,6 +93,27 @@ export function saveExtraction(
 
 export function fetchJobs(): Promise<JobsResponse> {
   return api.get<JobsResponse>("/api/jobs");
+}
+
+export function fetchBackupState(folder = ""): Promise<BackupState> {
+  const query = folder ? `?folder=${encodeURIComponent(folder)}` : "";
+  return api.get<BackupState>(`/api/backup/state${query}`);
+}
+
+export function fetchBackupItems(workspaceId: string): Promise<BackupItems> {
+  return api.get<BackupItems>(
+    `/api/backup/workspaces/${encodeURIComponent(workspaceId)}/items`,
+  );
+}
+
+export function runBackup(payload: {
+  workspace_id: string;
+  workspace_name: string;
+  items: BackupItems["items"];
+  folder: string;
+  prefix: string;
+}): Promise<{ job_id: string }> {
+  return api.post<{ job_id: string }>("/api/backup/run", payload);
 }
 
 export function shutdownServer(): Promise<{ status: string }> {

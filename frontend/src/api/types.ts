@@ -109,3 +109,49 @@ export interface JobSnapshot {
 export interface JobsResponse {
   jobs: JobSnapshot[];
 }
+
+export interface BackupWorkspace {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface BackupItemOption {
+  kind: "model" | "report" | string;
+  id: string;
+  name: string;
+  dataset_id?: string;
+  report_type?: string;
+  report_format?: string;
+  type?: string;
+}
+
+export interface BackupItems {
+  workspace_id: string;
+  models: BackupItemOption[];
+  reports: BackupItemOption[];
+  items: BackupItemOption[];
+}
+
+export interface BackupHistoryRow {
+  run: string;
+  path: string;
+  finished_at: string;
+  items: number;
+  ok: number;
+  failed: number;
+  skipped: number;
+  size: number;
+  workspace: string;
+}
+
+export interface BackupState {
+  mode: string;
+  version: string;
+  workspaces: BackupWorkspace[];
+  hint: string;
+  folder: string;
+  prefix: string;
+  history: BackupHistoryRow[];
+  files: unknown[];
+}

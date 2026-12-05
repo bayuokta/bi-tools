@@ -51,6 +51,7 @@ dipakai di `/next/` dan akan diarahkan ke `/next/` tanpa token.
 - Shell, sidebar, tema, toast.
 - System overview dengan data asli + daftar job terakhir.
 - Settings: account, shared database, RLS, path database, UI preferences, extraction defaults, stop server.
+- Backup and Restore: workspace/items, folder/prefix, job backup live (SSE + polling fallback), history.
 - Console log SSE, copy, auto-scroll, Verbose.
 - Halaman lain masih placeholder.
 - Build `frontend/dist` tidak di-commit.
