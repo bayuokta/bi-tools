@@ -27,6 +27,12 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       - name: Instal dependensi build
         run: |
           python -m pip install --upgrade pip
@@ -66,6 +72,12 @@ jobs:
       - name: Uji
         run: python -m unittest discover -s tests -t .
 
+      - name: Build frontend React
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
       - name: Wheel bitools-sync
         shell: pwsh
         run: |
@@ -92,6 +104,7 @@ jobs:
             "dist\BI Tools\bi-tools-cli.exe",
             "dist\BI Tools\web\index.html",
             "dist\BI Tools\web\app.js",
+            "dist\BI Tools\web-next\index.html",
             "dist\BI Tools\templates\tsd.template.html",
             "dist\BI Tools\libs\Microsoft.AnalysisServices.AdomdClient.dll"
           )

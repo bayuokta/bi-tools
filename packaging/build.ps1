@@ -57,6 +57,19 @@ if (-not $SkipTests) {
     }
 }
 
+# --- Build frontend React ------------------------------------------------
+Invoke-Step "Build frontend React" {
+    Push-Location (Join-Path $RepoRoot "frontend")
+    try {
+        node --version
+        npm ci
+        if ($LASTEXITCODE -ne 0) { throw "npm ci gagal" }
+        npm run build
+    } finally {
+        Pop-Location
+    }
+}
+
 # --- Build PyInstaller ---------------------------------------------------
 foreach ($path in @("build", "dist")) {
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
@@ -71,7 +84,7 @@ Invoke-Step "PyInstaller (spec onedir)" {
 }
 
 $appDir = Join-Path $RepoRoot "dist\BI Tools"
-foreach ($required in @("BI Tools.exe", "bi-tools-cli.exe", "web\index.html", "web\app.js", "templates\tsd.template.html", "libs")) {
+foreach ($required in @("BI Tools.exe", "bi-tools-cli.exe", "web\index.html", "web\app.js", "web-next\index.html", "templates\tsd.template.html", "libs")) {
     if (-not (Test-Path (Join-Path $appDir $required))) {
         throw "Hasil build tidak lengkap: dist\BI Tools\$required"
     }
