@@ -729,7 +729,7 @@ Aturan minimal:
 - Squash merge dan hapus branch setelah merge.
 - Tidak memakai branch `develop`; tambahkan hanya bila jumlah kontributor sudah banyak.
 - Tag rilis `v*` diproteksi agar tidak dipindah atau dihapus.
-- Untuk perubahan darurat, admin tetap bisa bypass proteksi.
+- Untuk keadaan darurat, admin dapat mengubah atau menonaktifkan ruleset sementara lewat pengaturan repositori.
 
 ## Paket dan rilis
 
