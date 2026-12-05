@@ -11,6 +11,7 @@ import { BackupView } from "../views/BackupView";
 import { CompareView } from "../views/CompareView";
 import { PartitionsView } from "../views/PartitionsView";
 import { TsdView } from "../views/TsdView";
+import { AnalysisView } from "../views/AnalysisView";
 
 const TITLES: Record<View, string> = {
   system: "System",
@@ -64,6 +65,8 @@ export function AppShell() {
             <PartitionsView />
           ) : view === "compare" ? (
             <CompareView />
+          ) : view === "analysis" ? (
+            <AnalysisView />
           ) : view === "tsd" ? (
             <TsdView />
           ) : (
