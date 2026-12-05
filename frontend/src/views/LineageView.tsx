@@ -36,6 +36,7 @@ import type {
   LineageNodePayload,
 } from "../api/types";
 import { toast } from "../state/toast";
+import { formatDateTime } from "../utils/format";
 
 const NODE_W = 190;
 const NODE_H = 66;
@@ -225,21 +226,6 @@ function detailText(value: unknown): string {
   return String(value);
 }
 
-function formatTime(value: unknown): string {
-  const text = String(value ?? "").trim();
-  if (!text) return "-";
-  const iso = /[zZ]|[+-]\d{2}:\d{2}$/.test(text) ? text : `${text}Z`;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return text;
-  return date.toLocaleString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function NodeDetails({ node }: { node: LineageGraphNode }) {
   const payload = node.payload as Record<string, unknown>;
   const rows: Array<[string, string]> = [
@@ -248,7 +234,7 @@ function NodeDetails({ node }: { node: LineageGraphNode }) {
     ["Workspace", node.workspace || "-"],
     ["Owner", detailText(payload.owner)],
     ["Endorsement", detailText(payload.endorsement)],
-    ["Last modified", formatTime(payload.last_modified_at)],
+    ["Last modified", formatDateTime(payload.last_modified_at)],
     ["Active", Number(payload.is_active) === 1 ? "Yes" : "No"],
     ["Source", detailText(payload.datasource_type)],
     ["Server", detailText(payload.server)],
