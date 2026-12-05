@@ -26,10 +26,12 @@ import { AnalysisItemDialog } from "./AnalysisItemDialog";
 import { AnalysisPreviewDialog } from "./AnalysisPreviewDialog";
 import { AnalysisTable } from "./AnalysisTable";
 import {
+  daxRows,
   itemKind,
   itemLabel,
   itemName,
   itemTable,
+  roleRows,
   rowKey,
   usageGroups,
 } from "./analysis-utils";
@@ -104,48 +106,46 @@ const TABS: TabConfig[] = [
     id: "relationships",
     label: "Relationships",
     columns: [
-      { key: "label", label: "Name" },
-      { key: "type", label: "Type" },
-      { key: "cross", label: "Cross filter" },
-      { key: "cardinality", label: "Cardinality" },
-      { key: "status", label: "Status" },
-      { key: "auto", label: "Auto created" },
-      { key: "used", label: "DAX uses", num: true },
-      { key: "from_table", label: "From table" },
-      { key: "from_column", label: "From column" },
-      { key: "to_table", label: "To table" },
-      { key: "to_column", label: "To column" },
+      { key: "label", label: "Name", width: "28%" },
+      { key: "is_active", label: "Is active", width: "7%" },
+      { key: "cross", label: "Cross filter", width: "7%" },
+      { key: "cardinality", label: "Cardinality", width: "7%" },
+      { key: "status", label: "Status", width: "9%" },
+      { key: "auto", label: "Auto created", width: "7%" },
+      { key: "used", label: "DAX uses", num: true, width: "6%" },
+      { key: "from_column", label: "From column", width: "12%" },
+      { key: "to_column", label: "To column", width: "17%" },
     ],
   },
   {
     id: "report",
     label: "Report results",
     columns: [
-      { key: "report_name", label: "Report" },
-      { key: "workspace_name", label: "Workspace" },
-      { key: "report_type", label: "Type" },
-      { key: "format", label: "Format" },
-      { key: "status", label: "Status" },
-      { key: "page_count", label: "Pages", num: true },
-      { key: "visual_count", label: "Visuals", num: true },
-      { key: "broken_visuals", label: "Broken", num: true },
-      { key: "practice_score", label: "Practice score", num: true },
-      { key: "health_score", label: "Health score", num: true },
+      { key: "report_name", label: "Name", width: "24%" },
+      { key: "report_type", label: "Type", width: "10%" },
+      { key: "workspace_name", label: "Source", width: "16%" },
+      { key: "visual_count", label: "Visuals", num: true, width: "7%" },
+      { key: "broken_visuals", label: "Broken visuals", num: true, width: "8%" },
+      { key: "views", label: "Views", width: "6%" },
+      { key: "page_count", label: "Pages", num: true, width: "6%" },
+      { key: "theme", label: "Theme", width: "10%" },
+      { key: "practice_score", label: "Practice score", num: true, width: "9%" },
     ],
   },
   {
     id: "dax",
     label: "DAX expressions",
     columns: [
-      { key: "name", label: "Name" },
-      { key: "table", label: "Table" },
-      { key: "type", label: "Type" },
-      { key: "has_error", label: "Has error" },
-      { key: "uses", label: "Uses", num: true },
-      { key: "format_string", label: "Format string" },
-      { key: "display_folder", label: "Display folder" },
-      { key: "description", label: "Description" },
-      { key: "lineage_tag", label: "Lineage tag" },
+      { key: "name", label: "Name", width: "15%" },
+      { key: "table", label: "Table", width: "8%" },
+      { key: "type", label: "Type", width: "10%" },
+      { key: "has_error", label: "Has error", width: "6%" },
+      { key: "violations", label: "Best practices violations", num: true, width: "7%" },
+      { key: "source", label: "Source", width: "12%" },
+      { key: "source_type", label: "Source type", width: "8%" },
+      { key: "lineage_tag", label: "Lineage tag", width: "13%" },
+      { key: "display_folder", label: "Display folder", width: "7%" },
+      { key: "description", label: "Description", width: "14%" },
     ],
   },
   {
@@ -162,47 +162,50 @@ const TABS: TabConfig[] = [
     id: "unloaded",
     label: "Unloaded M queries",
     columns: [
-      { key: "name", label: "Name" },
-      { key: "kind", label: "Type" },
-      { key: "source", label: "Source" },
-      { key: "status", label: "Status" },
-      { key: "uses", label: "Uses", num: true },
+      { key: "name", label: "Name", width: "40%" },
+      { key: "kind", label: "Type", width: "14%" },
+      { key: "source", label: "Source", width: "24%" },
+      { key: "status", label: "Status", width: "14%" },
+      { key: "uses", label: "# of uses", num: true, width: "8%" },
     ],
   },
   {
     id: "health",
     label: "Health",
     columns: [
-      { key: "severity", label: "Severity" },
-      { key: "area", label: "Area" },
-      { key: "rule", label: "Rule" },
-      { key: "object", label: "Object" },
-      { key: "detail", label: "Detail" },
-      { key: "size_bytes", label: "Size", num: true },
+      { key: "severity", label: "Severity", width: "9%" },
+      { key: "area", label: "Area", width: "8%" },
+      { key: "rule", label: "Rule", width: "16%" },
+      { key: "object", label: "Object", width: "28%" },
+      { key: "detail", label: "Detail", width: "31%" },
+      { key: "size_bytes", label: "Size", num: true, width: "8%" },
     ],
   },
   {
     id: "bestpractice",
     label: "Best practice",
     columns: [
-      { key: "rule_name", label: "Rule" },
-      { key: "rule_score", label: "Score", num: true },
-      { key: "severity", label: "Severity", num: true },
-      { key: "object", label: "Object" },
+      { key: "rule_name", label: "Rule", width: "38%" },
+      { key: "rule_score", label: "Violation Score", num: true, width: "12%" },
+      { key: "severity", label: "Severity", num: true, width: "10%" },
+      { key: "object", label: "Object", width: "40%" },
     ],
   },
   {
     id: "roles",
     label: "Roles",
     columns: [
-      { key: "role", label: "Role" },
-      { key: "type", label: "Type" },
-      { key: "name", label: "Member / object" },
-      { key: "table", label: "Table" },
-      { key: "member_type", label: "Member type" },
-      { key: "provider", label: "Provider" },
-      { key: "permission", label: "Permission" },
-      { key: "expression", label: "Expression" },
+      { key: "name", label: "Name", width: "24%" },
+      { key: "type", label: "Type", width: "7%" },
+      { key: "table", label: "Table / page", width: "9%" },
+      { key: "source", label: "Source", width: "6%" },
+      { key: "data_type", label: "Data type", width: "7%" },
+      { key: "size", label: "Size", num: true, width: "7%" },
+      { key: "status", label: "Status", width: "13%" },
+      { key: "uses", label: "Uses", num: true, width: "7%" },
+      { key: "format_string", label: "Format string", width: "8%" },
+      { key: "has_error", label: "Has error", width: "5%" },
+      { key: "display_folder", label: "Display folder", width: "7%" },
     ],
   },
 ];
@@ -231,14 +234,131 @@ const TYPE_FILTERS: Array<[string, string]> = [
   ["functions", "Functions"],
 ];
 
+const TAB_META: Record<
+  TabId,
+  { placeholder: string; filters: Array<[string, string]>; unused: boolean }
+> = {
+  all: {
+    placeholder: "Column, measure, or table name",
+    filters: TYPE_FILTERS,
+    unused: true,
+  },
+  tables: {
+    placeholder: "Table, column, or measure name",
+    filters: [
+      ["all", "All types"],
+      ["columns", "Columns"],
+      ["measures", "Measure"],
+    ],
+    unused: true,
+  },
+  relationships: {
+    placeholder: "Relationship or column name",
+    filters: [
+      ["all", "All statuses"],
+      ["active", "Active"],
+      ["inactive", "Inactive"],
+    ],
+    unused: false,
+  },
+  roles: {
+    placeholder: "Role or member name",
+    filters: [
+      ["all", "All types"],
+      ["Role", "Role"],
+      ["Member", "Member"],
+    ],
+    unused: false,
+  },
+  report: {
+    placeholder: "Report, page, or workspace name",
+    filters: [
+      ["all", "All statuses"],
+      ["used", "Used"],
+      ["unused", "Unused"],
+    ],
+    unused: false,
+  },
+  dax: {
+    placeholder: "Measure, calculated column/table, function, or DAX expression",
+    filters: [
+      ["all", "All types"],
+      ["Measure", "Measure"],
+      ["Calculated Column", "Calculated Column"],
+      ["Calculated Table", "Calculated Table"],
+      ["Field param. table", "Field param. table"],
+      ["User-defined function", "User-defined function"],
+    ],
+    unused: false,
+  },
+  m: {
+    placeholder: "Table, M query, parameter, or expression",
+    filters: [
+      ["all", "All types"],
+      ["Table", "Table"],
+      ["M Query", "M Query"],
+      ["M Parameter", "M Parameter"],
+      ["M Function", "M Function"],
+    ],
+    unused: false,
+  },
+  unloaded: {
+    placeholder: "Unloaded query or parameter",
+    filters: [
+      ["all", "All types"],
+      ["M Query", "M Query"],
+      ["M Parameter", "M Parameter"],
+      ["M Function", "M Function"],
+    ],
+    unused: false,
+  },
+  health: {
+    placeholder: "Rule, object, or report name",
+    filters: [
+      ["all", "All severities"],
+      ["critical", "Critical"],
+      ["warning", "Warning"],
+      ["info", "Info"],
+    ],
+    unused: false,
+  },
+  bestpractice: {
+    placeholder: "Rule, object, or category",
+    filters: [
+      ["all", "All categories"],
+      ["Performance", "Performance"],
+      ["DAX Expressions", "DAX Expressions"],
+      ["Error Prevention", "Error Prevention"],
+      ["Maintenance", "Maintenance"],
+      ["Formatting", "Formatting"],
+      ["Naming Conventions", "Naming Conventions"],
+    ],
+    unused: false,
+  },
+};
+
 function matchesTypeFilter(row: AnalysisRow, filter: string): boolean {
   if (filter === "all") return true;
-  const type = String(row.type ?? "").toLowerCase();
-  if (filter === "columns") return type.includes("column");
-  if (filter === "measures") return type.includes("measure");
-  if (filter === "hierarchies") return type === "hierarchy";
-  if (filter === "functions") return type.includes("function");
-  return true;
+  if (filter === "active") return Boolean(row.is_active);
+  if (filter === "inactive") return !row.is_active;
+  if (filter === "critical" || filter === "warning" || filter === "info") {
+    return String(row.severity ?? "") === filter;
+  }
+  if (filter === "used" || filter === "unused") {
+    const status = String(row.status ?? "").toLowerCase();
+    const unused = status === "unused";
+    return filter === "unused" ? unused : !unused;
+  }
+  if (
+    ["Performance", "DAX Expressions", "Error Prevention", "Maintenance", "Formatting", "Naming Conventions"].includes(
+      filter,
+    )
+  ) {
+    const category = String(row.category ?? "");
+    return category === filter || String(row.rule_name ?? "").includes(`[${filter}]`);
+  }
+  const type = String(row.type ?? row.kind ?? "").toLowerCase();
+  return type.includes(filter.toLowerCase());
 }
 
 function errorText(error: unknown): string {
@@ -248,27 +368,47 @@ function errorText(error: unknown): string {
 function rowsFor(result: AnalysisResult, tab: TabId): AnalysisRow[] {
   switch (tab) {
     case "tables":
-      return result.tables;
+      return result.tables.map((row) => ({
+        ...row,
+        __key: `table:${String(row.name ?? "")}`,
+      }));
     case "relationships":
-      return result.relationships;
+      return result.relationships.map((row) => ({
+        ...row,
+        __key: `relationship:${String(
+          row.relationship_id ?? row.name ?? row.label ?? "",
+        )}`,
+      }));
     case "report":
-      return result.reports;
+      return result.reports.map((row) => ({
+        ...row,
+        __key: `report:${String(row.report_id ?? row.report_name ?? "")}`,
+      }));
     case "dax":
-      return [
-        ...result.measures,
-        ...result.columns.filter((row) => Boolean(row.is_calculated)),
-        ...result.functions,
-      ];
+      return daxRows(result);
     case "m":
-      return result.m_queries;
+      return result.m_queries.map((row, index) => ({
+        ...row,
+        __key: `m:${String(row.entry_key ?? `${row.kind}:${row.name}:${index}`)}`,
+      }));
     case "unloaded":
-      return result.unloaded_queries;
+      return result.unloaded_queries.map((row, index) => ({
+        ...row,
+        __key: `unloaded:${String(row.name ?? index)}`,
+        kind: String(row.type ?? row.kind ?? ""),
+      }));
     case "health":
-      return result.health.items;
+      return result.health.items.map((row, index) => ({
+        ...row,
+        __key: `health:${String(row.id ?? index)}`,
+      }));
     case "bestpractice":
-      return result.best_practice.items;
+      return result.best_practice.items.map((row, index) => ({
+        ...row,
+        __key: `bp:${String(row.rule_id ?? "")}:${String(row.object ?? index)}`,
+      }));
     case "roles":
-      return result.roles;
+      return roleRows(result);
     default:
       return [
         ...result.columns,
@@ -404,6 +544,7 @@ export function AnalysisView() {
   }, [runner.jobId, runner.snapshot?.result, runner.snapshot?.status]);
 
   const config = TABS.find((item) => item.id === tab) ?? TABS[0];
+  const meta = TAB_META[tab];
   const rows = useMemo(() => {
     if (!result) return [];
     let all = rowsFor(result, tab);
@@ -701,15 +842,18 @@ export function AnalysisView() {
           </div>
 
           <article className="card card-wide result-panel">
-            <div className="analysis-tabs">
+            <div className="analysis-tabs" role="tablist" aria-label="Semantic model analysis tabs">
               {TAB_LIST.map((item) => (
                 <button
                   key={item.id}
                   type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
                   className={`tab-button${tab === item.id ? " is-active" : ""}`}
                   onClick={() => {
                     setTab(item.id);
                     setQuery("");
+                    setTypeFilter("all");
                     setExpanded(new Set());
                     setMenu(null);
                   }}
@@ -729,7 +873,7 @@ export function AnalysisView() {
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Column, measure, or table name"
+                    placeholder={meta.placeholder}
                   />
                 </span>
               </label>
@@ -743,25 +887,27 @@ export function AnalysisView() {
                     void saveAnalysisPreferences({ object_filter: value });
                   }}
                 >
-                  {TYPE_FILTERS.map(([value, label]) => (
+                  {meta.filters.map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
                   ))}
                 </Select>
               </label>
-              <label className="check result-unused">
-                <input
-                  type="checkbox"
-                  checked={unusedOnly}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setUnusedOnly(checked);
-                    void saveAnalysisPreferences({ unused_only: checked });
-                  }}
-                />
-                <span>Unused only</span>
-              </label>
+              {meta.unused ? (
+                <label className="check result-unused">
+                  <input
+                    type="checkbox"
+                    checked={unusedOnly}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setUnusedOnly(checked);
+                      void saveAnalysisPreferences({ unused_only: checked });
+                    }}
+                  />
+                  <span>Unused only</span>
+                </label>
+              ) : null}
               <button
                 className="button"
                 type="button"

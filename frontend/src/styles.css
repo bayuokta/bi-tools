@@ -2742,6 +2742,18 @@ body {
   color: var(--ok);
 }
 
+.status-chip.is-critical {
+  color: var(--danger);
+}
+
+.status-chip.is-info {
+  color: var(--text-2);
+}
+
+.analysis-code pre {
+  max-height: 300px;
+}
+
 .modal {
   position: fixed;
   top: 50%;

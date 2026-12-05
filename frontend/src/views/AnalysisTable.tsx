@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Circle,
   Columns2,
+  Copy,
   GitCompare,
   ListTree,
   MoreVertical,
@@ -41,7 +42,37 @@ interface DisplayGroup {
   row: AnalysisRow;
 }
 
-type DisplayRow = DisplayItem | DisplayGroup;
+interface DisplayCode {
+  kind: "code";
+  key: string;
+  code: string;
+  language: "dax" | "m";
+}
+
+type DisplayRow = DisplayItem | DisplayGroup | DisplayCode;
+
+function rowExpression(row: AnalysisRow, tab: string): string {
+  if (tab !== "dax" && tab !== "m" && tab !== "unloaded") return "";
+  const expression = row.expression;
+  return typeof expression === "string" ? expression : "";
+}
+
+function rowHasDetails(row: AnalysisRow, tab: string): boolean {
+  return usageGroups(row).length > 0 || Boolean(rowExpression(row, tab));
+}
+
+function sizeText(value: unknown): string {
+  const bytes = Number(value);
+  if (!bytes) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let size = bytes;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
 
 function valueText(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -73,8 +104,11 @@ function statusClass(status: unknown): string {
   const value = String(status ?? "").toLowerCase();
   if (value === "unused") return "is-unused";
   if (value === "needs review") return "is-review";
-  if (value === "must keep") return "is-keep";
-  if (value === "used") return "is-used";
+  if (value === "must keep" || value === "used") return "is-keep";
+  if (value === "active") return "is-keep";
+  if (value === "critical") return "is-critical";
+  if (value === "warning") return "is-review";
+  if (value === "info") return "is-info";
   return "";
 }
 
@@ -175,12 +209,12 @@ export function AnalysisTable({
       cell: (info) => {
         const row = info.row.original;
         if (column.key === firstKey) {
-          const groups = usageGroups(row);
+          const hasDetails = rowHasDetails(row, tab);
           const key = rowKey(row, tab);
           const isOpen = expanded.has(key);
           return (
             <span className="row-name">
-              {groups.length ? (
+              {hasDetails ? (
                 <button
                   className="row-toggle"
                   type="button"
@@ -221,15 +255,36 @@ export function AnalysisTable({
         if (column.key === "status" || column.key === "status_label") {
           return statusChip(info.getValue());
         }
+        if (column.key === "severity") {
+          return statusChip(info.getValue());
+        }
+        if (column.key === "is_active") {
+          return statusChip(row.is_active ? "Active" : "Inactive");
+        }
+        if (column.key === "from_column" || column.key === "to_column") {
+          const side = column.key === "from_column" ? "from" : "to";
+          const table = valueText(row[`${side}_table`]);
+          const name = valueText(row[column.key]);
+          return (
+            <span className="mono-trunc" title={`${table}[${name}]`}>
+              {table}[{name}]
+            </span>
+          );
+        }
         if (column.key === "source") {
           return valueText(info.getValue() || "Model");
         }
         if (column.key === "has_error") {
           const value = info.getValue();
-          return value === null || value === undefined ? "N/A" : value ? "Yes" : "No";
+          if (value === null || value === undefined) return "N/A";
+          if (typeof value === "boolean") return value ? "Yes" : "No";
+          return valueText(value);
         }
         if (column.key === "size") {
           return valueText(row.size);
+        }
+        if (column.key === "size_bytes") {
+          return sizeText(info.getValue());
         }
         return valueText(info.getValue());
       },
@@ -252,19 +307,33 @@ export function AnalysisTable({
     const output: DisplayRow[] = [];
     for (const row of tableRows) {
       output.push({ kind: "item", key: row.id, row: row.original });
-      if (expanded.has(row.id) && usageGroups(row.original).length) {
+      if (!expanded.has(row.id)) continue;
+      if (usageGroups(row.original).length) {
         output.push({ kind: "group", key: `${row.id}:groups`, row: row.original });
+      }
+      const expression = rowExpression(row.original, tab);
+      if (expression) {
+        output.push({
+          kind: "code",
+          key: `${row.id}:code`,
+          code: expression,
+          language: tab === "dax" ? "dax" : "m",
+        });
       }
     }
     return output;
-  }, [expanded, tableRows]);
+  }, [expanded, tableRows, tab]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: displayRows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) =>
-      displayRows[index]?.kind === "group" ? 190 : 33,
+    estimateSize: (index) => {
+      const item = displayRows[index];
+      if (item?.kind === "group") return 190;
+      if (item?.kind === "code") return 180;
+      return 33;
+    },
     overscan: 12,
     initialRect: { width: 1200, height: 430 },
   });
@@ -338,6 +407,34 @@ export function AnalysisTable({
                 >
                   <td colSpan={columns.length}>
                     <UsageGroups row={item.row} />
+                  </td>
+                </tr>
+              );
+            }
+            if (item.kind === "code") {
+              return (
+                <tr
+                  key={item.key}
+                  data-index={virtualRow.index}
+                  ref={virtualizer.measureElement}
+                  className="analysis-expand-row"
+                >
+                  <td colSpan={columns.length}>
+                    <div className={`code-cell analysis-code language-${item.language}`}>
+                      <pre>
+                        <code>{item.code}</code>
+                      </pre>
+                      <button
+                        className="copy-code"
+                        type="button"
+                        title="Copy expression"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(item.code);
+                        }}
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
