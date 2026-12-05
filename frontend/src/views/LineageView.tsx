@@ -10,8 +10,6 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  useEdgesState,
-  useNodesState,
   useReactFlow,
 } from "@xyflow/react";
 import type { Edge, Node, NodeProps, NodeTypes } from "@xyflow/react";
@@ -38,11 +36,10 @@ import type {
 } from "../api/types";
 import { toast } from "../state/toast";
 import { formatDateTime } from "../utils/format";
+import { layoutLineageGraph, type GraphLayout } from "../lineage/layout";
 
 const NODE_W = 190;
 const NODE_H = 66;
-const COL_GAP = 52;
-const ROW_GAP = 22;
 
 interface LineageData extends Record<string, unknown> {
   label: string;
@@ -82,29 +79,13 @@ function LineageCard({ data }: NodeProps<LineageFlowNode>) {
   );
 }
 
-function positions(nodes: LineageGraphNode[]): Map<string, { x: number; y: number }> {
-  if (!nodes.length) return new Map();
-  const cols = nodes.map((node) => Number(node.column || 0));
-  const rows = nodes.map((node) => Number(node.row || 0));
-  const minCol = Math.min(...cols);
-  const minRow = Math.min(...rows);
-  const result = new Map<string, { x: number; y: number }>();
-  for (const node of nodes) {
-    result.set(node.id, {
-      x: 40 + (Number(node.column || 0) - minCol) * (NODE_W + COL_GAP),
-      y: 34 + (Number(node.row || 0) - minRow) * (NODE_H + ROW_GAP),
-    });
-  }
-  return result;
-}
-
 function graphNodes(
   payload: LineageNodePayload,
+  layout: Map<string, { x: number; y: number }>,
   typeFilter: string,
   direction: string,
   onReroot: (nodeId: string) => void,
 ): LineageFlowNode[] {
-  const layout = positions(payload.graph.nodes);
   return payload.graph.nodes
     .filter((node) => !typeFilter || node.type === typeFilter)
     .map((node) => ({
@@ -183,11 +164,51 @@ function LineageCanvas({
   onSelect: (nodeId: string) => void;
   onReroot: (nodeId: string) => void;
 }) {
-  const initialNodes = graphNodes(payload, typeFilter, direction, onReroot);
-  const [nodes, , onNodesChange] = useNodesState<LineageFlowNode>(initialNodes);
-  const [edges, , onEdgesChange] = useEdgesState<Edge>(
-    graphEdges(payload, new Set(initialNodes.map((node) => node.id)), direction),
+  const [layout, setLayout] = useState<GraphLayout | null>(null);
+  const [layoutError, setLayoutError] = useState("");
+
+  const visibleNodes = useMemo(
+    () => payload.graph.nodes.filter((node) => !typeFilter || node.type === typeFilter),
+    [payload, typeFilter],
   );
+  const visibleIds = useMemo(
+    () => new Set(visibleNodes.map((node) => node.id)),
+    [visibleNodes],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLayout(null);
+    setLayoutError("");
+    const edges = payload.graph.edges.filter(
+      (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
+    );
+    void layoutLineageGraph(
+      visibleNodes.map((node) => ({
+        id: node.id,
+        side: node.side || "",
+        width: NODE_W,
+        height: NODE_H,
+      })),
+      edges.map((edge, index) => ({
+        id: `${edge.source}->${edge.target}:${index}`,
+        source: edge.source,
+        target: edge.target,
+      })),
+    )
+      .then((result) => {
+        if (!cancelled) setLayout(result);
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setLayoutError(cause instanceof Error ? cause.message : String(cause));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [payload, visibleIds, visibleNodes]);
+
   const graphKey = [
     payload.graph.root,
     typeFilter,
@@ -195,13 +216,30 @@ function LineageCanvas({
     payload.graph.nodes.map((node) => node.id).join("|"),
   ].join("::");
 
+  const nodes = useMemo(
+    () =>
+      layout
+        ? graphNodes(payload, layout.positions, typeFilter, direction, onReroot)
+        : [],
+    [layout, payload, typeFilter, direction, onReroot],
+  );
+  const edges = useMemo(
+    () => (layout ? graphEdges(payload, visibleIds, direction) : []),
+    [layout, payload, visibleIds, direction],
+  );
+
+  if (layoutError) {
+    return <p className="error-text">Layout failed: {layoutError}</p>;
+  }
+  if (!layout) {
+    return <p className="muted">Computing layout...</p>;
+  }
+
   return (
     <ReactFlow<LineageFlowNode, Edge>
       key={graphKey}
       nodes={nodes}
       edges={edges}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
       nodeTypes={nodeTypes}
       fitView
       fitViewOptions={{ padding: "8%" }}
