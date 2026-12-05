@@ -1,5 +1,7 @@
 import { api } from "./client";
 import type {
+  AnalysisResult,
+  AnalysisState,
   BackupItems,
   BackupState,
   CatalogStatus,
@@ -206,6 +208,29 @@ export function runTsdRebuild(
 
 export function tsdPreviewUrl(path: string): string {
   return `/api/tsd/preview?path=${encodeURIComponent(path)}`;
+}
+
+export function fetchAnalysisState(): Promise<AnalysisState> {
+  return api.get<AnalysisState>("/api/analysis/state");
+}
+
+export function fetchAnalysisSnapshot(
+  datasetId: string,
+): Promise<{ result: AnalysisResult | null }> {
+  return api.get<{ result: AnalysisResult | null }>(
+    `/api/analysis/snapshot?dataset_id=${encodeURIComponent(datasetId)}`,
+  );
+}
+
+export function runAnalysis(payload: Record<string, unknown>): Promise<{ job_id: string }> {
+  return api.post<{ job_id: string }>("/api/analysis/run", payload);
+}
+
+export function exportAnalysis(payload: {
+  dataset_id: string;
+  tab: string;
+}): Promise<{ path: string; size: number }> {
+  return api.post<{ path: string; size: number }>("/api/analysis/export", payload);
 }
 
 export function shutdownServer(): Promise<{ status: string }> {

@@ -538,6 +538,51 @@ code {
   color: var(--text);
 }
 
+.analysis-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.tab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.tab-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tab-button.is-active {
+  border-color: var(--border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-count {
+  color: var(--text-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-table th.num,
+.analysis-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .card-head-spacer {
   flex: 1;
 }

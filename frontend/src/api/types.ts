@@ -433,3 +433,53 @@ export interface TsdPipelineResult {
   tsd: TsdRunResult | null;
   tsd_error: string;
 }
+
+export type AnalysisRow = Record<string, unknown>;
+
+export interface AnalysisState {
+  database: string;
+  hint: string;
+  workspaces: CompareWorkspace[];
+  settings: Record<string, unknown>;
+  credentials_missing: string[];
+}
+
+export interface AnalysisResult {
+  dataset: {
+    id: string;
+    name: string;
+    workspace_id: string;
+    workspace_name: string;
+  };
+  analyzed_at: string;
+  method: string;
+  coverage: string;
+  coverage_complete: boolean;
+  reports_included: boolean;
+  totals: Record<string, number>;
+  counts: Record<string, Record<string, number>>;
+  columns: AnalysisRow[];
+  measures: AnalysisRow[];
+  hierarchies: AnalysisRow[];
+  functions: AnalysisRow[];
+  tables: AnalysisRow[];
+  relationships: AnalysisRow[];
+  roles: AnalysisRow[];
+  reports: AnalysisRow[];
+  m_queries: AnalysisRow[];
+  unloaded_queries: AnalysisRow[];
+  health: {
+    items: AnalysisRow[];
+    counts?: Record<string, number>;
+    practice?: Record<string, unknown>;
+  };
+  best_practice: {
+    items: AnalysisRow[];
+    score?: number;
+    verdict?: string;
+    rule_count?: number;
+    evaluated?: number;
+    not_evaluated?: number;
+  };
+  messages: string[];
+}
