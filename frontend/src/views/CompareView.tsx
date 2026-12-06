@@ -515,7 +515,8 @@ export function CompareView() {
                 ) : null}
               </article>
 
-              <article className={s("card card-wide")}>
+              <div className={s("compare-results card-wide")}>
+              <article className={s("card")}>
                 <div className={s("card-head")}>
                   <GitCompare size={16} /> Items
                 </div>
@@ -605,6 +606,7 @@ export function CompareView() {
                   <p className={s("muted")}>Select an item to see its diff.</p>
                 )}
               </article>
+              </div>
             </>
           ) : null}
         </div>
