@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
   FolderOpen,
-  Image,
   Play,
   RefreshCw,
   XCircle,
@@ -522,10 +521,13 @@ export function TsdView() {
             </div>
           </article>
 
-          <article className={s("card")}>
+          <article className={s("card card-wide")}>
             <div className={s("card-head")}>
-              <FileText size={16} /> Document options
+              <FileText size={16} /> Advanced options
             </div>
+            <div className={s("advanced-grid")}>
+            <section className={s("advanced-section")}>
+              <h4>Document options</h4>
             <label className={s("field")}>
               <span>Report name</span>
               <input value={reportName} onChange={(event) => setReportName(event.target.value)} />
@@ -552,12 +554,10 @@ export function TsdView() {
                 from a previous extraction.
               </p>
             ) : null}
-          </article>
+            </section>
 
-          <article className={s("card")}>
-            <div className={s("card-head")}>
-              <Image size={16} /> Screenshot options
-            </div>
+            <section className={s("advanced-section")}>
+              <h4>Screenshot options</h4>
             <label className={s("check")}>
               <input
                 type="checkbox"
@@ -596,12 +596,10 @@ export function TsdView() {
               <span>Include decorative visuals</span>
             </label>
             <p className={s("helper")}>Screenshots are available for Service reports only.</p>
-          </article>
+            </section>
 
-          <article className={s("card")}>
-            <div className={s("card-head")}>
-              <Image size={16} /> Row-level security
-            </div>
+            <section className={s("advanced-section")}>
+              <h4>Row-level security</h4>
             <label className={s("field")}>
               <span>Username</span>
               <input value={rlsUsername} onChange={(event) => setRlsUsername(event.target.value)} />
@@ -611,6 +609,8 @@ export function TsdView() {
               <input value={rlsRoles} onChange={(event) => setRlsRoles(event.target.value)} />
             </label>
             <p className={s("helper")}>Empty roles fall back to HO for TSD capture.</p>
+            </section>
+            </div>
           </article>
 
           <article className={s("card card-wide")}>

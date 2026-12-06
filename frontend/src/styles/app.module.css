@@ -2990,3 +2990,31 @@ tr:hover .row-menu-button,
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(18, 28, 45, 0.12);
 }
+
+.advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.advanced-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.advanced-section h4 {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1180px) {
+  .advanced-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
