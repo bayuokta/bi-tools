@@ -284,6 +284,58 @@ export function exportAnalysis(payload: {
   return api.post<{ path: string; size: number }>("/api/analysis/export", payload);
 }
 
+export function exportAnalysisObject(payload: {
+  dataset_id: string;
+  kind: string;
+  table: string;
+  name: string;
+  mode: string;
+}): Promise<{ path: string; bytes: number }> {
+  return api.post<{ path: string; bytes: number }>(
+    "/api/analysis/export/object",
+    payload,
+  );
+}
+
+export function exportAnalysisUses(payload: {
+  dataset_id: string;
+  kind: string;
+  table: string;
+  name: string;
+}): Promise<{ path: string; bytes: number }> {
+  return api.post<{ path: string; bytes: number }>(
+    "/api/analysis/export/uses",
+    payload,
+  );
+}
+
+export function exportAnalysisLineage(payload: {
+  dataset_id: string;
+  kind: string;
+  table: string;
+  name: string;
+  direction: string;
+  category: string;
+  format: "csv" | "json" | "all";
+}): Promise<{ paths: string[]; nodes: number; edges: number }> {
+  return api.post<{ paths: string[]; nodes: number; edges: number }>(
+    "/api/analysis/lineage/export",
+    payload,
+  );
+}
+
+export function exportAnalysisDependencies(payload: {
+  dataset_id: string;
+  kind: string;
+  table: string;
+  name: string;
+}): Promise<{ path: string; rows: number }> {
+  return api.post<{ path: string; rows: number }>(
+    "/api/analysis/dependencies/export",
+    payload,
+  );
+}
+
 export function fetchAnalysisDetails(payload: {
   dataset_id: string;
   kind: string;

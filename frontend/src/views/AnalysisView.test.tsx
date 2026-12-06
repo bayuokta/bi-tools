@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalysisResult, AnalysisState } from "../api/types";
@@ -235,7 +235,12 @@ describe("AnalysisView", () => {
     );
     fireEvent.click(await screen.findByRole("option", { name: "Demo model" }));
 
-    expect(await screen.findByRole("button", { name: "Customer" })).toBeInTheDocument();
+    const customer = await screen.findByRole("button", { name: "Customer" });
+    const customerRow = customer.closest("tr");
+    expect(customerRow?.className).toMatch(/is-unused/);
+    expect(
+      within(customerRow as HTMLElement).getByText("Unused").className,
+    ).toMatch(/status-chip/);
 
     fireEvent.click(screen.getByRole("button", { name: "Expand row" }));
     expect(await screen.findByText("Used in visuals")).toBeInTheDocument();
@@ -247,7 +252,7 @@ describe("AnalysisView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
     fireEvent.click(screen.getAllByLabelText("Row actions")[0]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Column lineage" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "View column lineage" }));
     expect(await screen.findByText(/Sales\[Customer\] · Lineage/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Outline" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Outline" }));

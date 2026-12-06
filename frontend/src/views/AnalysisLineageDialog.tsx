@@ -327,19 +327,23 @@ export function AnalysisLineageDialog({
   kind,
   table,
   name,
+  initialView = "graph",
+  initialCategory = "all",
   onClose,
 }: {
   datasetId: string;
   kind: AnalysisItemKind;
   table: string;
   name: string;
+  initialView?: "graph" | "outline";
+  initialCategory?: string;
   onClose: () => void;
 }) {
   const [direction, setDirection] = useState("both");
   const [depth, setDepth] = useState(4);
-  const [category, setCategory] = useState("all");
+  const [category, setCategory] = useState(initialCategory);
   const [outlineMode, setOutlineMode] = useState("compact");
-  const [view, setView] = useState<"graph" | "outline">("graph");
+  const [view, setView] = useState<"graph" | "outline">(initialView);
   const [selectedId, setSelectedId] = useState("");
 
   const query = useQuery({

@@ -114,13 +114,26 @@ function typeLabel(row: AnalysisRow, tab: string): string {
 
 function statusClass(status: unknown): string {
   const value = String(status ?? "").toLowerCase();
-  if (value === "unused") return "is-unused";
-  if (value === "needs review") return "is-review";
-  if (value === "must keep" || value === "used") return "is-keep";
-  if (value === "active") return "is-keep";
+  if (value === "unused" || value === "inactive") return "is-unused";
+  if (value === "needs review" || value === "warning" || value === "used by unused") {
+    return "is-review";
+  }
+  if (value === "must keep") return "is-accent";
+  if (value === "used" || value === "active") return "is-used";
   if (value === "critical") return "is-critical";
-  if (value === "warning") return "is-review";
   if (value === "info") return "is-info";
+  return "";
+}
+
+function rowClass(row: AnalysisRow, tab: string): string {
+  const value = String(row.status ?? row.status_label ?? "").toLowerCase();
+  if (value === "unused") return "is-unused";
+  if (
+    tab === "relationships" &&
+    (value === "used by unused" || value === "needs review")
+  ) {
+    return "is-review";
+  }
   return "";
 }
 
@@ -285,7 +298,9 @@ export function AnalysisTable({
           return statusChip(info.getValue());
         }
         if (column.key === "severity") {
-          return statusChip(info.getValue());
+          return tab === "health"
+            ? statusChip(info.getValue())
+            : valueText(info.getValue());
         }
         if (column.key === "is_active") {
           return statusChip(row.is_active ? "Active" : "Inactive");
@@ -361,7 +376,7 @@ export function AnalysisTable({
       const item = displayRows[index];
       if (item?.kind === "group") return 190;
       if (item?.kind === "code") return 180;
-      return 33;
+      return 36;
     },
     overscan: 12,
     initialRect: { width: 1200, height: 430 },
@@ -484,9 +499,7 @@ export function AnalysisTable({
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
                 className={s(
-                  statusClass(
-                    tableRow.original.status ?? tableRow.original.status_label,
-                  ),
+                  rowClass(tableRow.original, tab),
                   tableRow.original.tree_header ? "is-tree-header" : "",
                   tableRow.original.is_broken ? "is-broken" : "",
                 )}
@@ -498,7 +511,13 @@ export function AnalysisTable({
                 {tableRow.getVisibleCells().map((cell) => {
                   const config = columns.find((column) => column.key === cell.column.id);
                   return (
-                    <td key={cell.id} className={s(config?.num ? "num" : "")}>
+                    <td
+                      key={cell.id}
+                      className={s(
+                        config?.num ? "num" : "",
+                        config?.key === firstKey ? "name-cell" : "",
+                      )}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   );

@@ -81,7 +81,8 @@ test("source fields stack below 900px like the legacy form grid", async ({ page 
     );
   });
   expect(fieldWidths[0]).toBeGreaterThan(400);
-  expect(fieldWidths[0]).toBeGreaterThan(fieldWidths[1]);
+  expect(fieldWidths[1]).toBeGreaterThan(400);
+  expect(Math.abs(fieldWidths[0] - fieldWidths[1])).toBeLessThanOrEqual(1);
 });
 
 const VIEWS: Array<[string, string]> = [
