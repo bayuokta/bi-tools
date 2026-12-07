@@ -1987,8 +1987,8 @@ class WebSmokeTests(unittest.TestCase):
             "tree_edges": [],
             "artifacts": [],
             "groups": [],
-            "width": 520,
-            "height": 180,
+            "width": 2000,
+            "height": 1200,
             "outline": {"upstream": [], "downstream": []},
             "notices": [],
             "m_lineage": None,
@@ -2015,6 +2015,71 @@ class WebSmokeTests(unittest.TestCase):
         self.assertGreaterEqual(page.locator("#analysisLineageEdges path").count(), 1)
         self.assertIn("Sales", page.inner_text("#analysisLineageSub"))
         self.assertTrue(page.is_visible("#analysisLineageCanvasWrap"))
+
+        page.click(
+            "#analysisLineageNodes .lineage-node[data-node-id='column:Sales:Amount']"
+        )
+        page.wait_for_selector("#analysisLineageSvg.is-raised")
+        page.evaluate(
+            """async () => {
+                const dialog = await import('/js/views/analysis-lineage-dialog.js');
+                dialog.analysisLineageClearHighlight();
+            }"""
+        )
+        page.wait_for_function(
+            "() => !document.getElementById('analysisLineageSvg')"
+            ".classList.contains('is-raised')"
+        )
+
+        # Kartu tidak bisa digeser; hanya kanvas kosong yang bisa pan.
+        card = page.locator(
+            "#analysisLineageNodes .lineage-node[data-node-id='column:Sales:Amount']"
+        )
+        box = card.bounding_box()
+        left_before = card.evaluate("el => el.style.left")
+        top_before = card.evaluate("el => el.style.top")
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(
+            box["x"] + box["width"] / 2 + 140,
+            box["y"] + box["height"] / 2 + 90,
+            steps=8,
+        )
+        page.mouse.up()
+        self.assertEqual(card.evaluate("el => el.style.left"), left_before)
+        self.assertEqual(card.evaluate("el => el.style.top"), top_before)
+        self.assertNotIn(
+            "is-dragging-item",
+            page.get_attribute("#analysisLineageCanvasWrap", "class") or "",
+        )
+
+        wrap = page.locator("#analysisLineageCanvasWrap")
+        wrap_box = wrap.bounding_box()
+        scroll_before = wrap.evaluate("el => [el.scrollLeft, el.scrollTop]")
+        page.mouse.move(
+            wrap_box["x"] + wrap_box["width"] - 24,
+            wrap_box["y"] + wrap_box["height"] - 24,
+        )
+        page.mouse.down()
+        page.mouse.move(
+            wrap_box["x"] + wrap_box["width"] - 164,
+            wrap_box["y"] + wrap_box["height"] - 124,
+            steps=8,
+        )
+        page.mouse.up()
+        scroll_after = wrap.evaluate("el => [el.scrollLeft, el.scrollTop]")
+        self.assertNotEqual(scroll_before, scroll_after)
+
+        # Tombol maximize memperbesar dialog dan bisa dikembalikan.
+        dialog = page.locator("#analysisLineageDialog")
+        width_before = dialog.bounding_box()["width"]
+        page.click("#expandLineageGraph")
+        self.assertIn("is-max", page.get_attribute("#analysisLineageDialog", "class"))
+        self.assertGreater(dialog.bounding_box()["width"], width_before)
+        page.click("#expandLineageGraph")
+        self.assertNotIn(
+            "is-max", page.get_attribute("#analysisLineageDialog", "class")
+        )
 
         page.click("#analysisLineageView [data-lineage-view='outline']")
         self.assertFalse(page.is_visible("#analysisLineageCanvasWrap"))

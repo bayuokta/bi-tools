@@ -79,6 +79,67 @@ def _node_width(node: dict[str, Any]) -> int:
     return int(max(170, min(320, 8.2 * len(text) + 40)))
 
 
+def _layered_columns(
+    nodes: list[dict[str, Any]],
+    outgoing: Mapping[str, list[str]],
+    incoming: Mapping[str, list[str]],
+) -> dict[str, int]:
+    """Longest-path layering agar setiap edge internal menuju kolom kanan.
+
+    Jarak BFS dari root hanya posisi awal. Edge downstream menaikkan kolom
+    consumer, edge upstream menurunkan kolom provider. Node dalam siklus
+    dilewati supaya kolom tidak tumbuh tanpa batas.
+    """
+    columns = {str(node["id"]): int(node.get("column") or 0) for node in nodes}
+    sides = {
+        str(node["id"]): str(node.get("side") or "downstream")
+        for node in nodes
+    }
+    node_ids = list(columns)
+
+    def topological() -> list[str]:
+        pending = {
+            node_id: len(incoming.get(node_id, ())) for node_id in node_ids
+        }
+        ready = sorted(
+            node_id for node_id, count in pending.items() if count == 0
+        )
+        order: list[str] = []
+        while ready:
+            current = ready.pop(0)
+            order.append(current)
+            for target in sorted(outgoing.get(current, ())):
+                if target not in pending:
+                    continue
+                pending[target] -= 1
+                if pending[target] == 0:
+                    ready.append(target)
+            ready.sort()
+        return order
+
+    order = topological()
+    acyclic = set(order)
+    for node_id in order:
+        if sides[node_id] == "upstream":
+            continue
+        for target in outgoing.get(node_id, ()):
+            if target not in acyclic:
+                continue
+            if sides.get(target) in {"upstream", "root"}:
+                continue
+            if columns[target] < columns[node_id] + 1:
+                columns[target] = columns[node_id] + 1
+    for node_id in reversed(order):
+        if sides[node_id] != "upstream":
+            continue
+        for target in outgoing.get(node_id, ()):
+            if target not in acyclic or sides.get(target) != "upstream":
+                continue
+            if columns[node_id] > columns[target] - 1:
+                columns[node_id] = columns[target] - 1
+    return columns
+
+
 def _layout_tree(group: dict[str, Any], graph: _Graph) -> None:
     """Tidy tree/layered DAG: parent di tengah anak-anaknya."""
     nodes = list(group["nodes"])
@@ -88,11 +149,14 @@ def _layout_tree(group: dict[str, Any], graph: _Graph) -> None:
         return
     node_ids = {str(node["id"]) for node in nodes}
     outgoing, incoming = _group_edges(graph, node_ids)
-    columns = sorted({int(node.get("column") or 0) for node in nodes})
-    layer_index = {column: index for index, column in enumerate(columns)}
-    layers: list[list[dict[str, Any]]] = [[] for _ in columns]
+    columns = _layered_columns(nodes, outgoing, incoming)
     for node in nodes:
-        layers[layer_index[int(node.get("column") or 0)]].append(node)
+        node["column"] = columns[str(node["id"])]
+    column_values = sorted(set(columns.values()))
+    layer_index = {column: index for index, column in enumerate(column_values)}
+    layers: list[list[dict[str, Any]]] = [[] for _ in column_values]
+    for node in nodes:
+        layers[layer_index[int(node["column"])]].append(node)
     for layer in layers:
         layer.sort(key=_node_sort_key)
 
@@ -270,7 +334,7 @@ def _layout_group_cards(group: dict[str, Any], graph: _Graph) -> None:
         width = max((_node_width(node) for node in ordered), default=NODE_W)
         for index, node in enumerate(ordered):
             node["_col"], node["_x"], node["_w"] = (
-                0, 0, width
+                0, GROUP_PAD, width
             )
             node["_y"] = index * (NODE_H + ROW_GAP)
         group["columns"] = 1
@@ -462,7 +526,13 @@ def _canvas_edges(
     for edge in graph.edges.values():
         source = edge["from"]
         target = edge["to"]
-        if is_head(source) or is_head(target):
+        if is_head(source):
+            continue
+        if is_head(target):
+            # Aliran data source -> M query tetap tampil walau query menjadi
+            # group head karena punya langkah M.
+            if kind_of(target) == "mquery" and kind_of(source) == "datasource":
+                add(base, source, target, edge["kind"])
             continue
         if kind_of(target) in {"visual", "filter", "sort", "usage", "more"}:
             add(usage, source, target, kind_of(target))
@@ -760,9 +830,23 @@ def _layout_graph(
             return None
         return sum(values) / len(values)
 
+    # Urutkan data source mengikuti posisi target M group-nya supaya
+    # penumpukan tidak menyilang dan garis sumber tetap pendek.
+    targets = {
+        id(container): datasource_target(container) for container in sources
+    }
+    sources.sort(
+        key=lambda container: (
+            targets[id(container)] is None,
+            targets[id(container)] or 0.0,
+            container["label"].casefold(),
+            container["id"],
+        )
+    )
+
     cursor = float(PAD)
     for container in sources:
-        target = datasource_target(container)
+        target = targets[id(container)]
         desired = (
             cursor if target is None
             else target + NODE_H / 2 - container["h"] / 2

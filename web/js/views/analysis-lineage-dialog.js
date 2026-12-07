@@ -295,8 +295,6 @@ import {
     };
     state.analysisLineage = null;
     state.analysisLineageHighlight = null;
-    state.analysisLineageItemDrag = null;
-    state.analysisLineageSuppressClick = 0;
     state.analysisLineageZoom = 1;
     state.analysisLineageDirection = "both";
     state.analysisLineageView = view === "outline" ? "outline" : "graph";
@@ -527,8 +525,7 @@ import {
     $("#analysisLineageOutline").innerHTML = analysisLineageOutlineMarkup(graph);
     state.analysisLineageZoom = 1;
     state.analysisLineageHighlight = null;
-    state.analysisLineageItemDrag = null;
-    state.analysisLineageSuppressClick = 0;
+    $("#analysisLineageSvg").classList.remove("is-raised");
     $("#analysisLineageNotice").textContent = analysisLineageNotice(graph);
     analysisLineageRenderM(graph.m_lineage);
     analysisLineageFocusSeed();
@@ -977,208 +974,6 @@ import {
     wrap.scrollLeft = 0;
     wrap.scrollTop = 0;
   }
-  export function analysisLineageDragTarget(event) {
-    var head = event.target.closest(".lg-head, .la-head");
-    if (head) {
-      var group = head.closest(".lineage-group");
-      if (group) {
-        return { type: "group", id: group.getAttribute("data-group-id") };
-      }
-      var artifact = head.closest(".lineage-artifact");
-      if (artifact) {
-        return { type: "artifact", id: artifact.getAttribute("data-artifact-id") };
-      }
-    }
-    var card = event.target.closest(".lineage-node");
-    if (card) {
-      return { type: "card", id: card.getAttribute("data-node-id") };
-    }
-    var groupBox = event.target.closest(".lineage-group");
-    if (groupBox) {
-      return { type: "group", id: groupBox.getAttribute("data-group-id") };
-    }
-    var artifactBox = event.target.closest(".lineage-artifact");
-    if (artifactBox) {
-      return {
-        type: "artifact",
-        id: artifactBox.getAttribute("data-artifact-id")
-      };
-    }
-    return null;
-  }
-  export function analysisLineageDragScope(target) {
-    var graph = state.analysisLineage;
-    if (!graph) return null;
-    var byId = {};
-    (graph.nodes || []).forEach(function (node) { byId[node.id] = node; });
-    var scope = { nodes: {}, groups: {}, artifacts: {} };
-    function addNode(id) {
-      var node = byId[id];
-      if (node && (!node.role || node.role === "card")) scope.nodes[id] = node;
-    }
-    function addGroup(group) {
-      if (!group) return;
-      scope.groups[group.id] = group;
-      (group.members || []).forEach(addNode);
-    }
-    if (target.type === "card") {
-      if (!byId[target.id]) return null;
-      scope.nodes[target.id] = byId[target.id];
-      return scope;
-    }
-    if (target.type === "group") {
-      var group = (graph.groups || []).filter(function (item) {
-        return item.id === target.id;
-      })[0];
-      if (!group) return null;
-      addGroup(group);
-      return scope;
-    }
-    var artifact = (graph.artifacts || []).filter(function (item) {
-      return item.id === target.id;
-    })[0];
-    if (!artifact) return null;
-    scope.artifacts[artifact.id] = artifact;
-    (graph.groups || []).forEach(function (item) {
-      if (item.container === artifact.id) addGroup(item);
-    });
-    (artifact.members || []).forEach(addNode);
-    return scope;
-  }
-  export function analysisLineageDragPositions(scope) {
-    var positions = { nodes: {}, groups: {}, artifacts: {} };
-    ["nodes", "groups", "artifacts"].forEach(function (key) {
-      Object.keys(scope[key]).forEach(function (id) {
-        var item = scope[key][id];
-        positions[key][id] = {
-          x: Number(item.x) || 0,
-          y: Number(item.y) || 0,
-          headX: Number(item.head_x),
-          headY: Number(item.head_y)
-        };
-      });
-    });
-    return positions;
-  }
-  export function analysisLineageMoveItems(drag, dx, dy) {
-    var graph = state.analysisLineage;
-    if (!graph) return;
-    var bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-    var first = true;
-    function measure(item) {
-      var x = Number(item.x) || 0;
-      var y = Number(item.y) || 0;
-      var w = Number(item.w) || 0;
-      var h = Number(item.h) || 0;
-      if (first) {
-        bounds.minX = x; bounds.minY = y;
-        bounds.maxX = x + w; bounds.maxY = y + h;
-        first = false;
-        return;
-      }
-      bounds.minX = Math.min(bounds.minX, x);
-      bounds.minY = Math.min(bounds.minY, y);
-      bounds.maxX = Math.max(bounds.maxX, x + w);
-      bounds.maxY = Math.max(bounds.maxY, y + h);
-    }
-    ["nodes", "groups", "artifacts"].forEach(function (key) {
-      Object.keys(drag.scope[key]).forEach(function (id) {
-        measure(drag.positions[key][id]);
-      });
-    });
-    var limitX = Math.max(0, Number(graph.width) || 0);
-    var limitY = Math.max(0, Number(graph.height) || 0);
-    var moveX = Math.max(-bounds.minX, dx);
-    var moveY = Math.max(-bounds.minY, dy);
-    ["nodes", "groups", "artifacts"].forEach(function (key) {
-      Object.keys(drag.scope[key]).forEach(function (id) {
-        var item = drag.scope[key][id];
-        var base = drag.positions[key][id];
-        item.x = Math.round(base.x + moveX);
-        item.y = Math.round(base.y + moveY);
-      });
-    });
-    Object.keys(drag.scope.groups).forEach(function (id) {
-      var group = drag.scope.groups[id];
-      var base = drag.positions.groups[id];
-      group.head_x = Math.round(base.headX + moveX);
-      group.head_y = Math.round(base.headY + moveY);
-    });
-    Object.keys(drag.scope.artifacts).forEach(function (id) {
-      var artifact = drag.scope.artifacts[id];
-      var base = drag.positions.artifacts[id];
-      artifact.head_x = Math.round(base.headX + moveX);
-      artifact.head_y = Math.round(base.headY + moveY);
-    });
-    var neededX = 0;
-    var neededY = 0;
-    ["nodes", "groups", "artifacts"].forEach(function (key) {
-      Object.keys(drag.scope[key]).forEach(function (id) {
-        var item = drag.scope[key][id];
-        neededX = Math.max(neededX, (Number(item.x) || 0) + (Number(item.w) || 0));
-        neededY = Math.max(neededY, (Number(item.y) || 0) + (Number(item.h) || 0));
-      });
-    });
-    if (neededX + 48 > limitX || neededY + 48 > limitY) {
-      graph.width = Math.max(limitX, Math.ceil(neededX + 48));
-      graph.height = Math.max(limitY, Math.ceil(neededY + 48));
-      analysisLineageResizeCanvas();
-    }
-    analysisLineageApplyPositions();
-    analysisLineageRefreshEdges();
-  }
-  export function analysisLineageApplyPositions() {
-    var graph = state.analysisLineage;
-    if (!graph) return;
-    var byId = {};
-    (graph.nodes || []).forEach(function (node) { byId[node.id] = node; });
-    var groupById = {};
-    (graph.groups || []).forEach(function (group) { groupById[group.id] = group; });
-    var artifactById = {};
-    (graph.artifacts || []).forEach(function (artifact) {
-      artifactById[artifact.id] = artifact;
-    });
-    $$("#analysisLineageNodes .lineage-node").forEach(function (element) {
-      var node = byId[element.getAttribute("data-node-id")];
-      if (!node) return;
-      element.style.left = node.x + "px";
-      element.style.top = node.y + "px";
-    });
-    $$("#analysisLineageGroups .lineage-group").forEach(function (element) {
-      var group = groupById[element.getAttribute("data-group-id")];
-      if (!group) return;
-      element.style.left = group.x + "px";
-      element.style.top = group.y + "px";
-    });
-    $$("#analysisLineageArtifacts .lineage-artifact").forEach(function (element) {
-      var artifact = artifactById[element.getAttribute("data-artifact-id")];
-      if (!artifact) return;
-      element.style.left = artifact.x + "px";
-      element.style.top = artifact.y + "px";
-    });
-  }
-  export function analysisLineageRefreshEdges() {
-    var graph = state.analysisLineage;
-    if (!graph) return;
-    var routes = analysisLineageEdgeRoutes(graph);
-    $$("#analysisLineageEdges .lineage-edge").forEach(function (element, index) {
-      if (routes[index]) element.setAttribute("d", routes[index]);
-    });
-    analysisLineageRefreshTreeEdges();
-  }
-  export function analysisLineageRefreshTreeEdges() {
-    var graph = state.analysisLineage;
-    if (!graph) return;
-    var byId = {};
-    (graph.nodes || []).forEach(function (node) { byId[node.id] = node; });
-    $$("#analysisLineageTreeEdges .lineage-tree-edge").forEach(function (element) {
-      var source = byId[element.getAttribute("data-tree-from")];
-      var target = byId[element.getAttribute("data-tree-to")];
-      if (source && target) {
-        element.setAttribute("d", analysisLineageTreePath(source, target));
-      }
-    });
-  }
   export function analysisLineageFocusSeed() {
     var graph = state.analysisLineage;
     var wrap = $("#analysisLineageCanvasWrap");
@@ -1210,12 +1005,6 @@ import {
     wrap.scrollTop = Math.max(
       0, seed.y * state.analysisLineageZoom - wrap.clientHeight / 2 + seed.h / 2
     );
-  }
-  export function analysisLineageConsumeDragClick() {
-    if (!state.analysisLineageSuppressClick) return false;
-    var active = Date.now() <= state.analysisLineageSuppressClick;
-    state.analysisLineageSuppressClick = 0;
-    return active;
   }
   export function analysisLineageLineageSet(graph, start) {
     var edges = graph.highlight_edges || graph.canvas_edges || graph.edges || [];
@@ -1333,6 +1122,10 @@ import {
         "marker-end", on ? "url(#lineageArrowHot)" : "url(#lineageArrow)"
       );
     });
+    // Edge yang disorot dinaikkan di atas kartu supaya jalur panjang yang
+    // tertutup kartu tetap terlihat; tampilan statis tetap di bawah kartu.
+    var svg = $("#analysisLineageSvg");
+    if (svg) svg.classList.add("is-raised");
     $$("#analysisLineageTreeEdges .lineage-tree-edge").forEach(function (element) {
       var on = Boolean(
         keep[element.getAttribute("data-tree-from")] &&
@@ -1386,6 +1179,8 @@ import {
     $$("#analysisLineageTreeEdges .lineage-tree-edge").forEach(function (element) {
       element.classList.remove("is-muted", "is-hot");
     });
+    var svg = $("#analysisLineageSvg");
+    if (svg) svg.classList.remove("is-raised");
     analysisLineageApplySearch();
   }
   export function analysisLineageApplySearch() {

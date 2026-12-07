@@ -60,17 +60,11 @@ import {
   analysisEndRelNodeDrag,
   analysisLineageApplyZoom,
   analysisLineageClearHighlight,
-  analysisLineageConsumeDragClick,
   analysisLineageDirectionButtons,
-  analysisLineageDragPositions,
-  analysisLineageDragScope,
-  analysisLineageDragTarget,
   analysisLineageEdges,
   analysisLineageFit,
-  analysisLineageMoveItems,
   analysisLineageOpen,
   analysisLineagePngData,
-  analysisLineageRefreshEdges,
   analysisLineageReroot,
   analysisLineageSelect,
   analysisLineageSelectMembers,
@@ -1430,9 +1424,17 @@ function browseRow(name, target, isDir, selected) {
     $("#closeLineageDialog").addEventListener("click", function () {
       $("#analysisLineageDialog").close();
     });
+    $("#expandLineageGraph").addEventListener("click", function () {
+      var dialog = $("#analysisLineageDialog");
+      var expanded = dialog.classList.toggle("is-max");
+      var button = $("#expandLineageGraph");
+      var label = expanded ? "Restore" : "Maximize";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+      analysisLineageApplyZoom();
+    });
     $("#analysisLineageDialog").addEventListener("click", function (event) {
       if (event.target !== event.currentTarget) return;
-      if (analysisLineageConsumeDragClick()) return;
       $("#analysisLineageDialog").close();
     });
     $("#analysisLineageDialog").addEventListener("close", function () {
@@ -1618,7 +1620,6 @@ function browseRow(name, target, isDir, selected) {
       analysisLoadLineage();
     });
     $("#analysisLineageCanvas").addEventListener("click", function (event) {
-      if (analysisLineageConsumeDragClick()) return;
       var node = event.target.closest("[data-node-id]");
       if (node) {
         analysisLineageSelect(node.getAttribute("data-node-id"));
@@ -1681,26 +1682,12 @@ function browseRow(name, target, isDir, selected) {
     }, { passive: false });
     $("#analysisLineageCanvasWrap").addEventListener("pointerdown", function (event) {
       if (event.button !== 0) return;
-      var wrap = event.currentTarget;
-      var target = analysisLineageDragTarget(event);
-      if (target) {
-        var scope = analysisLineageDragScope(target);
-        if (scope) {
-          state.analysisLineageItemDrag = {
-            target: target,
-            scope: scope,
-            positions: analysisLineageDragPositions(scope),
-            x: event.clientX,
-            y: event.clientY,
-            moved: false,
-            pointerId: event.pointerId
-          };
-          state.analysisLineageSuppressClick = 0;
-          wrap.classList.add("is-dragging-item");
-          return undefined;
-        }
+      // Kartu, grup, dan artifact tidak bisa digeser; klik hanya memilih.
+      // Pan hanya dimulai dari area kanvas yang kosong.
+      if (event.target.closest(".lineage-artifact, .lineage-group, .lineage-node")) {
+        return undefined;
       }
-      state.analysisLineageItemDrag = null;
+      var wrap = event.currentTarget;
       state.analysisLineageDrag = {
         x: event.clientX,
         y: event.clientY,
@@ -1718,15 +1705,6 @@ function browseRow(name, target, isDir, selected) {
       return undefined;
     });
     $("#analysisLineageCanvasWrap").addEventListener("pointermove", function (event) {
-      var itemDrag = state.analysisLineageItemDrag;
-      if (itemDrag) {
-        var scale = state.analysisLineageZoom || 1;
-        var itemDx = (event.clientX - itemDrag.x) / scale;
-        var itemDy = (event.clientY - itemDrag.y) / scale;
-        if (Math.abs(itemDx) + Math.abs(itemDy) > 3) itemDrag.moved = true;
-        if (itemDrag.moved) analysisLineageMoveItems(itemDrag, itemDx, itemDy);
-        return;
-      }
       var drag = state.analysisLineageDrag;
       if (!drag) return;
       var wrap = event.currentTarget;
@@ -1738,23 +1716,6 @@ function browseRow(name, target, isDir, selected) {
     });
     function analysisLineageEndPan(event) {
       var wrap = event.currentTarget;
-      var itemDrag = state.analysisLineageItemDrag;
-      if (itemDrag) {
-        state.analysisLineageItemDrag = null;
-        wrap.classList.remove("is-dragging-item");
-        try {
-          if (wrap.hasPointerCapture(itemDrag.pointerId)) {
-            wrap.releasePointerCapture(itemDrag.pointerId);
-          }
-        } catch (error) {
-          return undefined;
-        }
-        if (itemDrag.moved) {
-          state.analysisLineageSuppressClick = Date.now() + 350;
-          analysisLineageRefreshEdges();
-        }
-        return undefined;
-      }
       var drag = state.analysisLineageDrag;
       if (!drag) return;
       state.analysisLineageDrag = null;
@@ -1773,17 +1734,6 @@ function browseRow(name, target, isDir, selected) {
     $("#analysisLineageCanvasWrap").addEventListener(
       "pointercancel", analysisLineageEndPan
     );
-    window.addEventListener("pointerup", function () {
-      var itemDrag = state.analysisLineageItemDrag;
-      if (!itemDrag) return;
-      state.analysisLineageItemDrag = null;
-      var wrap = $("#analysisLineageCanvasWrap");
-      if (wrap) wrap.classList.remove("is-dragging-item");
-      if (itemDrag.moved) {
-        state.analysisLineageSuppressClick = Date.now() + 350;
-        analysisLineageRefreshEdges();
-      }
-    });
     window.addEventListener("resize", function () {
       if ($("#analysisLineageDialog").open) analysisLineageApplyZoom();
     });
