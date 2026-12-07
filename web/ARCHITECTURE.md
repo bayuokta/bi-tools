@@ -105,7 +105,7 @@ Cari dengan `grep "function <nama>("`.
 `toast`, `addLog`, `renderLog`, `setConsole`, `logLine`, `reportError`,
 `finishJob`, `pollJob`, `startJob`, `setChip`, `api`, `apiReady`,
 `pendingFeature`, `parentDir`, `browseRow`, `renderBrowse`, `browseFolder`,
-`openFolderPicker`, `openFilePicker`.
+`choosePicked`, `showFileDialog`, `openFolderPicker`, `openFilePicker`.
 
 Catatan: `finishJob` memanggil `inspectTsd`, `loadCatalogStatus`, dan
 `loadSettings`; helper lintas modul diimpor langsung dari `js/core/api.js`,

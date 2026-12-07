@@ -1,8 +1,10 @@
 """Endpoint berkas lokal: penjelajah folder, buka berkas, status output.
 
 Browser tidak bisa memberi path asli dari ``<input type=file>``, sehingga
-pemilihan folder/berkas dilakukan di sisi server (komputer yang sama). Semua
-endpoint hanya membaca dan membuka berkas; tidak ada unggahan.
+pemilihan folder/berkas dilakukan di sisi server (komputer yang sama). Berkas
+memakai dialog Windows native (``/api/files/pick``) dengan penjelajah halaman
+sebagai cadangan; folder selalu memakai ``/api/files/browse``. Semua endpoint
+hanya membaca dan membuka berkas; tidak ada unggahan.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pydantic import BaseModel
 from core.paths import outputs_dir
 from core.report import MODEL_WORKBOOK_NAME, OUT_FILE
 
+from .. import native_picker
 from .. import settings as keys
 from ..presenters.formatting import file_status
 from . import settings_of
@@ -107,7 +110,12 @@ def browse(
         }
     target = Path(path).expanduser()
     if not target.is_dir():
-        raise HTTPException(status_code=400, detail=f"Folder not found: {path}")
+        # Hint dari UI boleh berupa berkas yang sedang terpilih; tampilkan
+        # folder induknya, bukan menolak permintaan.
+        if target.is_file():
+            target = target.parent
+        else:
+            raise HTTPException(status_code=400, detail=f"Folder not found: {path}")
     extensions = {
         item.strip().lower()
         for item in str(ext).replace(";", ",").split(",")
@@ -146,6 +154,25 @@ def browse(
         "count": len(entries),
         "truncated": truncated,
     }
+
+
+class PickIn(BaseModel):
+    kind: Literal["file", "dir"] = "file"
+    ext: str = ""
+    start: str = ""
+
+
+@router.post("/pick")
+def pick_path(payload: PickIn) -> dict[str, Any]:
+    """Dialog Open File Windows; UI memakai penjelajah halaman bila fallback."""
+    if payload.kind != "file":
+        return {
+            "path": "",
+            "cancelled": True,
+            "fallback": True,
+            "reason": "Folder picking uses the in-page browser.",
+        }
+    return native_picker.pick_file(ext=payload.ext, start=payload.start)
 
 
 class OpenIn(BaseModel):

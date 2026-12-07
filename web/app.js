@@ -516,6 +516,11 @@ function browseRow(name, target, isDir, selected) {
         button.classList.add("is-selected");
         $("#chooseFolder").disabled = false;
       });
+      button.addEventListener("dblclick", function () {
+        if (button.dataset.dir === "1") return;
+        state.pickFile = button.dataset.path;
+        choosePicked();
+      });
     });
   }
 
@@ -528,7 +533,14 @@ function browseRow(name, target, isDir, selected) {
     ).then(renderBrowse).catch(reportError);
   }
 
-function openFilePicker(start, ext, onChoose) {
+  function choosePicked() {
+    var choice = state.pickKind === "file" ? state.pickFile : state.pickDir;
+    var callback = state.pickCallback;
+    $("#folderDialog").close();
+    if (callback && choice) callback(choice);
+  }
+
+  function showFileDialog(start, ext, onChoose) {
     state.pickKind = "file";
     state.pickExt = ext || "";
     state.pickFile = null;
@@ -536,6 +548,38 @@ function openFilePicker(start, ext, onChoose) {
     state.pickDir = "";
     if (!$("#folderDialog").open) $("#folderDialog").showModal();
     browseFolder(start || "");
+  }
+
+  function openFilePicker(start, ext, onChoose) {
+    // Dialog Windows native di proses server; penjelajah halaman menjadi
+    // cadangan saat dialog tidak tersedia (platform lain atau sesi tanpa desktop).
+    var hint = String(start || "");
+    if (!apiReady()) {
+      showFileDialog(hint, ext, onChoose);
+      return;
+    }
+    if (state.pickPending) return;
+    state.pickPending = true;
+    api().post("/api/files/pick", {
+      kind: "file",
+      ext: ext || "",
+      start: hint
+    }).then(function (data) {
+      state.pickPending = false;
+      if (data && data.path) {
+        if (onChoose) onChoose(data.path);
+        return;
+      }
+      if (data && data.cancelled && !data.fallback) return;
+      if (data && data.fallback && data.reason) {
+        addLog("Native file dialog unavailable: " + data.reason, "warn");
+      }
+      showFileDialog(hint, ext, onChoose);
+    }).catch(function (error) {
+      state.pickPending = false;
+      addLog("Native file dialog unavailable: " + error.message, "warn");
+      showFileDialog(hint, ext, onChoose);
+    });
   }
 
   function bootstrap() {
@@ -649,7 +693,7 @@ function openFilePicker(start, ext, onChoose) {
     });
 
     $("#pickPbix").addEventListener("click", function () {
-      openFilePicker(parentDir($("#pbixPath").value), ".pbix", function (chosen) {
+      openFilePicker($("#pbixPath").value, ".pbix", function (chosen) {
         $("#pbixPath").value = chosen;
         refreshPbix();
       });
@@ -750,25 +794,25 @@ function openFilePicker(start, ext, onChoose) {
     $("#editContext").addEventListener("click", openJsonDialog);
 
     $("#pickReportWorkbook").addEventListener("click", function () {
-      openFilePicker(parentDir($("#reportWorkbook").value), ".xlsx", function (chosen) {
+      openFilePicker($("#reportWorkbook").value, ".xlsx", function (chosen) {
         $("#reportWorkbook").value = chosen;
         inspectTsd();
       });
     });
     $("#pickModelWorkbook").addEventListener("click", function () {
-      openFilePicker(parentDir($("#modelWorkbook").value), ".xlsx", function (chosen) {
+      openFilePicker($("#modelWorkbook").value, ".xlsx", function (chosen) {
         $("#modelWorkbook").value = chosen;
         inspectTsd();
       });
     });
     $("#pickTemplate").addEventListener("click", function () {
-      openFilePicker(parentDir($("#template").value), ".html", function (chosen) {
+      openFilePicker($("#template").value, ".html", function (chosen) {
         $("#template").value = chosen;
         inspectTsd();
       });
     });
     $("#pickContext").addEventListener("click", function () {
-      openFilePicker(parentDir($("#contextJson").value), ".json", function (chosen) {
+      openFilePicker($("#contextJson").value, ".json", function (chosen) {
         $("#contextJson").value = chosen;
         state.tsdManualCustom = true;
         loadTsdManual(false);
@@ -1972,7 +2016,7 @@ function openFilePicker(start, ext, onChoose) {
       }).catch(reportError);
     });
     $("#pickSnapshot").addEventListener("click", function () {
-      openFilePicker(parentDir($("#snapshotSource").value), ".db", function (path) {
+      openFilePicker($("#snapshotSource").value, ".db", function (path) {
         $("#snapshotSource").value = path;
         savePreference("shared-db", {
           source: path,
@@ -2066,12 +2110,7 @@ function openFilePicker(start, ext, onChoose) {
 
     $("#closeFolderDialog").addEventListener("click", function () { $("#folderDialog").close(); });
     $("#cancelFolder").addEventListener("click", function () { $("#folderDialog").close(); });
-    $("#chooseFolder").addEventListener("click", function () {
-      var choice = state.pickKind === "file" ? state.pickFile : state.pickDir;
-      var callback = state.pickCallback;
-      $("#folderDialog").close();
-      if (callback && choice) callback(choice);
-    });
+    $("#chooseFolder").addEventListener("click", choosePicked);
     $("#folderGo").addEventListener("click", function () {
       browseFolder($("#folderPathInput").value);
     });
