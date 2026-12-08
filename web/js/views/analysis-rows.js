@@ -466,9 +466,10 @@ import {
     rows = analysisSortItems(rows);
     var viewRows = [];
     rows.forEach(function (row) {
-      var id = "dax:" + row.kind + ":" + row.table + ":" + row.name;
+      var id = "dax:" + row.kind + ":" + row.table + ":" + row.name +
+        (row.kind === "report-measure" ? ":" + (row.source || "") : "");
       var open = analysisIsOpen(id, false);
-      var icon = row.kind === "measure" ? "measure"
+      var icon = row.kind === "measure" || row.kind === "report-measure" ? "measure"
         : (row.kind === "function" ? "function"
           : (row.kind === "table"
             ? (row.type === "Field param. table" ? "fieldParameter" : "calculatedTable")
@@ -485,7 +486,7 @@ import {
         cells: [
           analysisNameCell(row.name, icon, {
             level: 0, toggleId: row.expression ? id : "", open: open,
-            menu: true
+            menu: row.kind !== "report-measure"
           }),
           escapeHtml(row.table || "—"),
           escapeHtml(row.type),

@@ -494,7 +494,9 @@ import { state } from "../core/state.js";
     };
     if (!result) return counts;
     var totals = result.totals || {};
-    counts.all = (totals.columns || 0) + (totals.measures || 0) + (totals.hierarchies || 0) + (totals.functions || 0);
+    counts.all = (totals.columns || 0) + (totals.measures || 0) +
+      (totals.report_measures || 0) + (totals.hierarchies || 0) +
+      (totals.functions || 0);
     counts.tables = (result.tables || []).length;
     counts.relationships = (result.relationships || []).length;
     counts.roles = (result.roles || []).length;
@@ -535,6 +537,20 @@ import { state } from "../core/state.js";
         source: source, source_type: "Semantic model",
         lineage_tag: measure.lineage_tag || "",
         display_folder: measure.display_folder || "",
+        description: measure.description || "",
+        expression: measure.expression || ""
+      });
+    });
+    (result.report_measures || []).forEach(function (measure) {
+      rows.push({
+        kind: "report-measure", name: measure.name,
+        table: "Report level measures", type: "Measure",
+        status: measure.status, uses: measure.uses || 0,
+        has_error: null, violations: 0,
+        source: measure.report_name || measure.source || "",
+        source_type: "Report",
+        lineage_tag: "",
+        display_folder: measure.display_folder || measure.entity || "",
         description: measure.description || "",
         expression: measure.expression || ""
       });
