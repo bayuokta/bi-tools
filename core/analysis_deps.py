@@ -1151,6 +1151,13 @@ def _report_measure_analyses(
     rows = [row for row in usage_rows if bool(row.get("is_report_measure"))]
     column_keys = {column.key for column in stats.columns}
     measure_keys = {measure.key for measure in stats.measures}
+    column_names = {
+        column.key: (column.table, column.column) for column in stats.columns
+    }
+    measure_names = {
+        measure.key: (measure.table, measure.measure)
+        for measure in stats.measures
+    }
     by_name: dict[str, tuple[str, str]] = {}
     duplicates: set[str] = set()
     for measure in stats.measures:
@@ -1193,6 +1200,7 @@ def _report_measure_analyses(
         else:
             reason = "Not used in this report."
         expression = str(item.get("expression") or "")
+        dependency_refs: list[ModelReference] = []
         if expression:
             referenced_columns, referenced_measures = find_dax_refs(
                 expression, table_names
@@ -1202,6 +1210,9 @@ def _report_measure_analyses(
             def add_ref(
                 target: dict[tuple[str, str], list[ModelReference]],
                 key: tuple[str, str],
+                ref_kind: str,
+                table: str,
+                column: str,
             ) -> None:
                 if key in emitted:
                     return
@@ -1216,17 +1227,25 @@ def _report_measure_analyses(
                         source_measure=name,
                     )
                 )
+                dependency_refs.append(
+                    ModelReference(
+                        kind=ref_kind,
+                        object=f"'{table}'[{column}]",
+                        detail="report-level measure dependency",
+                        blocking=False,
+                    )
+                )
 
             for table, column in referenced_columns:
                 key = (table.casefold(), column.casefold())
                 if key in column_keys:
-                    add_ref(column_refs, key)
+                    add_ref(column_refs, key, "column", *column_names[key])
                 elif key in measure_keys:
-                    add_ref(measure_refs, key)
+                    add_ref(measure_refs, key, "measure", *measure_names[key])
             for measure_name in referenced_measures:
                 key = by_name.get(measure_name.casefold())
                 if key:
-                    add_ref(measure_refs, key)
+                    add_ref(measure_refs, key, "measure", *measure_names[key])
         analyses.append(
             ReportMeasureAnalysis(
                 name=name,
@@ -1243,6 +1262,7 @@ def _report_measure_analyses(
                 status=status,
                 reason=reason,
                 report_records=records,
+                dependencies=dependency_refs,
             )
         )
     analyses.sort(

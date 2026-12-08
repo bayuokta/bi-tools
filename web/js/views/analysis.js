@@ -284,9 +284,10 @@ import {
 
 
   function analysisSetSubtree(target, open) {
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     if (!item) return;
-    var id = "item:" + target.kind + ":" + item.table + ":" + item.name;
+    var id = "item:" + target.kind + ":" + item.table + ":" + item.name +
+      (target.kind === "report-measure" ? ":" + (target.report || "") : "");
     state.analysisForceOpen = null;
     state.analysisOpen[id] = open;
     (item.children || []).forEach(function (_group, index) {
@@ -354,7 +355,7 @@ import {
       analysisCloseMenu(true);
       return;
     }
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     var reportKinds = ["report", "page", "bookmark", "visual"];
     if (!item && target.kind !== "table" && target.kind !== "relationship" &&
         target.kind !== "mtable" && target.kind !== "mexpression" &&

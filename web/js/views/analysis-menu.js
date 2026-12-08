@@ -243,7 +243,7 @@ import { analysisTreeGroups } from "./analysis-rows.js";
       ];
     }
     if (target.kind === "function" || target.kind === "hierarchy") {
-      var obj = analysisFindItem(target.kind, target.table, target.name);
+      var obj = analysisFindItem(target.kind, target.table, target.name, target.report || "");
       var canToggle = Boolean(obj && (obj.children || []).length);
       var entries = [
         {
@@ -313,7 +313,21 @@ import { analysisTreeGroups } from "./analysis-rows.js";
       );
       return entries;
     }
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    if (target.kind === "report-measure") {
+      return [
+        { id: "copy", label: "Copy text", icon: "copy" },
+        { id: "dax", label: "View DAX expression", icon: "sigma" },
+        { id: "lineage", label: "View lineage", icon: "lineage" },
+        {
+          id: "lineage-graph",
+          label: "View lineage graph",
+          icon: "graph",
+          primary: true
+        },
+        { id: "details", label: "Report measure details", icon: "details" }
+      ];
+    }
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     var isMeasure = target.kind === "measure";
     var hasChildren = Boolean(item && (item.children || []).length);
     var canToggle = hasChildren && state.analysisTab === "all";
@@ -645,7 +659,7 @@ import { analysisTreeGroups } from "./analysis-rows.js";
   export function analysisOpenMenu(target, anchor) {
     var menu = $("#analysisMenu");
     if (!menu) return;
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     var reportKinds = ["report", "page", "bookmark", "visual"];
     if (target.kind !== "table" && target.kind !== "unloaded" &&
         target.kind !== "relationship" && target.kind !== "mtable" &&
@@ -659,7 +673,8 @@ import { analysisTreeGroups } from "./analysis-rows.js";
       table: direct ? (target.table || "") : item.table,
       name: direct ? (target.name || "") : item.name,
       page: target.page || "",
-      id: target.id || ""
+      id: target.id || "",
+      report: target.report || (item ? (item.report_id || "") : "")
     };
     if (!state.analysisMenuFocus || !document.contains(state.analysisMenuFocus)) {
       state.analysisMenuFocus = document.activeElement;

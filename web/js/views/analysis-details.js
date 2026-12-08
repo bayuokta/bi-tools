@@ -704,17 +704,20 @@ import {
     state.analysisItemTarget = {
       kind: target.kind,
       table: target.table,
-      name: target.name
+      name: target.name,
+      report: target.report || ""
     };
     state.analysisItem = null;
     state.analysisItemRaw = null;
     state.analysisItemRawError = "";
     state.analysisItemTab = tab || "properties";
     state.analysisItemCategory = category || "all";
-    var title = target.kind === "measure" ? "Measure details"
-      : (target.kind === "function" ? "User-defined function details"
-        : (target.kind === "hierarchy" ? "Hierarchy details"
-          : (target.kind === "table" ? "Table details" : "Column details")));
+    var title = target.kind === "report-measure"
+      ? "Report measure details"
+      : (target.kind === "measure" ? "Measure details"
+        : (target.kind === "function" ? "User-defined function details"
+          : (target.kind === "hierarchy" ? "Hierarchy details"
+            : (target.kind === "table" ? "Table details" : "Column details"))));
     $("#analysisItemTitle").textContent = title;
     $("#analysisItemSub").textContent = analysisTargetLabel(target);
     $("#analysisItemPane").innerHTML =
@@ -725,7 +728,10 @@ import {
     var path = "/api/analysis/details?dataset_id=" + encodeURIComponent(datasetId) +
       "&kind=" + encodeURIComponent(target.kind) +
       "&table=" + encodeURIComponent(target.table) +
-      "&name=" + encodeURIComponent(target.name);
+      "&name=" + encodeURIComponent(target.name) +
+      (target.report
+        ? "&report_id=" + encodeURIComponent(target.report)
+        : "");
     api().get(path).then(function (data) {
       state.analysisItem = data.details;
       analysisRenderItemDetails();
@@ -820,6 +826,22 @@ import {
         ["Reason", (details.reason)],
         ["Description", details.description || "\u2014"],
         ["Lineage tag", details.lineage_tag || "\u2014"]
+      ];
+    } else if (kind === "report-measure") {
+      rows = [
+        ["Name", details.name],
+        ["Model", details.model_name],
+        ["Report", details.report_name],
+        ["Entity", details.table_name],
+        ["Type", details.type],
+        ["Data type", details.data_type_str],
+        ["Format string", details.format_string],
+        ["Display folder", details.display_folder],
+        ["Hidden", details.is_hidden ? "Yes" : "No"],
+        ["Status", tStatus(details.status)],
+        ["Reason", (details.reason)],
+        ["Uses", details.uses],
+        ["Description", details.description || "\u2014"]
       ];
     } else {
       var measure = kind === "measure";
@@ -1033,7 +1055,8 @@ import {
         dataset_id: datasetId,
         kind: target.kind,
         table: target.table,
-        name: target.name
+        name: target.name,
+        report_id: target.report || ""
       },
       label: "Raw data",
       silent: true,
@@ -1115,7 +1138,7 @@ import {
   export function analysisDetailsMarkup(item, kind) {
     var rows;
     var hasError = item.has_error ? "Yes" : "No";
-    if (kind === "measure") {
+    if (kind === "measure" || kind === "report-measure") {
       rows = [
         ["Table", item.table],
         ["Type", item.is_hidden ? "Measure" + " \u00b7 " + "Hidden" : "Measure"],
@@ -1128,6 +1151,9 @@ import {
         ["Reports", item.reports],
         ["Has error", hasError]
       ];
+      if (kind === "report-measure") {
+        rows.unshift(["Report", item.source || item.report_name || "\u2014"]);
+      }
     } else {
       var breakdown = item.size_breakdown || {};
       rows = [
@@ -1159,13 +1185,16 @@ import {
     return html;
   }
   export function analysisOpenDetails(target, mode) {
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     var dialog = $("#analysisDetailsDialog");
     if (!item || !dialog) return;
-    var isMeasure = target.kind === "measure";
+    var isMeasure = target.kind === "measure" ||
+      target.kind === "report-measure";
     $("#analysisDetailsTitle").textContent = mode === "dax"
       ? "DAX expression"
-      : (isMeasure ? "Measure details" : "Column details");
+      : (target.kind === "report-measure"
+        ? "Report measure details"
+        : (isMeasure ? "Measure details" : "Column details"));
     $("#analysisDetailsSub").textContent = analysisItemLabel(item, target.kind);
     state.analysisDetailsExpression = String(item.expression || "");
     if (mode === "dax") {

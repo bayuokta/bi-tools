@@ -101,6 +101,9 @@ import {
         if (row.item.id) {
           attrs += ' data-item-id="' + escapeHtml(row.item.id) + '"';
         }
+        if (row.item.report) {
+          attrs += ' data-item-report="' + escapeHtml(row.item.report) + '"';
+        }
       }
       if (row.healthTarget) {
         Object.keys(row.healthTarget).forEach(function (key) {

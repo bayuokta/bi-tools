@@ -16,6 +16,7 @@ import {
   LINEAGE_KIND_ICONS,
   LINEAGE_KIND_LABELS,
   LINEAGE_ORIGIN_LABELS,
+  analysisFindItem,
   tStatus,
 } from "./analysis-shared.js";
 
@@ -291,7 +292,8 @@ import {
     state.analysisLineageTarget = {
       kind: target.kind,
       table: target.table,
-      name: target.name
+      name: target.name,
+      report: target.report || ""
     };
     state.analysisLineage = null;
     state.analysisLineageHighlight = null;
@@ -325,7 +327,9 @@ import {
     if (!target) return "";
     var text = target.kind === "table"
       ? target.table
-      : "'" + target.table + "'[" + target.name + "]";
+      : (target.kind === "report-measure"
+        ? "Report level measures[" + target.name + "]"
+        : "'" + target.table + "'[" + target.name + "]");
     if (state.analysisLineageCategory !== "all") {
       var label = "";
       LINEAGE_CATEGORIES.forEach(function (item) {
@@ -368,6 +372,11 @@ import {
       state.analysisLineageTarget = { kind: "table", table: table, name: table };
     } else if (kind === "column" || kind === "measure") {
       if (!table || !name) return;
+      if (state.analysisLineageTarget &&
+          state.analysisLineageTarget.kind === "report-measure" &&
+          !analysisFindItem(kind, table, name)) {
+        return;
+      }
       state.analysisLineageTarget = { kind: kind, table: table, name: name };
     } else {
       return;
@@ -399,6 +408,9 @@ import {
       "&kind=" + encodeURIComponent(target.kind) +
       "&table=" + encodeURIComponent(target.table) +
       "&name=" + encodeURIComponent(target.name) +
+      (target.report
+        ? "&report_id=" + encodeURIComponent(target.report)
+        : "") +
       "&direction=" + encodeURIComponent(state.analysisLineageDirection) +
       "&category=" + encodeURIComponent(state.analysisLineageCategory) +
       "&outline_mode=" + encodeURIComponent(state.analysisLineageOutlineMode) +

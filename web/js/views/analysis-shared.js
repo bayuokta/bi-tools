@@ -549,6 +549,7 @@ import { state } from "../core/state.js";
         has_error: null, violations: 0,
         source: measure.report_name || measure.source || "",
         source_type: "Report",
+        report_id: measure.report_id || "",
         lineage_tag: "",
         display_folder: measure.display_folder || measure.entity || "",
         description: measure.description || "",
@@ -651,7 +652,7 @@ import { state } from "../core/state.js";
   }
 
   // -- Menu konteks baris analisa -----------------------------------------
-  export function analysisFindItem(kind, table, name) {
+  export function analysisFindItem(kind, table, name, report) {
     var result = state.analysis;
     if (!result) return null;
     var list;
@@ -664,7 +665,13 @@ import { state } from "../core/state.js";
     for (var index = 0; index < list.length; index += 1) {
       var item = list[index];
       if (String(item.name || "").toLowerCase() !== wantName) continue;
-      if (kind === "function" || kind === "report-measure") return item;
+      if (kind === "function") return item;
+      if (kind === "report-measure") {
+        if (!report || String(item.report_id || "") === String(report)) {
+          return item;
+        }
+        continue;
+      }
       if (String(item.table || "").toLowerCase() === wantTable) return item;
     }
     return null;
@@ -673,6 +680,9 @@ import { state } from "../core/state.js";
   export function analysisItemLabel(item, kind) {
     if (kind === "function") return String(item.name || "");
     if (kind === "table") return String(item.name || item.table || "");
+    if (kind === "report-measure") {
+      return "Report level measures[" + item.name + "]";
+    }
     if (kind === "hierarchy") {
       return "'" + item.table + "'[" + item.name + "]";
     }
@@ -689,7 +699,8 @@ import { state } from "../core/state.js";
       table: node.getAttribute("data-item-table") || "",
       name: node.getAttribute("data-item-name") || "",
       page: node.getAttribute("data-item-page") || "",
-      id: node.getAttribute("data-item-id") || ""
+      id: node.getAttribute("data-item-id") || "",
+      report: node.getAttribute("data-item-report") || ""
     };
   }
 

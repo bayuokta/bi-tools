@@ -102,6 +102,7 @@ class ReportMeasureAnalysis:
     reason: str = ""
     report_records: list[dict[str, Any]] = field(default_factory=list)
     model_refs: list[ModelReference] = field(default_factory=list)
+    dependencies: list[ModelReference] = field(default_factory=list)
 
     @property
     def table(self) -> str:

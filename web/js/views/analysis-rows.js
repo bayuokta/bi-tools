@@ -179,14 +179,19 @@ import {
         level: 0,
         group: true,
         itemRow: true,
-        item: { kind: item.kind, table: data.table || "", name: data.name || "" },
+        item: {
+          kind: item.kind,
+          table: data.table || "",
+          name: data.name || "",
+          report: isReportMeasure ? (data.report_id || "") : ""
+        },
         cells: [
           analysisNameCell(data.name, item.kind === "measure" || isReportMeasure
             ? "measure"
             : (item.kind === "hierarchy" ? "hierarchy"
               : (item.kind === "function" ? "function" : "column")), {
             level: 0, toggleId: expandable ? id : "", open: open,
-            menu: !isReportMeasure
+            menu: true
           }),
           isReportMeasure || item.kind === "measure"
             ? "Measure"
@@ -467,7 +472,7 @@ import {
     var viewRows = [];
     rows.forEach(function (row) {
       var id = "dax:" + row.kind + ":" + row.table + ":" + row.name +
-        (row.kind === "report-measure" ? ":" + (row.source || "") : "");
+        (row.kind === "report-measure" ? ":" + (row.report_id || "") : "");
       var open = analysisIsOpen(id, false);
       var icon = row.kind === "measure" || row.kind === "report-measure" ? "measure"
         : (row.kind === "function" ? "function"
@@ -479,14 +484,15 @@ import {
         : {
           kind: row.kind,
           table: row.kind === "function" ? "" : (row.table || ""),
-          name: row.name
+          name: row.name,
+          report: row.kind === "report-measure" ? (row.report_id || "") : ""
         };
       viewRows.push({
         item: item,
         cells: [
           analysisNameCell(row.name, icon, {
             level: 0, toggleId: row.expression ? id : "", open: open,
-            menu: row.kind !== "report-measure"
+            menu: true
           }),
           escapeHtml(row.table || "—"),
           escapeHtml(row.type),

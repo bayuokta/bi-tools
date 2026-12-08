@@ -2152,7 +2152,162 @@ class WebSmokeTests(unittest.TestCase):
         self.assertEqual(cells[8], "General Number")
         self.assertEqual(cells[9], "\u2014")
         self.assertEqual(cells[10], "Data Revenue")
-        self.assertEqual(row.locator(".row-menu-btn").count(), 0)
+        self.assertEqual(row.locator(".row-menu-btn").count(), 1)
+        row.locator(".row-menu-btn").click()
+        page.wait_for_selector("#analysisMenu:not([hidden])")
+        menu = page.inner_text("#analysisMenu")
+        for label in (
+            "View DAX expression",
+            "View lineage graph",
+            "Report measure details",
+        ):
+            self.assertIn(label, menu)
+
+    def test_analysis_report_measure_details_and_lineage(self) -> None:
+        """Detail dan lineage measure level report memakai report_id."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["totals"]["report_measures"] = 1
+        result["report_measures"] = [
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 2,
+                "format_string": "General Number",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            }
+        ]
+        self._render_analysis(page, result, "all")
+        details = {
+            "details": {
+                "kind": "report-measure",
+                "name": "Testing2",
+                "model_name": "Model Uji",
+                "report_name": "Report A",
+                "report_id": "r1",
+                "table_name": "Data Revenue",
+                "type": "Measure",
+                "data_type_str": "Double",
+                "format_string": "General Number",
+                "display_folder": "Data Revenue",
+                "is_hidden": False,
+                "status": "Used",
+                "reason": "Used at 2 points in this report.",
+                "uses": 2,
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "model_dependencies": [
+                    {
+                        "kind": "column",
+                        "object": "'Data Revenue'[Amount]",
+                        "detail": "",
+                        "blocking": False,
+                        "depth": 1,
+                        "target_kind": "column",
+                        "target_table": "Data Revenue",
+                        "target_name": "Amount",
+                    }
+                ],
+                "visual_dependencies": [
+                    {
+                        "report": "Report A",
+                        "page": "Overview",
+                        "visual": "Card",
+                        "type": "card",
+                        "detail": "Values",
+                        "hidden": False,
+                    }
+                ],
+                "page_level_filters_dependencies": [],
+                "report_level_filters_dependencies": [],
+                "unsupported": [],
+            }
+        }
+        detail_requests = []
+        page.route(
+            re.compile(r".*/api/analysis/details.*"),
+            lambda route: (
+                detail_requests.append(route.request.url)
+                or route.fulfill(json=details, status=200)
+            ),
+        )
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisOpenItemDetails({
+                    kind: 'report-measure',
+                    table: 'Report level measures',
+                    name: 'Testing2',
+                    report: 'r1'
+                }, 'properties');
+            }"""
+        )
+        page.wait_for_selector("#analysisItemDialog[open]")
+        self.assertEqual(
+            page.inner_text("#analysisItemTitle"), "Report measure details"
+        )
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("Report A", pane)
+        self.assertIn("Data Revenue", pane)
+        self.assertIn("General Number", pane)
+        self.assertTrue(any("report_id=r1" in url for url in detail_requests))
+
+        page.click("#analysisItemTabs [data-item-tab='dependencies']")
+        dependencies = page.inner_text("#analysisItemPane")
+        self.assertIn("'Data Revenue'[Amount]", dependencies)
+
+        page.route(
+            re.compile(r".*/api/analysis/lineage.*"),
+            lambda route: route.fulfill(
+                json={
+                    "nodes": [],
+                    "edges": [],
+                    "artifacts": [],
+                    "groups": [],
+                    "outline": [],
+                },
+                status=200,
+            ),
+        )
+        with page.expect_request(
+            re.compile(r".*/api/analysis/lineage.*")
+        ) as lineage_request:
+            page.evaluate(
+                """async () => {
+                    const dialog = await import('/js/views/analysis-lineage-dialog.js');
+                    dialog.analysisLineageOpen({
+                        kind: 'report-measure',
+                        table: 'Report level measures',
+                        name: 'Testing2',
+                        report: 'r1'
+                    });
+                }"""
+            )
+        self.assertIn("report_id=r1", lineage_request.value.url)
+        self.assertIn(
+            "Report level measures[Testing2]",
+            page.inner_text("#analysisLineageSub"),
+        )
 
     def test_analysis_export_follows_current_tab(self) -> None:
         """Tombol ekspor mengirim tab aktif dan memakai label per tab."""

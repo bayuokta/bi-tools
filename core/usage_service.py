@@ -103,6 +103,7 @@ from .analysis_model import (  # noqa: F401 - re-export pemakai lama
     HierarchyAnalysis,
     MeasureAnalysis,
     ModelReference,
+    ReportMeasureAnalysis,
 )
 from .analysis_common import (  # noqa: F401 - re-export pemakai lama
     DATA_TYPE_DISPLAY,

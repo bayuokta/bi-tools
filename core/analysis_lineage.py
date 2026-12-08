@@ -125,6 +125,10 @@ def _measure_id(table: str, measure: str) -> str:
     return f"measure:{table}:{measure}"
 
 
+def _report_measure_id(report_id: str, measure: str) -> str:
+    return f"report-measure:{report_id}:{measure}"
+
+
 def _mquery_id(table: str) -> str:
     return f"mquery:{table}"
 
@@ -552,6 +556,7 @@ def build_lineage(
     max_nodes: int = MAX_NODES,
     category: str = "all",
     outline_mode: str = "compact",
+    report_id: str = "",
 ) -> dict[str, Any]:
     """Susun graph lineage satu kolom/measure dari ``AnalysisResult``.
 
@@ -560,8 +565,12 @@ def build_lineage(
     ``ExtractionError``.
     """
     wanted = str(kind or "").strip().lower()
-    if wanted not in {"column", "measure"}:
-        raise ValueError("Lineage kind must be 'column' or 'measure'.")
+    if wanted == "report_measure":
+        wanted = "report-measure"
+    if wanted not in {"column", "measure", "report-measure"}:
+        raise ValueError(
+            "Lineage kind must be 'column', 'measure', or 'report-measure'."
+        )
     mode = str(direction or "both").strip().lower()
     if mode not in DIRECTIONS:
         raise ValueError("Lineage direction must be 'both', 'upstream', or 'downstream'.")
@@ -578,6 +587,7 @@ def build_lineage(
 
     column_analyses: dict[str, Any] = {}
     measure_analyses: dict[str, Any] = {}
+    report_measure_analyses: dict[str, Any] = {}
     for analysis in getattr(result, "columns", []) or []:
         column = getattr(analysis, "column", None)
         if column is None:
@@ -588,6 +598,13 @@ def build_lineage(
         if measure is None:
             continue
         measure_analyses[_measure_id(measure.table, measure.measure)] = analysis
+    for analysis in getattr(result, "report_measures", []) or []:
+        measure_name = str(getattr(analysis, "name", "") or "")
+        if not measure_name:
+            continue
+        report_measure_analyses[
+            _report_measure_id(str(getattr(analysis, "report_id", "") or ""), measure_name)
+        ] = analysis
 
     column_lookup = {
         (analysis.column.table.casefold(), analysis.column.column.casefold()): node_id
@@ -600,6 +617,10 @@ def build_lineage(
 
     if wanted == "column":
         seed_id = column_lookup.get((str(table).casefold(), str(name).casefold()))
+    elif wanted == "report-measure":
+        seed_id = _report_measure_id(str(report_id or ""), str(name))
+        if seed_id not in report_measure_analyses:
+            seed_id = None
     else:
         seed_id = measure_lookup.get((str(table).casefold(), str(name).casefold()))
     if not seed_id:
@@ -616,6 +637,26 @@ def build_lineage(
             return
         deps[consumer].add(provider)
         users[provider].add(consumer)
+
+    if wanted == "report-measure":
+        report_analysis = report_measure_analyses[seed_id]
+        for reference in getattr(report_analysis, "dependencies", []) or []:
+            ref_table, ref_name = _parse_object(
+                str(getattr(reference, "object", "") or "")
+            )
+            if not ref_table or not ref_name:
+                continue
+            ref_kind = str(getattr(reference, "kind", "") or "").casefold()
+            if ref_kind == "measure":
+                node_id = measure_lookup.get(
+                    (ref_table.casefold(), ref_name.casefold())
+                )
+            else:
+                node_id = column_lookup.get(
+                    (ref_table.casefold(), ref_name.casefold())
+                )
+            if node_id:
+                depend(seed_id, node_id)
 
     def add_extra(
         node_id: str,
@@ -1056,7 +1097,22 @@ def build_lineage(
         return extra_nodes.get(node_id)
 
     graph = _Graph(max_nodes)
-    seed_payload = node_payload(seed_id)
+    if wanted == "report-measure":
+        report_analysis = report_measure_analyses[seed_id]
+        seed_payload = {
+            "id": seed_id,
+            "kind": "measure",
+            "label": str(getattr(report_analysis, "name", "") or ""),
+            "context": str(getattr(report_analysis, "entity", "") or ""),
+            "status": str(getattr(report_analysis, "status", "") or ""),
+            "hidden": bool(getattr(report_analysis, "is_hidden", False)),
+            "group": "model",
+            "role": "card",
+            "group_key": "model",
+            "container": "artifact:model",
+        }
+    else:
+        seed_payload = node_payload(seed_id)
     if seed_payload is None:
         raise ValueError("The lineage object has no drawable metadata.")
     seed_payload = {**seed_payload, "group": "selected"}
@@ -1095,6 +1151,19 @@ def build_lineage(
             for item in (getattr(result, "reports", []) or [])
             if isinstance(item, Mapping)
         }
+        if wanted == "report-measure":
+            report_analysis = report_measure_analyses[seed_id]
+            records = list(
+                getattr(report_analysis, "report_records", []) or []
+            )
+            if records:
+                graph.add_report_chain(
+                    owner_id=seed_id,
+                    records=records,
+                    base_depth=0,
+                    depth=limit,
+                    report_names=report_names,
+                )
         candidates = sorted(
             (
                 (abs(sides[node_id][1]), node_id)

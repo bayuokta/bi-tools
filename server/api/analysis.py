@@ -49,6 +49,7 @@ def lineage(
     depth: int = Query(default=4, ge=1, le=8),
     category: str = Query(default="all"),
     outline_mode: str = Query(default="compact"),
+    report_id: str = Query(default=""),
 ) -> dict[str, Any]:
     return presenter.lineage_payload(
         settings_of(request),
@@ -60,6 +61,7 @@ def lineage(
         depth=depth,
         category=category,
         outline_mode=outline_mode,
+        report_id=report_id,
     )
 
 
@@ -91,9 +93,10 @@ def details(
     kind: str = Query(default="column"),
     table: str = Query(default=""),
     name: str = Query(default=""),
+    report_id: str = Query(default=""),
 ) -> dict[str, Any]:
     return presenter.details_payload(
-        settings_of(request), dataset_id, kind, table, name
+        settings_of(request), dataset_id, kind, table, name, report_id=report_id
     )
 
 
@@ -132,14 +135,25 @@ def raw_metadata(
     table = str(data.get("table") or "").strip()
     name = str(data.get("name") or "").strip()
     kind = str(data.get("kind") or "column").strip().lower()
+    report_id = str(data.get("report_id") or "").strip()
     if not dataset_id or not name:
         raise HTTPException(
             status_code=400, detail="Select an item first."
         )
-    if kind not in {"column", "measure", "function", "hierarchy", "table"}:
+    if kind not in {
+        "column",
+        "measure",
+        "function",
+        "hierarchy",
+        "table",
+        "report-measure",
+    }:
         raise HTTPException(
             status_code=400,
-            detail="Item type must be column, measure, function, hierarchy, or table.",
+            detail=(
+                "Item type must be column, measure, function, hierarchy, "
+                "table, or report-measure."
+            ),
         )
     if kind != "function" and not table:
         raise HTTPException(status_code=400, detail="Select a table or item first.")
@@ -148,7 +162,7 @@ def raw_metadata(
         "analysis-raw-metadata",
         "Raw metadata",
         lambda log, cancel: presenter.raw_metadata_payload(
-            store, dataset_id, kind, table, name
+            store, dataset_id, kind, table, name, report_id=report_id
         ),
     )
 

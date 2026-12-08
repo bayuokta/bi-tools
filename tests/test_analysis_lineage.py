@@ -17,6 +17,7 @@ from core.usage_service import (
     ColumnAnalysis,
     MeasureAnalysis,
     ModelReference,
+    ReportMeasureAnalysis,
 )
 
 
@@ -80,6 +81,26 @@ def measure_analysis(
     )
 
 
+def report_measure_analysis(
+    report_id: str,
+    name: str,
+    *,
+    entity: str = "Sales",
+    deps: list[ModelReference] | None = None,
+    records: list[dict] | None = None,
+) -> ReportMeasureAnalysis:
+    return ReportMeasureAnalysis(
+        name=name,
+        entity=entity,
+        report_id=report_id,
+        report_name=report_id,
+        workspace_id="ws",
+        status=STATUS_USED if records else STATUS_UNUSED,
+        report_records=list(records or []),
+        dependencies=list(deps or []),
+    )
+
+
 def usage(
     *,
     report: str = "R1",
@@ -110,6 +131,7 @@ def make_result(
     *,
     columns: list[ColumnAnalysis] | None = None,
     measures: list[MeasureAnalysis] | None = None,
+    report_measures: list[ReportMeasureAnalysis] | None = None,
     reports: list[dict] | None = None,
     m_queries: list[dict] | None = None,
     reports_included: bool = True,
@@ -145,6 +167,7 @@ def make_result(
         stats=stats,
         columns=columns,
         measures=measures,
+        report_measures=list(report_measures or []),
         reports=list(reports or []),
         report_total=len(reports or []),
         report_scanned=len(reports or []),
@@ -217,6 +240,116 @@ class LineageBuilderTests(unittest.TestCase):
         self.assertIn(("measure:M:Calc", report["id"], "usage"), edges)
         self.assertIn((report["id"], page["id"], "page"), edges)
         self.assertIn((page["id"], visual["id"], "visual"), edges)
+
+    def test_report_measure_upstream_and_usage(self) -> None:
+        sales = column_analysis("Sales", "Amount")
+        total = measure_analysis("KPI", "Total")
+        report_measure = report_measure_analysis(
+            "R1",
+            "Testing2",
+            deps=[
+                ModelReference(
+                    kind="measure",
+                    object="'KPI'[Total]",
+                    detail="report-level measure dependency",
+                ),
+                ModelReference(
+                    kind="column",
+                    object="'Sales'[Amount]",
+                    detail="report-level measure dependency",
+                ),
+            ],
+            records=[usage(report="R1", title="Card")],
+        )
+        result = make_result(
+            columns=[sales],
+            measures=[total],
+            report_measures=[report_measure],
+            reports=[{"report_id": "R1", "report_name": "Report 1"}],
+        )
+        data = build_lineage(
+            result,
+            kind="report-measure",
+            report_id="R1",
+            table="",
+            name="Testing2",
+        )
+
+        nodes = {node["id"]: node for node in data["nodes"]}
+        seed_id = "report-measure:R1:Testing2"
+        self.assertIn(seed_id, nodes)
+        self.assertEqual(nodes[seed_id]["side"], "root")
+        self.assertEqual(nodes[seed_id]["kind"], "measure")
+        self.assertEqual(nodes[seed_id]["label"], "Testing2")
+        self.assertLess(nodes["measure:KPI:Total"]["x"], nodes[seed_id]["x"])
+        self.assertLess(nodes["col:Sales:Amount"]["x"], nodes[seed_id]["x"])
+        report = next(node for node in data["nodes"] if node["kind"] == "report")
+        self.assertEqual(report["label"], "R1")
+        self.assertLess(nodes[seed_id]["x"], report["x"])
+
+        edges = {(edge["from"], edge["to"], edge["kind"]) for edge in data["edges"]}
+        self.assertIn(("measure:KPI:Total", seed_id, "depend"), edges)
+        self.assertIn(("col:Sales:Amount", seed_id, "depend"), edges)
+        self.assertIn((seed_id, report["id"], "usage"), edges)
+
+    def test_report_measure_names_are_scoped_to_report(self) -> None:
+        sales = column_analysis("Sales", "Amount")
+        total = measure_analysis("KPI", "Total")
+        first = report_measure_analysis(
+            "R1",
+            "Testing",
+            deps=[
+                ModelReference(kind="measure", object="'KPI'[Total]", detail=""),
+            ],
+        )
+        second = report_measure_analysis(
+            "R2",
+            "Testing",
+            deps=[
+                ModelReference(kind="column", object="'Sales'[Amount]", detail=""),
+            ],
+        )
+        result = make_result(
+            columns=[sales],
+            measures=[total],
+            report_measures=[first, second],
+        )
+        data = build_lineage(
+            result,
+            kind="report-measure",
+            report_id="R2",
+            table="",
+            name="Testing",
+            direction="upstream",
+        )
+        nodes = {node["id"] for node in data["nodes"]}
+        self.assertIn("report-measure:R2:Testing", nodes)
+        self.assertIn("col:Sales:Amount", nodes)
+        self.assertNotIn("measure:KPI:Total", nodes)
+        self.assertNotIn("report-measure:R1:Testing", nodes)
+
+    def test_report_measure_upstream_only_has_no_report_chain(self) -> None:
+        report_measure = report_measure_analysis(
+            "R1",
+            "Testing2",
+            deps=[ModelReference(kind="column", object="'Sales'[Amount]", detail="")],
+            records=[usage(report="R1", title="Card")],
+        )
+        result = make_result(
+            columns=[column_analysis("Sales", "Amount")],
+            report_measures=[report_measure],
+        )
+        data = build_lineage(
+            result,
+            kind="report-measure",
+            report_id="R1",
+            table="",
+            name="Testing2",
+            direction="upstream",
+        )
+        kinds = {node["kind"] for node in data["nodes"]}
+        self.assertNotIn("report", kinds)
+        self.assertNotIn("visual", kinds)
 
     def test_column_used_by_measure_shows_reports(self) -> None:
         records = [usage(report="R1", page="P1", visual="V1")]

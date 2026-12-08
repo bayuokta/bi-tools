@@ -240,10 +240,12 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
   ditampilkan sebagai grup `Used in artifacts`. `state.analysis.report_measures`
   (measure level report dari PBIR `reportExtensions.json`) ditambahkan sebagai
   baris Type `Measure` dengan Table `Report level measures`, Source nama report,
-  `Has error` `—`, tanpa menu lineage/details, dan tetap bisa di-expand ke grup
-  pemakaian visual/filter. `analysisDaxObjects` juga menyertakan report measures
-  (Table `Report level measures`, Source type `Report`) sehingga tab DAX
-  expressions memuat ekspresinya.
+  `Has error` `—`, dan menu konteks berisi Copy text, View DAX expression,
+  Report measure details, serta View lineage/View lineage graph (membawa
+  `report_id` karena nama report measure tidak unik antar report); baris tetap
+  bisa di-expand ke grup pemakaian visual/filter. `analysisDaxObjects` juga
+  menyertakan report measures (Table `Report level measures`, Source type
+  `Report`) sehingga tab DAX expressions memuat ekspresinya.
 - Tab `Tables` memakai 11 kolom (`Name | Type | Table | Source | Data type |
   Size | Status | # used | Has error | Mode | Partitions`) dan mengurutkan tabel
   ukuran terbesar. Baris anak berasal dari payload `tables[].children`

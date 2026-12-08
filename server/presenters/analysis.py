@@ -1721,6 +1721,7 @@ def lineage_payload(
     depth: int = 4,
     category: str = "all",
     outline_mode: str = "compact",
+    report_id: str = "",
 ) -> dict[str, Any]:
     """Graph lineage satu kolom/measure dari sesi analisa in-memory."""
     dataset = str(dataset_id or "").strip()
@@ -1757,6 +1758,7 @@ def lineage_payload(
             depth=depth,
             category=category,
             outline_mode=outline_mode,
+            report_id=report_id,
         )
     except ValueError as exc:
         raise ExtractionError(str(exc)) from exc
@@ -1782,10 +1784,22 @@ def _session_result(dataset_id: str) -> Any:
     return result
 
 
-def _find_analysis(result: Any, kind: str, table: str, name: str) -> Any:
+def _find_analysis(
+    result: Any, kind: str, table: str, name: str, report_id: str = ""
+) -> Any:
     wanted_kind = str(kind or "").strip().lower()
     wanted_table = str(table or "").casefold()
     wanted_name = str(name or "").casefold()
+    if wanted_kind in {"report-measure", "report_measure"}:
+        for item in getattr(result, "report_measures", []) or []:
+            if str(getattr(item, "report_id", "") or "") != str(report_id or ""):
+                continue
+            if str(getattr(item, "name", "")).casefold() == wanted_name:
+                return item
+        raise ExtractionError(
+            "Report measure was not found in the analysis results. "
+            "Run the analysis again."
+        )
     if wanted_kind == "table":
         for item in getattr(getattr(result, "stats", None), "tables", []) or []:
             if str(getattr(item, "table", "")).casefold() == wanted_table:
@@ -1890,12 +1904,19 @@ def details_payload(
     kind: str,
     table: str,
     name: str,
+    report_id: str = "",
 ) -> dict[str, Any]:
     """Objek detail kolom/measure dari sesi analisa (tanpa XMLA)."""
     result = _session_result(dataset_id)
-    analysis = _find_analysis(result, kind, table, name)
+    analysis = _find_analysis(result, kind, table, name, report_id=report_id)
     try:
-        return {"details": item_details(result, analysis, kind=kind)}
+        return {
+            "details": item_details(
+                result,
+                analysis,
+                kind=kind,
+            )
+        }
     except ValueError as exc:
         raise ExtractionError(str(exc)) from exc
 
@@ -1906,10 +1927,30 @@ def raw_metadata_payload(
     kind: str,
     table: str,
     name: str,
+    report_id: str = "",
 ) -> dict[str, Any]:
     """Baris mentah TMSCHEMA untuk satu objek (read-only)."""
     result = _session_result(dataset_id)
     wanted_kind = str(kind or "").strip().lower()
+    if wanted_kind in {"report-measure", "report_measure"}:
+        analysis = _find_analysis(
+            result, "report-measure", table, name, report_id=report_id
+        )
+        return {
+            "dmv": "reportExtensions.json",
+            "row": {
+                "name": analysis.name,
+                "entity": analysis.entity,
+                "expression": analysis.expression,
+                "dataType": analysis.data_type,
+                "formatString": analysis.format_string,
+                "displayFolder": analysis.display_folder,
+                "description": analysis.description,
+                "hidden": analysis.is_hidden,
+                "report": analysis.report_name,
+                "report_id": analysis.report_id,
+            },
+        }
     if wanted_kind not in {"column", "measure", "function", "hierarchy", "table"}:
         raise ExtractionError("Raw metadata kind must be column, measure, function, hierarchy, or table.")
     node_table = str(table or "")
