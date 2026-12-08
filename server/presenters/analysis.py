@@ -980,6 +980,37 @@ def _measure_row(
     }
 
 
+def _report_measure_row(
+    analysis: Any,
+    context: Mapping[str, Any] | None = None,
+    *,
+    with_children: bool = True,
+) -> dict[str, Any]:
+    """Baris measure level report (PBIR reportExtensions)."""
+    row = _measure_row(analysis, context, with_children=with_children)
+    folder = str(
+        getattr(analysis, "display_folder", "")
+        or getattr(analysis, "entity", "")
+        or ""
+    )
+    row.update(
+        {
+            "kind": "report-measure",
+            "type": "measure",
+            "table": "Report level measures",
+            "source": str(getattr(analysis, "report_name", "") or "Report"),
+            "size": "0 B",
+            "has_error": None,
+            "display_folder": folder,
+            "entity": str(getattr(analysis, "entity", "")),
+            "report_id": str(getattr(analysis, "report_id", "")),
+            "report_name": str(getattr(analysis, "report_name", "")),
+            "workspace_id": str(getattr(analysis, "workspace_id", "")),
+        }
+    )
+    return row
+
+
 def _function_row(
     analysis: Any,
     context: Mapping[str, Any] | None = None,
@@ -1384,6 +1415,10 @@ def serialize_result(
     measure_rows = [
         _measure_row(measure, with_children=False) for measure in result.measures
     ]
+    report_measure_rows = [
+        _report_measure_row(item, with_children=False)
+        for item in (getattr(result, "report_measures", []) or [])
+    ]
     hierarchy_rows = [
         _hierarchy_row(hierarchy)
         for hierarchy in (getattr(result, "hierarchies", []) or [])
@@ -1403,6 +1438,10 @@ def serialize_result(
     for analysis, row in zip(result.columns, column_rows):
         row["children"] = _usage_groups(analysis, child_context)
     for analysis, row in zip(result.measures, measure_rows):
+        row["children"] = _usage_groups(analysis, child_context)
+    for analysis, row in zip(
+        getattr(result, "report_measures", []) or [], report_measure_rows
+    ):
         row["children"] = _usage_groups(analysis, child_context)
     for analysis, row in zip(
         getattr(result, "functions", []) or [], function_rows
@@ -1427,6 +1466,9 @@ def serialize_result(
             "dictionary_bytes": int(stats.dictionary_bytes),
             "columns": len(result.columns),
             "measures": len(result.measures),
+            "report_measures": len(
+                getattr(result, "report_measures", []) or []
+            ),
             "hierarchies": len(hierarchy_rows),
             "functions": len(function_rows),
             "unused_columns": len(result.unused),
@@ -1453,6 +1495,7 @@ def serialize_result(
         },
         "columns": column_rows,
         "measures": measure_rows,
+        "report_measures": report_measure_rows,
         "hierarchies": hierarchy_rows,
         "functions": function_rows,
         "reports": reports,

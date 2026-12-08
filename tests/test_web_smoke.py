@@ -2085,6 +2085,75 @@ class WebSmokeTests(unittest.TestCase):
         self.assertFalse(page.is_visible("#analysisLineageCanvasWrap"))
         self.assertTrue(page.is_visible("#analysisLineageOutline"))
 
+    def test_analysis_all_results_shows_report_measures(self) -> None:
+        """Measure level report tampil sebagai baris All results."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["totals"]["report_measures"] = 2
+        result["report_measures"] = [
+            {
+                "name": "Testing1",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Unused",
+                "uses": 0,
+                "format_string": "",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "expression": "COUNTROWS('Data Revenue')",
+                "children": [],
+            },
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 2,
+                "format_string": "General Number",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            },
+        ]
+        self._render_analysis(page, result, "all")
+        page.fill("#searchAnalyze", "Testing2")
+        page.wait_for_timeout(300)
+
+        row = page.locator("#analyzeTable tbody tr").filter(
+            has_text="Testing2"
+        ).first
+        cells = [
+            row.locator("td").nth(index).inner_text().strip()
+            for index in range(row.locator("td").count())
+        ]
+        self.assertEqual(cells[0], "Testing2")
+        self.assertEqual(cells[1], "Measure")
+        self.assertEqual(cells[2], "Report level measures")
+        self.assertEqual(cells[3], "Report A")
+        self.assertEqual(cells[4], "Double")
+        self.assertEqual(cells[5], "0 B")
+        self.assertIn("Used", cells[6])
+        self.assertEqual(cells[7], "2")
+        self.assertEqual(cells[8], "General Number")
+        self.assertEqual(cells[9], "\u2014")
+        self.assertEqual(cells[10], "Data Revenue")
+        self.assertEqual(row.locator(".row-menu-btn").count(), 0)
+
     def test_analysis_export_follows_current_tab(self) -> None:
         """Tombol ekspor mengirim tab aktif dan memakai label per tab."""
 

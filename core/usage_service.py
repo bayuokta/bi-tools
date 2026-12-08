@@ -47,6 +47,7 @@ from .usage_store import (
     field_usage,
     initialize,
     last_run,
+    report_measures,
     report_pages as stored_report_pages,
     reports as stored_reports,
     save_columns,
@@ -488,6 +489,7 @@ def analyze_dataset(
             report_rows = stored_reports(conn, dataset_id)
             page_rows = stored_report_pages(conn, dataset_id)
             unresolved_rows = stored_unresolved(conn, dataset_id)
+            local_measure_rows = report_measures(conn, dataset_id)
             coverage_complete = counters.complete
             coverage = coverage_text(counters)
         else:
@@ -496,6 +498,7 @@ def analyze_dataset(
             report_rows = []
             page_rows = {}
             unresolved_rows = []
+            local_measure_rows = []
             coverage_complete = False
             coverage = COVERAGE_MODEL_ONLY
         result = build_analysis(
@@ -525,6 +528,7 @@ def analyze_dataset(
             roles=list(metadata.get("roles") or []),
             table_dependencies=dependencies,
             report_pages=page_rows,
+            report_measures=local_measure_rows,
             hierarchies=list(metadata.get("hierarchies") or []),
             reports_included=include_reports,
         )

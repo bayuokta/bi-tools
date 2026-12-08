@@ -641,13 +641,14 @@ import { state } from "../core/state.js";
     var list;
     if (kind === "function") list = result.functions || [];
     else if (kind === "hierarchy") list = result.hierarchies || [];
+    else if (kind === "report-measure") list = result.report_measures || [];
     else list = kind === "measure" ? (result.measures || []) : (result.columns || []);
     var wantTable = String(table || "").toLowerCase();
     var wantName = String(name || "").toLowerCase();
     for (var index = 0; index < list.length; index += 1) {
       var item = list[index];
       if (String(item.name || "").toLowerCase() !== wantName) continue;
-      if (kind === "function") return item;
+      if (kind === "function" || kind === "report-measure") return item;
       if (String(item.table || "").toLowerCase() === wantTable) return item;
     }
     return null;
@@ -735,13 +736,20 @@ import { state } from "../core/state.js";
 
   export function analysisItemMatches(item, kind, query, type, unusedOnly) {
     if (type === "columns" && kind !== "column") return false;
-    if (type === "measures" && kind !== "measure") return false;
+    if (
+      type === "measures" &&
+      kind !== "measure" &&
+      kind !== "report-measure"
+    ) {
+      return false;
+    }
     if (type === "hierarchies" && kind !== "hierarchy") return false;
     if (type === "functions" && kind !== "function") return false;
     if (unusedOnly && item.status !== "Unused") return false;
     if (!query) return true;
-    return [item.name, item.table, item.data_type, item.status, item.reason,
-      item.expression, item.levels, kind].join(" ").toLowerCase().indexOf(query) !== -1;
+    return [item.name, item.table, item.source, item.entity, item.data_type,
+      item.status, item.reason, item.expression, item.levels, kind]
+      .join(" ").toLowerCase().indexOf(query) !== -1;
   }
 
   export var HEALTH_RULES = {

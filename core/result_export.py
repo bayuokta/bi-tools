@@ -798,6 +798,46 @@ def _function_rows(
     return rows or [base]
 
 
+def _report_measure_rows(
+    analysis: Any, *, urls: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    """Baris Result untuk measure level report (reportExtensions)."""
+    item = analysis.measure
+    name = str(getattr(item, "measure", "") or "")
+    report_name = str(getattr(analysis, "report_name", "") or "")
+    base = _base_row(
+        name=name,
+        object_id=BLANK,
+        type_label="Measure",
+        table="Report level measures",
+        dataset=report_name,
+        data_type=display_data_type(getattr(item, "data_type", "")),
+        size="0 B",
+        status=str(getattr(analysis, "status", "") or ""),
+        uses=_use_count(analysis),
+        format_string=str(getattr(item, "format_string", "") or ""),
+        has_error=None,
+        display_folder=str(
+            getattr(item, "display_folder", "")
+            or getattr(analysis, "entity", "")
+            or ""
+        ),
+    )
+    rows: list[dict[str, Any]] = []
+    for record in getattr(analysis, "report_records", []) or []:
+        row = _record_row(
+            base,
+            record,
+            dataset=report_name,
+            urls=urls,
+            fallback_name=name,
+            report_source=report_name,
+        )
+        if row is not None:
+            rows.append(row)
+    return rows or [base]
+
+
 def write_result_export(result: Any, path: Path | str) -> Path:
     """Tulis satu sheet ``Result`` dengan kolom reference export template."""
     target = Path(path)
@@ -891,6 +931,8 @@ def write_result_export(result: Any, path: Path | str) -> Path:
                 functions=functions,
             )
         )
+    for analysis in getattr(result, "report_measures", []) or []:
+        rows.extend(_report_measure_rows(analysis, urls=urls))
 
     rows.sort(
         key=lambda row: (

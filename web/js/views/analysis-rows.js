@@ -111,6 +111,9 @@ import {
     (result.measures || []).forEach(function (measure) {
       items.push({ kind: "measure", data: measure });
     });
+    (result.report_measures || []).forEach(function (measure) {
+      items.push({ kind: "report-measure", data: measure });
+    });
     (result.hierarchies || []).forEach(function (hierarchy) {
       items.push({ kind: "hierarchy", data: hierarchy });
     });
@@ -135,7 +138,7 @@ import {
     (result.tables || []).forEach(function (table, index) {
       tableOrder[table.name] = index;
     });
-    var kindOrder = { column: 0, hierarchy: 1, measure: 2, function: 3 };
+    var kindOrder = { column: 0, hierarchy: 1, measure: 2, "report-measure": 2, function: 3 };
     return items.slice().sort(function (left, right) {
       var a = tableOrder[left.data.table];
       var b = tableOrder[right.data.table];
@@ -155,15 +158,19 @@ import {
     var unused = 0;
     var columnCount = 0;
     var measureCount = 0;
+    var reportMeasureCount = 0;
     var hierarchyCount = 0;
     var functionCount = 0;
     items.forEach(function (item) {
       if (item.kind === "measure") measureCount += 1;
+      else if (item.kind === "report-measure") reportMeasureCount += 1;
       else if (item.kind === "hierarchy") hierarchyCount += 1;
       else if (item.kind === "function") functionCount += 1;
       else columnCount += 1;
       var data = item.data;
-      var id = "item:" + item.kind + ":" + data.table + ":" + data.name;
+      var isReportMeasure = item.kind === "report-measure";
+      var id = "item:" + item.kind + ":" + data.table + ":" + data.name +
+        (isReportMeasure ? ":" + (data.report_id || "") : "");
       var showExpression = item.kind === "column" && Boolean(data.expression);
       var expandable = showExpression || (data.children || []).length > 0;
       var open = expandable && analysisIsOpen(id, false, true);
@@ -174,13 +181,14 @@ import {
         itemRow: true,
         item: { kind: item.kind, table: data.table || "", name: data.name || "" },
         cells: [
-          analysisNameCell(data.name, item.kind === "measure" ? "measure"
+          analysisNameCell(data.name, item.kind === "measure" || isReportMeasure
+            ? "measure"
             : (item.kind === "hierarchy" ? "hierarchy"
               : (item.kind === "function" ? "function" : "column")), {
             level: 0, toggleId: expandable ? id : "", open: open,
-            menu: true
+            menu: !isReportMeasure
           }),
-          item.kind === "measure"
+          isReportMeasure || item.kind === "measure"
             ? "Measure"
             : (item.kind === "hierarchy"
               ? "Hierarchy"
@@ -190,13 +198,15 @@ import {
                   ? "Field parameter"
                   : "Column"))),
           escapeHtml(data.table || "—"),
-          "Model",
+          escapeHtml(data.source || "Model"),
           escapeHtml(data.data_type || "—"),
-          item.kind === "measure" ? "0 B" : escapeHtml(data.size || "—"),
+          item.kind === "measure" || isReportMeasure
+            ? "0 B"
+            : escapeHtml(data.size || "—"),
           analysisStatusChip(data.status),
           fmtInt(data.uses || 0),
           escapeHtml(data.format_string || "—"),
-          data.has_error ? "Yes" : "No",
+          data.has_error == null ? "—" : (data.has_error ? "Yes" : "No"),
           escapeHtml(data.display_folder || "—")
         ],
         cls: data.status === "Unused" ? "row-unused" : "",
@@ -211,8 +221,12 @@ import {
       widths: ["24%", "7%", "9%", "6%", "7%", "7%", "13%", "7%", "8%", "5%", "7%"],
       rows: rows,
       summary: (state.analysisNote ? state.analysisNote + " " : "") + items.length +
-        " items · " + columnCount + " columns · " + hierarchyCount +
-        " hierarchies · " + measureCount + " measures · " + functionCount +
+        " items · " + columnCount + " columns · " +
+        (reportMeasureCount
+          ? measureCount + " measures + " + reportMeasureCount + " report measures"
+          : measureCount + " measures") +
+        " · " + hierarchyCount +
+        " hierarchies · " + functionCount +
         " functions · " + unused + " unused" + analysisCoverageSuffix(result)
     };
   }

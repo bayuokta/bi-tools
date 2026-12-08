@@ -237,7 +237,11 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
 
 - `analysisFlatRows` menyertakan `state.analysis.functions` (user-defined
   function) dengan Type `User-defined function` beserta menu konteks; pemanggil
-  ditampilkan sebagai grup `Used in artifacts`.
+  ditampilkan sebagai grup `Used in artifacts`. `state.analysis.report_measures`
+  (measure level report dari PBIR `reportExtensions.json`) ditambahkan sebagai
+  baris Type `Measure` dengan Table `Report level measures`, Source nama report,
+  `Has error` `—`, tanpa menu lineage/details, dan tetap bisa di-expand ke grup
+  pemakaian visual/filter.
 - Tab `Tables` memakai 11 kolom (`Name | Type | Table | Source | Data type |
   Size | Status | # used | Has error | Mode | Partitions`) dan mengurutkan tabel
   ukuran terbesar. Baris anak berasal dari payload `tables[].children`

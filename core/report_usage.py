@@ -82,6 +82,7 @@ class UsageRecord:
     aggregation: str = ""
     detail: str = ""
     is_hidden: bool = False
+    is_report_measure: bool = False
 
     @property
     def usage_label(self) -> str:
@@ -92,6 +93,20 @@ class UsageRecord:
         return (self.table.casefold(), self.field.casefold())
 
 
+@dataclass(frozen=True)
+class ReportMeasure:
+    """Measure yang didefinisikan di report (PBIR ``reportExtensions.json``)."""
+
+    name: str
+    entity: str
+    expression: str = ""
+    data_type: str = ""
+    format_string: str = ""
+    display_folder: str = ""
+    description: str = ""
+    is_hidden: bool = False
+
+
 @dataclass
 class ReportUsage:
     """Hasil scan satu report."""
@@ -100,6 +115,7 @@ class ReportUsage:
     pages: int = 0
     visuals: int = 0
     records: list[UsageRecord] = field(default_factory=list)
+    report_measures: list[ReportMeasure] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
     unresolved_rows: list[dict[str, str]] = field(default_factory=list)
     theme: str = ""
@@ -206,6 +222,7 @@ class _Collector:
         aggregation: str = "",
         detail: str = "",
         is_hidden: bool = False,
+        is_report_measure: bool = False,
         filter_name: str = "",
     ) -> None:
         if not field:
@@ -223,6 +240,7 @@ class _Collector:
             aggregation=aggregation,
             detail=_shorten(detail),
             is_hidden=is_hidden,
+            is_report_measure=is_report_measure,
         )
         if usage_kind == USAGE_FIELD:
             field_key = (
@@ -342,6 +360,7 @@ class _Collector:
             aggregation=str(info.get("aggregation") or ""),
             detail=detail,
             is_hidden=is_hidden,
+            is_report_measure=bool(info.get("is_report_measure")),
             filter_name=str(info.get("filter_name") or ""),
         )
 
@@ -1603,6 +1622,48 @@ def _legacy_title(visual: dict[str, Any], visual_id: str) -> str:
     return f"(untitled) {visual_type} {visual_id[:8]}"
 
 
+def _report_measures(parts: Mapping[str, bytes]) -> list[ReportMeasure]:
+    """Measure level report dari PBIR ``definition/reportExtensions.json``."""
+    payload = parts.get("definition/reportExtensions.json")
+    if payload is None:
+        for path, data in parts.items():
+            if path.endswith("reportExtensions.json"):
+                payload = data
+                break
+    if payload is None:
+        return []
+    try:
+        data = json.loads(payload.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(data, Mapping):
+        return []
+    measures: list[ReportMeasure] = []
+    for entity in data.get("entities") or []:
+        if not isinstance(entity, Mapping):
+            continue
+        entity_name = str(entity.get("name") or "")
+        for item in entity.get("measures") or []:
+            if not isinstance(item, Mapping):
+                continue
+            name = str(item.get("name") or "")
+            if not name:
+                continue
+            measures.append(
+                ReportMeasure(
+                    name=name,
+                    entity=entity_name,
+                    expression=str(item.get("expression") or ""),
+                    data_type=str(item.get("dataType") or ""),
+                    format_string=str(item.get("formatString") or ""),
+                    display_folder=str(item.get("displayFolder") or ""),
+                    description=str(item.get("description") or ""),
+                    is_hidden=bool(item.get("hidden")),
+                )
+            )
+    return measures
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -1638,6 +1699,9 @@ def scan_definition(
         pages=collector.pages,
         visuals=collector.visuals,
         records=collector.records,
+        report_measures=_report_measures(parts)
+        if report_format == PBIR
+        else [],
         unresolved=collector.unresolved,
         unresolved_rows=collector.unresolved_rows,
         theme=collector.theme,

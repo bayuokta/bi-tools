@@ -83,11 +83,21 @@ CREATE TABLE IF NOT EXISTS usage_field (
   table_name TEXT, field_name TEXT,
   aggregation TEXT, detail TEXT,
   is_hidden INTEGER DEFAULT 0,
+  is_report_measure INTEGER DEFAULT 0,
   order_index INTEGER DEFAULT 0,
   PRIMARY KEY (report_id, page_id, visual_id, usage_kind, table_name, field_name, detail)
 );
 CREATE INDEX IF NOT EXISTS ix_usage_field_dataset ON usage_field(dataset_id);
 CREATE INDEX IF NOT EXISTS ix_usage_field_column ON usage_field(table_name, field_name);
+CREATE TABLE IF NOT EXISTS usage_report_measure (
+  dataset_id TEXT, report_id TEXT, report_name TEXT, workspace_id TEXT,
+  entity TEXT, measure_name TEXT,
+  expression TEXT, data_type TEXT, format_string TEXT,
+  display_folder TEXT, description TEXT, is_hidden INTEGER DEFAULT 0,
+  PRIMARY KEY (dataset_id, report_id, measure_name)
+);
+CREATE INDEX IF NOT EXISTS ix_usage_report_measure_dataset
+  ON usage_report_measure(dataset_id);
 CREATE TABLE IF NOT EXISTS usage_visual (
   report_id TEXT, dataset_id TEXT,
   page_id TEXT, page_name TEXT,
@@ -199,6 +209,7 @@ MIGRATIONS = {
     },
     "usage_field": {
         "order_index": "INTEGER DEFAULT 0",
+        "is_report_measure": "INTEGER DEFAULT 0",
     },
     "usage_m_query": {
         "position": "INTEGER DEFAULT 0",
@@ -431,6 +442,36 @@ def save_report(
     conn.execute("DELETE FROM usage_field WHERE report_id = ?", (report_id,))
     if records:
         save_fields(conn, report_id, dataset_id, records)
+    conn.execute(
+        "DELETE FROM usage_report_measure WHERE report_id = ?", (report_id,)
+    )
+    if usage is not None and usage.report_measures:
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO usage_report_measure (
+              dataset_id, report_id, report_name, workspace_id, entity,
+              measure_name, expression, data_type, format_string,
+              display_folder, description, is_hidden
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    dataset_id,
+                    report_id,
+                    name,
+                    workspace_id,
+                    measure.entity,
+                    measure.name,
+                    measure.expression,
+                    measure.data_type,
+                    measure.format_string,
+                    measure.display_folder,
+                    measure.description,
+                    1 if measure.is_hidden else 0,
+                )
+                for measure in usage.report_measures
+            ],
+        )
     conn.execute("DELETE FROM usage_unresolved WHERE report_id = ?", (report_id,))
     if usage is not None and usage.unresolved_rows:
         save_unresolved(conn, report_id, dataset_id, usage.unresolved_rows)
@@ -459,6 +500,7 @@ def save_fields(
             record.aggregation,
             record.detail,
             1 if record.is_hidden else 0,
+            1 if getattr(record, "is_report_measure", False) else 0,
             index,
         )
         for index, record in enumerate(records)
@@ -470,8 +512,8 @@ def save_fields(
         INSERT OR REPLACE INTO usage_field (
           report_id, dataset_id, page_id, page_name, visual_id, visual_type,
           visual_title, usage_kind, field_kind, table_name, field_name,
-          aggregation, detail, is_hidden, order_index
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          aggregation, detail, is_hidden, is_report_measure, order_index
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         rows,
     )
@@ -1427,6 +1469,18 @@ def measures(conn: sqlite3.Connection, dataset_id: str) -> list[dict[str, Any]]:
             item["refs"] = []
         out.append(item)
     return out
+
+
+def report_measures(
+    conn: sqlite3.Connection, dataset_id: str
+) -> list[dict[str, Any]]:
+    """Measure level report (reportExtensions) untuk satu dataset."""
+    rows = conn.execute(
+        "SELECT * FROM usage_report_measure WHERE dataset_id = ? "
+        "ORDER BY report_name, entity, measure_name",
+        (dataset_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
 
 
 # ---------------------------------------------------------------------------
