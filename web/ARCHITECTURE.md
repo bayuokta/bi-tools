@@ -254,12 +254,17 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
   memakai perilaku lama (tanpa chip/menu anak).
 - Tab `Report results` memakai 9 kolom (`Name | Type | Source | Visuals |
   Broken visuals | Views | Pages | Theme | Practice score`) dan pohon report →
-  page/report filter → visual/page filter → nested visual/visual filter →
-  field. `analysisReportPageRows`/`analysisReportVisualRows`/
+  `Report level measures`/`Custom visuals`/page/report filter →
+  visual/page filter → nested visual/visual filter → field.
+  `analysisReportPageRows`/`analysisReportVisualRows`/
   `analysisReportFilterRows` merender payload `reportDetail.pages[].visuals`
-  (flat dengan `parent_id`) + `report_filters`; tidak ada label grup
-  `Pages`/`Visuals`. `Visuals` report/page memakai `container_count`, dan
-  `Practice score` memakai skor PBI Inspector dari payload report.
+  (flat dengan `parent_id`) + `report_filters`; `analysisReportMeasureRows`
+  merender `reportDetail.report_measures` (item `report-measure`, menu
+  details/lineage) dan `analysisReportCustomVisualRows` merender
+  `reportDetail.custom_visuals` (Type AppSource/Organizational/Private,
+  Source publisher). Tidak ada label grup `Pages`/`Visuals`. `Visuals`
+  report/page memakai `container_count`, dan `Practice score` memakai skor PBI
+  Inspector dari payload report.
 - Tab `Relationships` (table view) memakai 10 kolom `Name | ID | Is active |
   Cross filter | Cardinality | Status | Auto created | DAX uses | From column |
   To column`, urut Name secara default. Nilainya berasal dari

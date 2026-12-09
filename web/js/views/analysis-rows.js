@@ -1442,6 +1442,69 @@ import {
     }
     return rows;
   }
+
+  export function analysisReportMeasureRows(measures, level, reportId) {
+    return (measures || []).map(function (measure) {
+      var name = String(measure.name || measure.measure_name || "");
+      var report = String(measure.report_id || reportId || "");
+      return {
+        level: level,
+        item: {
+          kind: "report-measure",
+          table: "Report level measures",
+          name: name,
+          report: report
+        },
+        cells: analysisReportCells(
+          analysisNameCell(name, "measure", { level: level, menu: true }),
+          "Report level measure",
+          String(measure.entity || ""),
+          measure.visual_count == null ? null : measure.visual_count,
+          null, null, false
+        )
+      };
+    });
+  }
+
+  function analysisCustomVisualType(item) {
+    var source = String(item.source || "");
+    if (source === "Organizational") {
+      return item.certified === true
+        ? "Organizational Visual (Certified)"
+        : "Organizational Visual";
+    }
+    if (source === "Private") return "Private Visual";
+    return item.certified === true
+      ? "AppSource Visual (Certified)"
+      : "AppSource Visual";
+  }
+
+  export function analysisReportCustomVisualRows(visuals, level) {
+    return (visuals || []).map(function (item) {
+      var name = String(item.name || item.guid || "");
+      var publisher = String(item.publisher || "");
+      var email = String(item.publisher_email || "");
+      var source = publisher
+        ? (email ? publisher + " (" + email + ")" : publisher)
+        : "\u2014";
+      var nameHtml = analysisNameCell(name, "visual", { level: level });
+      var tip = [item.version, item.appsource_url].filter(Boolean).join(" \u00b7 ");
+      if (tip) {
+        nameHtml = '<span title="' + escapeHtml(tip) + '">' + nameHtml + "</span>";
+      }
+      return {
+        level: level,
+        cells: analysisReportCells(
+          nameHtml,
+          analysisCustomVisualType(item),
+          source,
+          item.visual_count == null ? null : item.visual_count,
+          null, null, false
+        )
+      };
+    });
+  }
+
   export function analysisRoleRows() {
     var result = state.analysis || {};
     var roles = result.roles || [];

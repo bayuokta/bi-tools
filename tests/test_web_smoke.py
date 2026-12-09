@@ -2309,6 +2309,105 @@ class WebSmokeTests(unittest.TestCase):
             page.inner_text("#analysisLineageSub"),
         )
 
+    def test_analysis_report_results_shows_new_groups(self) -> None:
+        """Report results menampilkan report level measures dan custom visuals."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["reports"] = [
+            {
+                "report_id": "r1",
+                "report_name": "Report Uji",
+                "workspace_id": "ws",
+                "report_source": "Service",
+                "status": "ok",
+                "container_count": 3,
+                "page_count": 1,
+            }
+        ]
+        result["totals"]["report_measures"] = 1
+        result["report_measures"] = [
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report Uji",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report Uji",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 1,
+                "format_string": "",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            }
+        ]
+        detail = {
+            "pages": [],
+            "bookmarks": [],
+            "report_filters": [],
+            "report_measures": [
+                {
+                    "name": "Testing2",
+                    "entity": "Data Revenue",
+                    "report_id": "r1",
+                    "uses": 1,
+                    "visual_count": 1,
+                }
+            ],
+            "custom_visuals": [
+                {
+                    "guid": "sankeyGuid",
+                    "name": "Sankey Diagram by ChartExpo",
+                    "publisher": "ChartExpo",
+                    "certified": True,
+                    "source": "AppSource",
+                    "visual_count": 2,
+                }
+            ],
+        }
+        self._render_analysis(page, result, "report")
+        page.evaluate(
+            """async (detail) => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.reportDetail = { r1: detail };
+                state.analysisOpen = { 'report:r1': true };
+                view.analysisRender();
+            }""",
+            detail,
+        )
+        page.wait_for_timeout(200)
+
+        body = page.inner_text("#analyzeTable")
+        for label in (
+            "Report level measures",
+            "Testing2",
+            "Report level measure",
+            "Data Revenue",
+            "Custom visuals",
+            "Sankey Diagram by ChartExpo",
+            "AppSource Visual (Certified)",
+            "ChartExpo",
+        ):
+            self.assertIn(label, body)
+
+        row = page.locator("#analyzeTable tbody tr").filter(
+            has_text="Testing2"
+        ).first
+        self.assertEqual(row.locator(".row-menu-btn").count(), 1)
+        row.locator(".row-menu-btn").click()
+        page.wait_for_selector("#analysisMenu:not([hidden])")
+        menu = page.inner_text("#analysisMenu")
+        self.assertIn("Report measure details", menu)
+        self.assertIn("View lineage graph", menu)
+
     def test_analysis_export_follows_current_tab(self) -> None:
         """Tombol ekspor mengirim tab aktif dan memakai label per tab."""
 

@@ -32,6 +32,22 @@ ganti berkas ini dengan versi terbaru dari sumber di atas lalu jalankan uji
 Jangan mengedit `m_connectors.json` secara manual; perbarui lewat skrip
 sinkronisasi lalu jalankan `tests/test_tsd.py`.
 
+# Katalog Custom Visual
+
+`custom_visuals.json` adalah snapshot katalog custom visual AppSource:
+
+- Sumber: https://github.com/DataChant/PowerBI-Visuals-AppSource
+- Berkas: `Visuals Summary.csv`
+- Lisensi: MIT (repositori DataChant/PowerBI-Visuals-AppSource)
+- Dibuat oleh `sync_custom_visual_catalog.py` (jalankan manual; runtime tidak
+  melakukan network).
+- Dipakai `core\custom_visual_catalog.py` untuk nama, publisher, status
+  certified, versi, dan link AppSource pada grup **Custom visuals** di tab
+  Report results.
+
+Jangan mengedit `custom_visuals.json` secara manual; perbarui lewat skrip
+sinkronisasi lalu jalankan `tests/test_custom_visual_catalog.py`.
+
 # Rule Report PBI Inspector
 
 `PBIInspector-rules.json` adalah salinan `Rules/Base-rules.json` dari

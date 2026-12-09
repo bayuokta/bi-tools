@@ -33,8 +33,10 @@ import {
   analysisRenderBestPracticeSummary,
   analysisReportBookmarkRows,
   analysisReportCells,
+  analysisReportCustomVisualRows,
   analysisReportFilterRows,
   analysisReportGroupRow,
+  analysisReportMeasureRows,
   analysisReportPageRows,
   analysisRoleRows,
   analysisTreeView,
@@ -281,6 +283,42 @@ import {
         }
       }
 
+      var reportMeasures = (detail.report_measures || []).filter(function (measure) {
+        return !query || rootMatch || matches(measure.name || "") ||
+          matches("Report level measures");
+      });
+      if (reportMeasures.length) {
+        var measureGroup = analysisReportGroupRow(
+          "Report level measures", "measure", "Type", "Source",
+          1, rootId + ":report-measures", { defaultOpen: true }
+        );
+        rows.push(measureGroup.row);
+        if (measureGroup.open) {
+          rows = rows.concat(
+            analysisReportMeasureRows(
+              reportMeasures, 2, reportId
+            )
+          );
+        }
+      }
+
+      var customVisuals = (detail.custom_visuals || []).filter(function (item) {
+        return !query || rootMatch || matches(item.name || item.guid || "") ||
+          matches(item.publisher || "") || matches("Custom visuals");
+      });
+      if (customVisuals.length) {
+        var customGroup = analysisReportGroupRow(
+          "Custom visuals", "visual", "Type", "Publisher",
+          1, rootId + ":custom-visuals", { defaultOpen: true }
+        );
+        rows.push(customGroup.row);
+        if (customGroup.open) {
+          rows = rows.concat(
+            analysisReportCustomVisualRows(customVisuals, 2)
+          );
+        }
+      }
+
       var reportFilters = (detail.report_filters || []).filter(function (entry) {
         return !query || rootMatch || matches(entry.name || entry.detail || "") ||
           matches("Report level filters");
@@ -302,7 +340,8 @@ import {
         }
       }
       if (!hiddenPages.length && !visiblePages.length &&
-          !bookmarks.length && !reportFilters.length) {
+          !bookmarks.length && !reportFilters.length &&
+          !reportMeasures.length && !customVisuals.length) {
         rows.push({
           kind: "html",
           cls: "analysis-sub",

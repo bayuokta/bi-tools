@@ -823,6 +823,17 @@ class AnalysisPresenterTests(unittest.TestCase):
         with self.assertRaises(ExtractionError):
             presenter.report_detail_payload(self.store, DATASET, "r1")
 
+    def test_report_detail_payload_returns_new_groups(self) -> None:
+        presenter._session(DATASET)
+        payload = {
+            "report_measures": [{"name": "Testing2", "entity": "Data Revenue"}],
+            "custom_visuals": [{"guid": "sankeyGuid", "name": "Sankey"}],
+        }
+        with patch.object(presenter, "report_detail", return_value=payload):
+            data = presenter.report_detail_payload(self.store, DATASET, "r1")
+        self.assertEqual(data["report_measures"][0]["name"], "Testing2")
+        self.assertEqual(data["custom_visuals"][0]["guid"], "sankeyGuid")
+
     def test_lineage_requires_session(self) -> None:
         presenter.reset_sessions()
         with self.assertRaises(ExtractionError) as ctx:
