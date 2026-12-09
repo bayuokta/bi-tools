@@ -103,7 +103,11 @@ requirements.txt
 
 Aplikasi web memakai **akun 365** (tanpa client id): REST dan Fabric lewat
 `azure-identity` browser, sedangkan XMLA (ADOMD/TOM) memakai dialog login
-MSOLAP. Token tetap di memori proses. Klik **Sign in** di Pengaturan.
+MSOLAP. Token akses disimpan di memori proses; refresh token disimpan
+terenkripsi oleh `azure-identity` di cache kredensial OS
+(`%LOCALAPPDATA%\.IdentityService\bi-tools.nocae`, DPAPI). **Sign out**
+mengosongkan sesi di memori tetapi belum menghapus berkas cache itu. Klik
+**Sign in** di Pengaturan.
 
 Untuk XMLA interaktif, server menjalankan **worker ADOMD** (`cli\xmla_worker.py`) di proses terpisah dengan Tk message loop, karena dialog MSOLAP tidak bisa dipompa dari thread job uvicorn. Worker membuka koneksi sekali lalu melayani query lewat JSON. Jendela login hanya tampil sampai login berhasil, lalu disembunyikan; worker tanpa aktivitas ditutup otomatis setelah 10 menit dan seluruh worker dihentikan saat server berhenti.
 
