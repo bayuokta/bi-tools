@@ -7,6 +7,38 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## 2026-12-09 - Rilis 0.15.0
+
+### Fitur
+
+- Pemilih berkas Windows native untuk halaman yang membutuhkan path `.pbix`,
+  dengan fallback ke penjelajah halaman bila dialog tidak tersedia.
+- Measure level report (PBIR `definition/reportExtensions.json`) ditangkap saat
+  scan report: tampil di All results, tab DAX expressions, ekspor Result/DAX,
+  dialog details, dan lineage graph. Baris membawa `report_id` karena nama
+  report measure tidak unik antar report.
+- Tab Report results menampilkan grup **Report level measures** dan
+  **Custom visuals**. Custom visual memakai katalog AppSource
+  (`rules/custom_visuals.json`) untuk nama, publisher, status certified, versi,
+  dan link AppSource.
+
+### Perbaikan
+
+- Graph lineage: layering longest-path, edge tidak lagi sejajar/ke belakang,
+  datasource terhubung ke M query group, kartu page tidak menempel border grup,
+  edge terpilih tampil di atas kartu, dan tombol Maximize/Restore berfungsi.
+- Grup pohon Report results tidak auto-expand; satu level per klik. Search aktif
+  tetap membuka grup yang cocok, dan **Expand all**/**Collapse all** tetap
+  menjadi override.
+- Perbaikan UX dialog lineage: drag kartu/grup/artifact dimatikan, kanvas hanya
+  pan dari area kosong, klik tetap memilih, dan double-click tetap re-root.
+
+### Uji
+
+- 1.250 tes Python: 1.240 lulus, 10 skip, 0 gagal.
+- 40 tes smoke browser lulus.
+- `flake8` bersih.
+
 ## 2026-12-05 - Rilis 0.14.0
 
 ### Fitur
