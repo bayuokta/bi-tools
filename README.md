@@ -106,7 +106,8 @@ Aplikasi web memakai **akun 365** (tanpa client id): REST dan Fabric lewat
 MSOLAP. Token akses disimpan di memori proses; refresh token disimpan
 terenkripsi oleh `azure-identity` di cache kredensial OS
 (`%LOCALAPPDATA%\.IdentityService\bi-tools.nocae`, DPAPI). **Sign out**
-mengosongkan sesi di memori tetapi belum menghapus berkas cache itu. Klik
+menghapus berkas cache itu, sehingga login berikutnya meminta kredensial lagi.
+Klik
 **Sign in** di Pengaturan.
 
 Untuk XMLA interaktif, server menjalankan **worker ADOMD** (`cli\xmla_worker.py`) di proses terpisah dengan Tk message loop, karena dialog MSOLAP tidak bisa dipompa dari thread job uvicorn. Worker membuka koneksi sekali lalu melayani query lewat JSON. Jendela login hanya tampil sampai login berhasil, lalu disembunyikan; worker tanpa aktivitas ditutup otomatis setelah 10 menit dan seluruh worker dihentikan saat server berhenti.
@@ -840,7 +841,7 @@ Workflow `.github\workflows\web-smoke.yml` menjalankan uji yang sama saat `web\`
 - **Metode HTTP `DELETE` dilarang** untuk API apa pun (Power BI, Fabric, API lokal). Operasi hapus/bersihkan memakai `POST` (`/api/tsd/cache/clear`, `/api/jobs/{id}/cancel`); `Transport.request` menolak `DELETE` sebelum dikirim. Larangan ini hanya metode HTTP; `DELETE FROM` pada SQLite lokal tetap dipakai untuk pemeliharaan tabel.
 - Report service boleh memakai PBIR atau PBIR-Legacy. Legacy (satu file `report.json`) dinormalisasi ke struktur PBIR oleh `core\legacy_report.py`; fitur yang tidak tersimpan di definisi legacy (sebagian bookmark/sync/interaksi) tampil sebagai empty state.
 - Semantic model dari service diekstrak lewat XMLA. Halaman Ekstraksi Service selalu memakai endpoint workspace + catalog; pemanggil CLI/`core\jobs.py` juga menerima instance Power BI Desktop (port + catalog). Jika cakupan menyertakan report, definition report service dipakai sebagai sumber kolom usage model tanpa perlu file `.pbix`.
-- Token hanya disimpan di memori proses. Satu service principal dipakai untuk Fabric API (`https://api.fabric.microsoft.com/.default`), Power BI REST, dan XMLA (`https://analysis.windows.net/powerbi/api/.default`); token Power BI yang sama dipakai embed/Scanner/ADOMD. Token disegarkan 2 menit sebelum kedaluwarsa, termasuk lewat `OnAccessTokenExpired` pada koneksi ADOMD.
+- Token service principal hanya disimpan di memori proses. Satu service principal dipakai untuk Fabric API (`https://api.fabric.microsoft.com/.default`), Power BI REST, dan XMLA (`https://analysis.windows.net/powerbi/api/.default`); token Power BI yang sama dipakai embed/Scanner/ADOMD. Token disegarkan 2 menit sebelum kedaluwarsa, termasuk lewat `OnAccessTokenExpired` pada koneksi ADOMD.
 - Bila XMLA sempat gagal dengan `Specified cast is not valid` di `DeserializeFromGlobalObject`, penyebabnya cache controller ADOMD (`XmlaLibControllerCache`) yang dipakai bersama beberapa aplikasi. Aplikasi membersihkan cache itu sebelum koneksi XMLA pertama dan mengulang sekali secara otomatis. Bila masih gagal, tutup Power BI Desktop/DAX Studio/Tabular Editor/SSMS lalu jalankan ulang.
 - Folder output default `outputs\` di samping aplikasi (folder executable saat dipaket, root repo saat dijalankan sebagai skrip); dapat diubah dan nilainya tersimpan. Folder tidak lagi mengikuti folder `.pbix`. Bila folder aplikasi tidak bisa ditulis (mis. `C:\Program Files`), hasil pindah ke `%LOCALAPPDATA%\BI Tools\outputs`.
 - Sesi web selalu mulai bersih: pilihan workspace/report Service, workspace/report TSD, workspace/dataset Analisa, dan instance Desktop dikosongkan tiap aplikasi dibuka. Kredensial, RLS, path database, cakupan ekstraksi, filter/sort, tab aktif, dan opsi render TSD tetap tersimpan.
@@ -853,3 +854,4 @@ Workflow `.github\workflows\web-smoke.yml` menjalankan uji yang sama saat `web\`
   ```
 - Nama node Workspace mengikuti nama workspace saat scan terakhir; node Datasource memakai nama `"<tipe>: <server> / <database>"` atau URL/path bila tersedia.
 - `--check` pada salinan database saat ini mencatat 4 sumber edge `feeds` dan 11 sumber `uses_dataset` yang belum memiliki metadata node; aktifkan detailed metadata admin lalu jalankan `--scan --full` bila angka ini perlu ditekan.
+- Kebijakan keamanan dan cara melaporkan kerentanan ada di [`SECURITY.md`](SECURITY.md). Rincian apa yang dibaca/ditulis/disimpan, otorisasi per fitur, library pihak ketiga, dan risiko terbuka ada di [`docs/SECURITY_AND_COMPLIANCE.md`](docs/SECURITY_AND_COMPLIANCE.md).

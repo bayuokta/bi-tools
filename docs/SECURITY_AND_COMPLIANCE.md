@@ -7,6 +7,7 @@
 | Metode | Pemeriksaan statis kode repositori dan dokumentasi publik Microsoft |
 | Pengujian ke tenant | **BELUM DIVERIFIKASI** (lihat Bagian 5) |
 | Sifat dokumen | Deskriptif. Bukan pendapat hukum dan bukan pernyataan kepatuhan |
+| Kebijakan pelaporan kerentanan | [`SECURITY.md`](../SECURITY.md) |
 
 Dokumen ini menjelaskan apa yang dibaca, ditulis, dan disimpan oleh BI Tools, siapa
 yang dapat melihat hasilnya, serta syarat yang harus dipenuhi agar pemakaiannya
@@ -57,7 +58,7 @@ itu dapat diperiksa ulang. Klaim yang belum terbukti ditandai
 | Database lokal | Katalog workspace, hasil scan lineage, cache analisa (CLI) | `data/bi_tools.db` |
 | Preferensi | Tenant ID, path, RLS username/roles, opsi tampilan | `data/settings.json` |
 | Penanda server | Port dan token sesi lokal | `data/server.json` |
-| Cache token | Refresh token akun 365 | `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` |
+| Cache token | Refresh token akun 365 (dihapus saat **Sign out**) | `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` |
 | Power BI Service | Definisi model/report (Restore) dan perintah refresh partisi | Melalui REST/XMLA |
 | SharePoint | Snapshot SQLite dan checksum | Document library tujuan (program sync) |
 
@@ -376,7 +377,7 @@ Pemetaan ke fitur:
 | 3(b)(5) — data minimum | Preview values (maks. 500 baris), Scanner API dengan `datasetSchema=False`/`datasetExpressions=False`/`getArtifactUsers=False` | Pembatasan sudah diterapkan di kode; kecukupan "minimum" **BELUM DIVERIFIKASI** |
 | 3(b)(11) — di luar izin yang diberikan | Snapshot dibaca pengguna yang tidak punya akses ke workspace sumber | **Temuan**: tidak ada penyaringan per pengguna (Bagian 6 risiko 1) |
 | 3(b)(14) — redistribusi | Snapshot/ekspor dibagikan ke pihak di luar organisasi | Perlu kebijakan; aplikasi tidak membatasi tujuan distribusi |
-| 4 — keamanan dan proses kerentanan | Seluruh aplikasi | **Belum ada** proses pelaporan kerentanan dan pemberitahuan kebocoran data |
+| 4 — keamanan dan proses kerentanan | Seluruh aplikasi | Prosedur pelaporan ada di `SECURITY.md` (GitHub Security Advisories); pemberitahuan kebocoran data ke Microsoft **BELUM DIVERIFIKASI** |
 | 5(c) — retensi dan penghapusan | `outputs/`, `data/`, cache token | **Belum ada** mekanisme penghapusan otomatis saat pengguna berhenti memakai aplikasi |
 
 Ketentuan 3(b)(4) dan 3(b)(11) perlu dinilai oleh pihak yang berwenang menilai
@@ -562,8 +563,8 @@ Isi kolom `Hasil`, `Pesan error`, dan `Tanggal` untuk setiap sel.
 | Uji | Harapan | Hasil |
 |---|---|---|
 | Baca snapshot sebagai akun tanpa peran di workspace sumber | Metadata workspace itu tetap tampil | BELUM DIVERIFIKASI |
-| `Sign out` lalu periksa `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` | Berkas masih ada | BELUM DIVERIFIKASI |
-| Login ulang setelah `Sign out` tanpa memasukkan kredensial | **BELUM DIVERIFIKASI** | BELUM DIVERIFIKASI |
+| `Sign out` lalu periksa `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` | Berkas terhapus | BELUM DIVERIFIKASI |
+| Login ulang setelah `Sign out` tanpa memasukkan kredensial | Kredensial diminta kembali | BELUM DIVERIFIKASI |
 | Jalankan capture saat CDN tidak dapat diakses | Capture gagal dengan pesan jelas | BELUM DIVERIFIKASI |
 | Buka `outputs/` sebagai akun Windows lain | Berkas dapat dibaca | BELUM DIVERIFIKASI |
 
@@ -577,8 +578,8 @@ belum ada perbaikan di kode.
 | # | Risiko | Dampak | Bukti | Rencana | Status |
 |---|---|---|---|---|---|
 | 1 | Snapshot bersama tidak menyaring per pengguna | Penerima akses folder SharePoint melihat metadata workspace yang bukan haknya | `server/shared_db.py`, `core/lineage_service.py` (tidak ada filter identitas) | Batasi izin folder per tim; pertimbangkan snapshot per workspace atau penyaringan saat baca | Terbuka |
-| 2 | `Sign out` tidak menghapus cache token persisten | Pengguna mengira sudah keluar, tetapi refresh token masih ada dan dapat dipakai proses berikutnya | `core/auth.py:266-272`; berkas `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` | Hapus berkas cache saat sign-out; tambahkan uji | Terbuka |
-| 3 | Token persisten di disk, sedangkan README menyatakan hanya di memori | Ekspektasi pengguna dan auditor tidak sesuai kenyataan | `core/auth.py:217-224` vs `README.md:106`, `AGENTS.md:326` | Koreksi dokumentasi (dilakukan di PR ini); perilaku token tetap seperti sekarang | Sebagian (dokumentasi) |
+| 2 | `Sign out` tidak menghapus cache token persisten | Pengguna mengira sudah keluar, tetapi refresh token masih ada dan dapat dipakai proses berikutnya | `core/auth.py:266-272`; berkas `%LOCALAPPDATA%\.IdentityService\bi-tools.nocae` | `clear_token_cache()` menghapus `.nocae`/`.cae`/`.lockfile` saat sign-out; `reset_user_session()` tetap mempertahankannya | Selesai |
+| 3 | Token persisten di disk, sedangkan README menyatakan hanya di memori | Ekspektasi pengguna dan auditor tidak sesuai kenyataan | `core/auth.py:217-224` vs `README.md:106`, `AGENTS.md:326` | Dokumentasi dikoreksi dan sign-out kini menghapus cache | Selesai |
 | 4 | Aset capture dimuat dari CDN eksternal | Capture bergantung pada ketersediaan dan integritas `cdnjs.cloudflare.com`; ada permintaan keluar saat capture | `core/pbi_capture/capture.py:83` | Salin `powerbi-client` ke `web/vendor/` dan sajikan lokal | Terbuka |
 | 5 | Screenshot dan preview memuat nilai data | Berkas HTML/PNG dan tampilan browser memuat angka report | `core/pbi_capture/capture.py`, `core/analysis_query.py` | Dokumentasikan; terapkan kebijakan retensi `outputs/`; pertimbangkan mode tanpa nilai | Terbuka |
 | 6 | `outputs/` dan `data/` tidak dienkripsi | Siapa pun dengan akses folder dapat membaca definisi dan metadata | `core/paths.py` | Gunakan folder dengan izin ketat; pertimbangkan enkripsi disk | Terbuka |
@@ -589,7 +590,7 @@ belum ada perbaikan di kode.
 | 11 | Cache token memakai lokasi default bersama alat lain | Berkas cache berada di folder yang sama dengan alat Microsoft lain | `%LOCALAPPDATA%\.IdentityService\` | Nama cache sudah dipisah (`bi-tools`); pertimbangkan lokasi khusus aplikasi | Terbuka (rendah) |
 | 12 | Restore menimpa definisi tanpa pembatalan | Kesalahan restore tidak dapat diurungkan dari aplikasi | `core/restore.py` | Wajibkan backup sebelum restore; dokumentasikan prosedur rollback | Terbuka |
 | 13 | Tidak ada kebijakan retensi dan penghapusan | Data di `outputs/`, `data/`, dan cache token bertahan setelah pengguna berhenti memakai aplikasi; bertentangan dengan Microsoft APIs Terms bagian 5(c) | Tidak ada kode yang menghapus data berdasarkan masa simpan atau status pengguna | Tetapkan masa simpan, sediakan perintah pembersihan, dokumentasikan di README | Terbuka |
-| 14 | Tidak ada proses pelaporan kerentanan dan kebocoran data | Microsoft APIs Terms bagian 4 mewajibkan proses tersebut | Tidak ditemukan `SECURITY.md` atau kontak pelaporan | Tambahkan `SECURITY.md` berisi kontak dan prosedur | Terbuka |
+| 14 | Tidak ada proses pelaporan kerentanan dan kebocoran data | Microsoft APIs Terms bagian 4 mewajibkan proses tersebut | Tidak ditemukan `SECURITY.md` atau kontak pelaporan | `SECURITY.md` ditambahkan; pelaporan memakai GitHub Security Advisories yang sudah diaktifkan | Selesai |
 
 ---
 

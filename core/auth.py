@@ -7,9 +7,12 @@ Satu :class:`ServicePrincipal` dipakai untuk:
 - XMLA endpoint (ADOMD/DMV)-> :data:`POWERBI_SCOPE` (token yang sama)
 - TOM (bila dipakai nanti)-> :data:`POWERBI_SCOPE`
 
-Token hanya disimpan di memori proses. Modul ini sengaja tidak mengimpor
-pythonnet/.NET: CLI report dan lineage harus tetap jalan tanpa .NET. Objek
-token .NET dibangun di :mod:`core.xmla_client` dengan token dari sini.
+Token akses disimpan di memori proses. ``UserSession`` juga memakai cache
+kredensial persisten ``azure-identity`` (``TokenCachePersistenceOptions``) untuk
+refresh token; lokasinya diatur :func:`token_cache_dir` dan dihapus oleh
+``UserSession.sign_out()``. Modul ini sengaja tidak mengimpor pythonnet/.NET:
+CLI report dan lineage harus tetap jalan tanpa .NET. Objek token .NET dibangun
+di :mod:`core.xmla_client` dengan token dari sini.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -33,6 +37,44 @@ FABRIC_SCOPE = "https://api.fabric.microsoft.com/.default"
 POWERBI_SCOPE = "https://analysis.windows.net/powerbi/api/.default"
 TOKEN_MARGIN_SECONDS = 120
 DEFAULT_ENV_FILE = ROOT / ".env"
+# Sufiks cache kredensial azure-identity (lihat _constants di paket tersebut).
+TOKEN_CACHE_SUFFIXES = (".nocae", ".cae")
+
+
+def token_cache_dir() -> Path:
+    """Folder cache kredensial yang dipakai ``azure-identity``.
+
+    Windows memakai ``%LOCALAPPDATA%\\.IdentityService``; platform lain memakai
+    ``~/.IdentityService``. Mengikuti ``azure.identity._persistent_cache``.
+    """
+    if sys.platform.startswith("win") and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / ".IdentityService"
+    return Path.home() / ".IdentityService"
+
+
+def token_cache_files(name: str, directory: Path | None = None) -> list[Path]:
+    """Berkas cache (dan lockfile) untuk satu nama cache."""
+    base = (directory or token_cache_dir()) / name
+    files = [Path(str(base) + suffix) for suffix in TOKEN_CACHE_SUFFIXES]
+    return files + [Path(str(path) + ".lockfile") for path in files]
+
+
+def clear_token_cache(name: str, directory: Path | None = None) -> list[str]:
+    """Hapus berkas cache token; kembalikan path yang berhasil dihapus.
+
+    Berkas yang tidak ada atau sedang terkunci dilewati agar sign-out tetap
+    berhasil. Tidak pernah melempar ``OSError``.
+    """
+    removed: list[str] = []
+    for path in token_cache_files(name, directory):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            continue
+        removed.append(str(path))
+    return removed
 
 
 class TokenProvider(Protocol):
@@ -263,13 +305,22 @@ class UserSession:
         finally:
             self._signing_in = False
 
-    def sign_out(self) -> None:
+    def sign_out(self, *, clear_cache: bool = True) -> None:
+        """Kosongkan sesi; hapus cache kredensial persisten bila diminta.
+
+        ``clear_cache=False`` dipakai pemanggil yang hanya ingin membuang state
+        memori (mis. ``reset_user_session`` saat server berhenti atau uji),
+        supaya login pengguna tidak ikut terhapus.
+        """
         with self._lock:
+            name = self.cache_name
             self._credential = None
             self._tokens.clear()
             self.signed_in = False
             self.account = ""
             self.fabric_error = ""
+        if clear_cache:
+            clear_token_cache(name)
 
     def invalidate(self, scope: str | None = None) -> None:
         with self._lock:
@@ -290,9 +341,14 @@ def user_session() -> UserSession:
 
 
 def reset_user_session() -> None:
-    """Kosongkan sesi login (dipakai uji dan saat server berhenti)."""
+    """Kosongkan sesi login (dipakai uji dan saat server berhenti).
+
+    Cache kredensial persisten sengaja dipertahankan agar berhenti/restart
+    server tidak memaksa login ulang. Sign out dari UI memakai
+    ``UserSession.sign_out()`` yang menghapus cache itu.
+    """
     with _USER_SESSION_LOCK:
-        _USER_SESSION.sign_out()
+        _USER_SESSION.sign_out(clear_cache=False)
 
 
 class EntraTokens:
