@@ -1,0 +1,70 @@
+# BI Tools — Proprietary License
+
+Copyright (c) 2026 BI Tools. All rights reserved.
+
+> Ringkasan Bahasa Indonesia: kode ini milik pemegang hak cipta. Tidak ada izin
+> untuk menyalin, mengubah, atau mendistribusikan tanpa persetujuan tertulis.
+> Komponen pihak ketiga diatur terpisah di `THIRD_PARTY_NOTICES.md`. Teks
+> Bahasa Inggris di bawah ini yang berlaku.
+
+## 1. Ownership
+
+This software, including its source code, documentation, configuration, and
+build scripts (the "Software"), is proprietary and confidential. It is owned by
+the copyright holder named above.
+
+## 2. No license granted
+
+No license or right is granted, whether expressly or by implication, estoppel,
+or otherwise, except as stated in this document. All rights not expressly
+granted are reserved.
+
+## 3. Permitted use
+
+The copyright holder may use, modify, and distribute the Software without
+restriction. Any other party may use the Software only under a separate written
+agreement with the copyright holder, or as required by applicable law.
+
+## 4. Prohibited acts
+
+Unless the copyright holder gives prior written permission, you may not:
+
+1. copy, publish, sublicense, sell, rent, lease, or otherwise distribute the
+   Software or any part of it;
+2. modify, translate, or create derivative works based on the Software;
+3. remove or alter any copyright, trademark, or attribution notice;
+4. use the name or marks of the copyright holder to endorse a derived product;
+5. reverse engineer, decompile, or disassemble the Software, except to the
+   extent that applicable law expressly permits it despite this restriction.
+
+## 5. Third-party components
+
+The Software includes or depends on third-party components that are governed by
+their own licenses, listed in `THIRD_PARTY_NOTICES.md`. This license does not
+grant any right over those components, does not alter their licenses, and does
+not override any obligation those licenses impose. Where this license conflicts
+with a third-party license regarding that component, the third-party license
+prevails for that component only.
+
+## 6. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+
+## 7. Limitation of liability
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OF THE SOFTWARE.
+
+## 8. Termination
+
+Any permission granted under this document terminates automatically if you
+breach its terms. On termination you must stop using the Software and destroy
+all copies in your possession.
+
+## 9. Governing law
+
+This document is governed by the laws of the Republic of Indonesia, without
+regard to its conflict-of-law rules.
