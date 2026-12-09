@@ -1090,7 +1090,7 @@ import {
   export function analysisReportGroupRow(name, icon, type, source, level, id, options) {
     options = options || {};
     var hasChildren = options.hasChildren !== false;
-    var open = analysisIsOpen(id, options.defaultOpen !== false, true);
+    var open = analysisIsOpen(id, options.defaultOpen === true, false);
     return {
       open: open,
       row: {
@@ -1138,7 +1138,7 @@ import {
   export function analysisReportFilterRows(entry, level, baseId, source) {
     var fields = entry.fields || entry.columns || [];
     var id = baseId + ":filter:" + (entry.name || entry.detail || "filter");
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var rows = [{
       level: level,
       group: fields.length > 0,
@@ -1153,8 +1153,7 @@ import {
     }];
     if (!open || !fields.length) return rows;
     var group = analysisReportGroupRow(
-      "Columns used", "column", "Type", "Table", level + 1, id + ":cols",
-      { defaultOpen: true }
+      "Columns used", "column", "Type", "Table", level + 1, id + ":cols"
     );
     rows.push(group.row);
     if (group.open) {
@@ -1180,7 +1179,7 @@ import {
     });
     var group = analysisReportGroupRow(
       "Options", "group", "Enabled", "", level, baseId + ":options",
-      { hasChildren: options.length > 0, defaultOpen: true }
+      { hasChildren: options.length > 0 }
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1202,7 +1201,7 @@ import {
     var visuals = bookmark.visuals || [];
     var group = analysisReportGroupRow(
       "Affected visuals", "visual", "Type", "Page", level, baseId + ":visuals",
-      { visuals: visuals.length, hasChildren: visuals.length > 0, defaultOpen: true }
+      { visuals: visuals.length, hasChildren: visuals.length > 0 }
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1225,8 +1224,7 @@ import {
   export function analysisReportBookmarkPageRows(bookmark, level, baseId) {
     if (!bookmark.page_name) return [];
     var group = analysisReportGroupRow(
-      "Affected page", "page", "Type", "Page", level, baseId + ":page",
-      { defaultOpen: true }
+      "Affected page", "page", "Type", "Page", level, baseId + ":page"
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1244,7 +1242,7 @@ import {
   }
   export function analysisReportBookmarkRows(bookmark, level, baseId, full, reportId) {
     var id = baseId + ":bookmark:" + (bookmark.name || "bookmark");
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var rows = [{
       level: level,
       group: true,
@@ -1296,7 +1294,7 @@ import {
       var bookmarks = visual.bookmarks || [];
       var expandable = children.length > 0 || fields.length > 0 ||
         filters.length > 0 || bookmarks.length > 0;
-      var open = analysisIsOpen(id, false, true);
+      var open = analysisIsOpen(id, false, false);
       var broken = visual.is_group ? 0 : (visual.is_broken ? 1 : 0);
       rows.push({
         level: level,
@@ -1319,8 +1317,7 @@ import {
       if (!expandable || !open) return;
       if (children.length) {
         var childGroup = analysisReportGroupRow(
-          "Visuals", "visual", "Type", "Visual", level + 1, id + ":children",
-          { defaultOpen: true }
+          "Visuals", "visual", "Type", "Visual", level + 1, id + ":children"
         );
         rows.push(childGroup.row);
         if (childGroup.open) {
@@ -1332,7 +1329,7 @@ import {
       if (bookmarks.length) {
         var bookmarkGroup = analysisReportGroupRow(
           "Used in bookmarks", "bookmark", "Type", "Group",
-          level + 1, id + ":bookmarks", { defaultOpen: true }
+          level + 1, id + ":bookmarks"
         );
         rows.push(bookmarkGroup.row);
         if (bookmarkGroup.open) {
@@ -1348,7 +1345,7 @@ import {
       if (fields.length) {
         var fieldGroup = analysisReportGroupRow(
           "Artifacts used", "box", "Type", "Table",
-          level + 1, id + ":artifacts", { defaultOpen: true }
+          level + 1, id + ":artifacts"
         );
         rows.push(fieldGroup.row);
         if (fieldGroup.open) {
@@ -1367,7 +1364,7 @@ import {
   }
   export function analysisReportPageRows(page, reportName, level, baseId, reportId) {
     var id = baseId + ":p:" + (page.page_id || page.page_name);
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var visuals = page.container_count != null
       ? page.container_count : (page.visual_count || 0);
     var rows = [{
@@ -1396,7 +1393,7 @@ import {
     if (roots.length) {
       var visualGroup = analysisReportGroupRow(
         "Visuals", "visual", "Type", "Page", level + 1, id + ":visuals",
-        { visuals: visuals, defaultOpen: true }
+        { visuals: visuals }
       );
       rows.push(visualGroup.row);
       if (visualGroup.open) {
@@ -1409,7 +1406,7 @@ import {
     if (bookmarks.length) {
       var bookmarkGroup = analysisReportGroupRow(
         "Used in bookmarks", "group", "Type", "Group",
-        level + 1, id + ":bookmarks", { defaultOpen: true }
+        level + 1, id + ":bookmarks"
       );
       rows.push(bookmarkGroup.row);
       if (bookmarkGroup.open) {
@@ -1426,7 +1423,7 @@ import {
     if (pageFilters.length) {
       var filterGroup = analysisReportGroupRow(
         "Page level filters", "filter", "Type", "Page",
-        level + 1, id + ":page-filters", { defaultOpen: true }
+        level + 1, id + ":page-filters"
       );
       rows.push(filterGroup.row);
       if (filterGroup.open) {

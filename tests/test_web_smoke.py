@@ -2386,17 +2386,37 @@ class WebSmokeTests(unittest.TestCase):
         page.wait_for_timeout(200)
 
         body = page.inner_text("#analyzeTable")
+        for label in ("Report level measures", "Custom visuals"):
+            self.assertIn(label, body)
+        self.assertNotIn("Testing2", body)
+        self.assertNotIn("Sankey Diagram by ChartExpo", body)
+
+        page.click('[data-analysis-toggle="report:r1:report-measures"]')
+        page.wait_for_timeout(100)
+        body = page.inner_text("#analyzeTable")
+        for label in ("Testing2", "Report level measure", "Data Revenue"):
+            self.assertIn(label, body)
+
+        page.click('[data-analysis-toggle="report:r1:custom-visuals"]')
+        page.wait_for_timeout(100)
+        body = page.inner_text("#analyzeTable")
         for label in (
-            "Report level measures",
-            "Testing2",
-            "Report level measure",
-            "Data Revenue",
-            "Custom visuals",
             "Sankey Diagram by ChartExpo",
             "AppSource Visual (Certified)",
             "ChartExpo",
         ):
             self.assertIn(label, body)
+
+        page.evaluate(
+            """async () => {
+                const { state } = await import('/js/core/state.js');
+                state.analysisForceOpen = null;
+                state.analysisOpen = {};
+            }"""
+        )
+        page.fill("#searchAnalyze", "Testing2")
+        page.wait_for_timeout(300)
+        self.assertIn("Testing2", page.inner_text("#analyzeTable"))
 
         row = page.locator("#analyzeTable tbody tr").filter(
             has_text="Testing2"

@@ -262,7 +262,9 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
   merender `reportDetail.report_measures` (item `report-measure`, menu
   details/lineage) dan `analysisReportCustomVisualRows` merender
   `reportDetail.custom_visuals` (Type AppSource/Organizational/Private,
-  Source publisher). Tidak ada label grup `Pages`/`Visuals`. `Visuals`
+  Source publisher). Tidak ada label grup `Pages`/`Visuals`. Semua grup
+  collapsed secara default; search aktif membuka grup/report/page yang cocok,
+  dan `Expand all`/`Collapse all` tetap override. `Visuals`
   report/page memakai `container_count`, dan `Practice score` memakai skor PBI
   Inspector dari payload report.
 - Tab `Relationships` (table view) memakai 10 kolom `Name | ID | Is active |

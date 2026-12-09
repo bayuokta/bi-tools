@@ -169,7 +169,7 @@ import {
         reportType, reportSource
       ].join(" ").toLowerCase().indexOf(query) !== -1;
       var rootId = "report:" + reportId;
-      var rootOpen = analysisIsOpen(rootId, false, true);
+      var rootOpen = analysisIsOpen(rootId, false, false);
       var practiceScore = report.practice_total
         ? report.practice_score : report.health_score;
       var practiceTitle = report.practice_label
@@ -249,8 +249,7 @@ import {
               return sum + (page.container_count != null
                 ? page.container_count : (page.visual_count || 0));
             }, 0),
-            pages: items.length,
-            defaultOpen: true
+            pages: items.length
           }
         );
         rows.push(group.row);
@@ -271,7 +270,7 @@ import {
       if (bookmarks.length) {
         var bookmarkGroup = analysisReportGroupRow(
           "Bookmarks", "group", "Type", "Group",
-          1, rootId + ":bookmarks", { defaultOpen: true }
+          1, rootId + ":bookmarks"
         );
         rows.push(bookmarkGroup.row);
         if (bookmarkGroup.open) {
@@ -290,7 +289,7 @@ import {
       if (reportMeasures.length) {
         var measureGroup = analysisReportGroupRow(
           "Report level measures", "measure", "Type", "Source",
-          1, rootId + ":report-measures", { defaultOpen: true }
+          1, rootId + ":report-measures"
         );
         rows.push(measureGroup.row);
         if (measureGroup.open) {
@@ -309,7 +308,7 @@ import {
       if (customVisuals.length) {
         var customGroup = analysisReportGroupRow(
           "Custom visuals", "visual", "Type", "Publisher",
-          1, rootId + ":custom-visuals", { defaultOpen: true }
+          1, rootId + ":custom-visuals"
         );
         rows.push(customGroup.row);
         if (customGroup.open) {
@@ -326,7 +325,7 @@ import {
       if (reportFilters.length) {
         var filterGroup = analysisReportGroupRow(
           "Report level filters", "filter", "Type", "Source",
-          1, rootId + ":report-filters", { defaultOpen: true }
+          1, rootId + ":report-filters"
         );
         rows.push(filterGroup.row);
         if (filterGroup.open) {
