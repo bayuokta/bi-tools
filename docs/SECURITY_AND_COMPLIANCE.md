@@ -7,6 +7,7 @@
 | Metode | Pemeriksaan statis kode repositori dan dokumentasi publik Microsoft |
 | Pengujian ke tenant | **BELUM DIVERIFIKASI** (lihat Bagian 5) |
 | Sifat dokumen | Deskriptif. Bukan pendapat hukum dan bukan pernyataan kepatuhan |
+| Kebijakan pelaporan kerentanan | [`SECURITY.md`](../SECURITY.md) |
 
 Dokumen ini menjelaskan apa yang dibaca, ditulis, dan disimpan oleh BI Tools, siapa
 yang dapat melihat hasilnya, serta syarat yang harus dipenuhi agar pemakaiannya
@@ -376,7 +377,7 @@ Pemetaan ke fitur:
 | 3(b)(5) — data minimum | Preview values (maks. 500 baris), Scanner API dengan `datasetSchema=False`/`datasetExpressions=False`/`getArtifactUsers=False` | Pembatasan sudah diterapkan di kode; kecukupan "minimum" **BELUM DIVERIFIKASI** |
 | 3(b)(11) — di luar izin yang diberikan | Snapshot dibaca pengguna yang tidak punya akses ke workspace sumber | **Temuan**: tidak ada penyaringan per pengguna (Bagian 6 risiko 1) |
 | 3(b)(14) — redistribusi | Snapshot/ekspor dibagikan ke pihak di luar organisasi | Perlu kebijakan; aplikasi tidak membatasi tujuan distribusi |
-| 4 — keamanan dan proses kerentanan | Seluruh aplikasi | **Belum ada** proses pelaporan kerentanan dan pemberitahuan kebocoran data |
+| 4 — keamanan dan proses kerentanan | Seluruh aplikasi | Prosedur pelaporan ada di `SECURITY.md` (GitHub Security Advisories); pemberitahuan kebocoran data ke Microsoft **BELUM DIVERIFIKASI** |
 | 5(c) — retensi dan penghapusan | `outputs/`, `data/`, cache token | **Belum ada** mekanisme penghapusan otomatis saat pengguna berhenti memakai aplikasi |
 
 Ketentuan 3(b)(4) dan 3(b)(11) perlu dinilai oleh pihak yang berwenang menilai
@@ -589,7 +590,7 @@ belum ada perbaikan di kode.
 | 11 | Cache token memakai lokasi default bersama alat lain | Berkas cache berada di folder yang sama dengan alat Microsoft lain | `%LOCALAPPDATA%\.IdentityService\` | Nama cache sudah dipisah (`bi-tools`); pertimbangkan lokasi khusus aplikasi | Terbuka (rendah) |
 | 12 | Restore menimpa definisi tanpa pembatalan | Kesalahan restore tidak dapat diurungkan dari aplikasi | `core/restore.py` | Wajibkan backup sebelum restore; dokumentasikan prosedur rollback | Terbuka |
 | 13 | Tidak ada kebijakan retensi dan penghapusan | Data di `outputs/`, `data/`, dan cache token bertahan setelah pengguna berhenti memakai aplikasi; bertentangan dengan Microsoft APIs Terms bagian 5(c) | Tidak ada kode yang menghapus data berdasarkan masa simpan atau status pengguna | Tetapkan masa simpan, sediakan perintah pembersihan, dokumentasikan di README | Terbuka |
-| 14 | Tidak ada proses pelaporan kerentanan dan kebocoran data | Microsoft APIs Terms bagian 4 mewajibkan proses tersebut | Tidak ditemukan `SECURITY.md` atau kontak pelaporan | Tambahkan `SECURITY.md` berisi kontak dan prosedur | Terbuka |
+| 14 | Tidak ada proses pelaporan kerentanan dan kebocoran data | Microsoft APIs Terms bagian 4 mewajibkan proses tersebut | Tidak ditemukan `SECURITY.md` atau kontak pelaporan | `SECURITY.md` ditambahkan; pelaporan memakai GitHub Security Advisories yang sudah diaktifkan | Selesai |
 
 ---
 
