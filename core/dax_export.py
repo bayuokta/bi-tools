@@ -65,6 +65,7 @@ def _row(
     display_folder: str,
     description: str,
     expression: str,
+    source_type: str = "Semantic model",
 ) -> dict[str, Any]:
     return {
         "Name": name,
@@ -73,7 +74,7 @@ def _row(
         "Has_error": has_error,
         "Best_practices_violations": int(violations),
         "Source": source,
-        "Source_type": "Semantic model",
+        "Source_type": source_type,
         "Lineage_tag": lineage_tag,
         "Display_folder": display_folder,
         "Description": description,
@@ -116,6 +117,27 @@ def build_dax_rows(result: Any) -> list[dict[str, Any]]:
                 display_folder=str(getattr(measure, "display_folder", "") or ""),
                 description=str(getattr(measure, "description", "") or ""),
                 expression=str(getattr(measure, "expression", "") or ""),
+            )
+        )
+
+    for item in getattr(result, "report_measures", []) or []:
+        rows.append(
+            _row(
+                name=str(getattr(item, "name", "")),
+                table="Report level measures",
+                type_label=TYPE_MEASURE,
+                has_error="N/A",
+                violations=_violations(str(getattr(item, "expression", "") or "")),
+                source=str(getattr(item, "report_name", "") or ""),
+                lineage_tag="",
+                display_folder=str(
+                    getattr(item, "display_folder", "")
+                    or getattr(item, "entity", "")
+                    or ""
+                ),
+                description=str(getattr(item, "description", "") or ""),
+                expression=str(getattr(item, "expression", "") or ""),
+                source_type="Report",
             )
         )
 

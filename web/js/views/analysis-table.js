@@ -33,8 +33,10 @@ import {
   analysisRenderBestPracticeSummary,
   analysisReportBookmarkRows,
   analysisReportCells,
+  analysisReportCustomVisualRows,
   analysisReportFilterRows,
   analysisReportGroupRow,
+  analysisReportMeasureRows,
   analysisReportPageRows,
   analysisRoleRows,
   analysisTreeView,
@@ -101,6 +103,9 @@ import {
         if (row.item.id) {
           attrs += ' data-item-id="' + escapeHtml(row.item.id) + '"';
         }
+        if (row.item.report) {
+          attrs += ' data-item-report="' + escapeHtml(row.item.report) + '"';
+        }
       }
       if (row.healthTarget) {
         Object.keys(row.healthTarget).forEach(function (key) {
@@ -164,7 +169,7 @@ import {
         reportType, reportSource
       ].join(" ").toLowerCase().indexOf(query) !== -1;
       var rootId = "report:" + reportId;
-      var rootOpen = analysisIsOpen(rootId, false, true);
+      var rootOpen = analysisIsOpen(rootId, false, false);
       var practiceScore = report.practice_total
         ? report.practice_score : report.health_score;
       var practiceTitle = report.practice_label
@@ -244,8 +249,7 @@ import {
               return sum + (page.container_count != null
                 ? page.container_count : (page.visual_count || 0));
             }, 0),
-            pages: items.length,
-            defaultOpen: true
+            pages: items.length
           }
         );
         rows.push(group.row);
@@ -266,7 +270,7 @@ import {
       if (bookmarks.length) {
         var bookmarkGroup = analysisReportGroupRow(
           "Bookmarks", "group", "Type", "Group",
-          1, rootId + ":bookmarks", { defaultOpen: true }
+          1, rootId + ":bookmarks"
         );
         rows.push(bookmarkGroup.row);
         if (bookmarkGroup.open) {
@@ -278,6 +282,42 @@ import {
         }
       }
 
+      var reportMeasures = (detail.report_measures || []).filter(function (measure) {
+        return !query || rootMatch || matches(measure.name || "") ||
+          matches("Report level measures");
+      });
+      if (reportMeasures.length) {
+        var measureGroup = analysisReportGroupRow(
+          "Report level measures", "measure", "Type", "Source",
+          1, rootId + ":report-measures"
+        );
+        rows.push(measureGroup.row);
+        if (measureGroup.open) {
+          rows = rows.concat(
+            analysisReportMeasureRows(
+              reportMeasures, 2, reportId
+            )
+          );
+        }
+      }
+
+      var customVisuals = (detail.custom_visuals || []).filter(function (item) {
+        return !query || rootMatch || matches(item.name || item.guid || "") ||
+          matches(item.publisher || "") || matches("Custom visuals");
+      });
+      if (customVisuals.length) {
+        var customGroup = analysisReportGroupRow(
+          "Custom visuals", "visual", "Type", "Publisher",
+          1, rootId + ":custom-visuals"
+        );
+        rows.push(customGroup.row);
+        if (customGroup.open) {
+          rows = rows.concat(
+            analysisReportCustomVisualRows(customVisuals, 2)
+          );
+        }
+      }
+
       var reportFilters = (detail.report_filters || []).filter(function (entry) {
         return !query || rootMatch || matches(entry.name || entry.detail || "") ||
           matches("Report level filters");
@@ -285,7 +325,7 @@ import {
       if (reportFilters.length) {
         var filterGroup = analysisReportGroupRow(
           "Report level filters", "filter", "Type", "Source",
-          1, rootId + ":report-filters", { defaultOpen: true }
+          1, rootId + ":report-filters"
         );
         rows.push(filterGroup.row);
         if (filterGroup.open) {
@@ -299,7 +339,8 @@ import {
         }
       }
       if (!hiddenPages.length && !visiblePages.length &&
-          !bookmarks.length && !reportFilters.length) {
+          !bookmarks.length && !reportFilters.length &&
+          !reportMeasures.length && !customVisuals.length) {
         rows.push({
           kind: "html",
           cls: "analysis-sub",

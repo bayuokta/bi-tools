@@ -494,7 +494,9 @@ import { state } from "../core/state.js";
     };
     if (!result) return counts;
     var totals = result.totals || {};
-    counts.all = (totals.columns || 0) + (totals.measures || 0) + (totals.hierarchies || 0) + (totals.functions || 0);
+    counts.all = (totals.columns || 0) + (totals.measures || 0) +
+      (totals.report_measures || 0) + (totals.hierarchies || 0) +
+      (totals.functions || 0);
     counts.tables = (result.tables || []).length;
     counts.relationships = (result.relationships || []).length;
     counts.roles = (result.roles || []).length;
@@ -535,6 +537,21 @@ import { state } from "../core/state.js";
         source: source, source_type: "Semantic model",
         lineage_tag: measure.lineage_tag || "",
         display_folder: measure.display_folder || "",
+        description: measure.description || "",
+        expression: measure.expression || ""
+      });
+    });
+    (result.report_measures || []).forEach(function (measure) {
+      rows.push({
+        kind: "report-measure", name: measure.name,
+        table: "Report level measures", type: "Measure",
+        status: measure.status, uses: measure.uses || 0,
+        has_error: null, violations: 0,
+        source: measure.report_name || measure.source || "",
+        source_type: "Report",
+        report_id: measure.report_id || "",
+        lineage_tag: "",
+        display_folder: measure.display_folder || measure.entity || "",
         description: measure.description || "",
         expression: measure.expression || ""
       });
@@ -635,12 +652,13 @@ import { state } from "../core/state.js";
   }
 
   // -- Menu konteks baris analisa -----------------------------------------
-  export function analysisFindItem(kind, table, name) {
+  export function analysisFindItem(kind, table, name, report) {
     var result = state.analysis;
     if (!result) return null;
     var list;
     if (kind === "function") list = result.functions || [];
     else if (kind === "hierarchy") list = result.hierarchies || [];
+    else if (kind === "report-measure") list = result.report_measures || [];
     else list = kind === "measure" ? (result.measures || []) : (result.columns || []);
     var wantTable = String(table || "").toLowerCase();
     var wantName = String(name || "").toLowerCase();
@@ -648,6 +666,12 @@ import { state } from "../core/state.js";
       var item = list[index];
       if (String(item.name || "").toLowerCase() !== wantName) continue;
       if (kind === "function") return item;
+      if (kind === "report-measure") {
+        if (!report || String(item.report_id || "") === String(report)) {
+          return item;
+        }
+        continue;
+      }
       if (String(item.table || "").toLowerCase() === wantTable) return item;
     }
     return null;
@@ -656,6 +680,9 @@ import { state } from "../core/state.js";
   export function analysisItemLabel(item, kind) {
     if (kind === "function") return String(item.name || "");
     if (kind === "table") return String(item.name || item.table || "");
+    if (kind === "report-measure") {
+      return "Report level measures[" + item.name + "]";
+    }
     if (kind === "hierarchy") {
       return "'" + item.table + "'[" + item.name + "]";
     }
@@ -672,7 +699,8 @@ import { state } from "../core/state.js";
       table: node.getAttribute("data-item-table") || "",
       name: node.getAttribute("data-item-name") || "",
       page: node.getAttribute("data-item-page") || "",
-      id: node.getAttribute("data-item-id") || ""
+      id: node.getAttribute("data-item-id") || "",
+      report: node.getAttribute("data-item-report") || ""
     };
   }
 
@@ -735,13 +763,20 @@ import { state } from "../core/state.js";
 
   export function analysisItemMatches(item, kind, query, type, unusedOnly) {
     if (type === "columns" && kind !== "column") return false;
-    if (type === "measures" && kind !== "measure") return false;
+    if (
+      type === "measures" &&
+      kind !== "measure" &&
+      kind !== "report-measure"
+    ) {
+      return false;
+    }
     if (type === "hierarchies" && kind !== "hierarchy") return false;
     if (type === "functions" && kind !== "function") return false;
     if (unusedOnly && item.status !== "Unused") return false;
     if (!query) return true;
-    return [item.name, item.table, item.data_type, item.status, item.reason,
-      item.expression, item.levels, kind].join(" ").toLowerCase().indexOf(query) !== -1;
+    return [item.name, item.table, item.source, item.entity, item.data_type,
+      item.status, item.reason, item.expression, item.levels, kind]
+      .join(" ").toLowerCase().indexOf(query) !== -1;
   }
 
   export var HEALTH_RULES = {

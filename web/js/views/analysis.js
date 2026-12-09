@@ -44,7 +44,6 @@ export {
 } from "./analysis-table.js";
 export {
   analysisExportLineageImage,
-  analysisLineageApplyPositions,
   analysisLineageApplySearch,
   analysisLineageApplySelection,
   analysisLineageApplyView,
@@ -53,13 +52,9 @@ export {
   analysisLineageAutoFit,
   analysisLineageCardText,
   analysisLineageClearHighlight,
-  analysisLineageConsumeDragClick,
   analysisLineageContext,
   analysisLineageContextHeads,
   analysisLineageDirectionButtons,
-  analysisLineageDragPositions,
-  analysisLineageDragScope,
-  analysisLineageDragTarget,
   analysisLineageEdgePath,
   analysisLineageEdgeRoutes,
   analysisLineageEdges,
@@ -72,7 +67,6 @@ export {
   analysisLineageIcon,
   analysisLineageLineageSet,
   analysisLineageMermaid,
-  analysisLineageMoveItems,
   analysisLineageNodeMarkup,
   analysisLineageNotice,
   analysisLineageOpen,
@@ -81,8 +75,6 @@ export {
   analysisLineageOutlineSource,
   analysisLineageOutlineUsage,
   analysisLineagePngData,
-  analysisLineageRefreshEdges,
-  analysisLineageRefreshTreeEdges,
   analysisLineageRender,
   analysisLineageRenderM,
   analysisLineageReroot,
@@ -292,9 +284,10 @@ import {
 
 
   function analysisSetSubtree(target, open) {
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     if (!item) return;
-    var id = "item:" + target.kind + ":" + item.table + ":" + item.name;
+    var id = "item:" + target.kind + ":" + item.table + ":" + item.name +
+      (target.kind === "report-measure" ? ":" + (target.report || "") : "");
     state.analysisForceOpen = null;
     state.analysisOpen[id] = open;
     (item.children || []).forEach(function (_group, index) {
@@ -362,7 +355,7 @@ import {
       analysisCloseMenu(true);
       return;
     }
-    var item = analysisFindItem(target.kind, target.table, target.name);
+    var item = analysisFindItem(target.kind, target.table, target.name, target.report || "");
     var reportKinds = ["report", "page", "bookmark", "visual"];
     if (!item && target.kind !== "table" && target.kind !== "relationship" &&
         target.kind !== "mtable" && target.kind !== "mexpression" &&

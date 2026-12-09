@@ -905,6 +905,95 @@ class BuildAnalysisTests(unittest.TestCase):
         self.assertEqual(qty.status, STATUS_UNUSED)
         self.assertEqual(result.unused_bytes, 2000)
 
+    def test_report_level_measure_rows_and_model_refs(self) -> None:
+        usage_rows = [
+            {
+                "report_id": "r1",
+                "report_name": "Report A",
+                "report_workspace": "ws",
+                "table_name": "Sales",
+                "field_name": "Testing2",
+                "usage_kind": "field",
+                "field_kind": "Measure",
+                "page_name": "Overview",
+                "visual_title": "List",
+                "visual_type": "tableEx",
+                "detail": "Values",
+                "is_report_measure": 1,
+            },
+            {
+                "report_id": "r1",
+                "report_name": "Report A",
+                "report_workspace": "ws",
+                "table_name": "Sales",
+                "field_name": "Testing2",
+                "usage_kind": "filter-visual",
+                "field_kind": "Measure",
+                "page_name": "Overview",
+                "visual_title": "List",
+                "visual_type": "tableEx",
+                "detail": "Advanced",
+                "is_report_measure": 1,
+            },
+        ]
+        definitions = [
+            {
+                "report_id": "r1",
+                "report_name": "Report A",
+                "workspace_id": "ws",
+                "entity": "Sales",
+                "measure_name": "Testing1",
+                "expression": "SUM(Sales[Qty])",
+                "data_type": "Double",
+            },
+            {
+                "report_id": "r1",
+                "report_name": "Report A",
+                "workspace_id": "ws",
+                "entity": "Sales",
+                "measure_name": "Testing2",
+                "expression": "SUM(Sales[Qty]) + [Total]",
+                "data_type": "Double",
+                "format_string": "General Number",
+                "display_folder": "QA",
+            },
+        ]
+        result = build_analysis(
+            stats=stats(),
+            usage_rows=usage_rows,
+            model_refs={},
+            reports=[],
+            dataset_id="ds",
+            dataset_name="Uji",
+            workspace_id="ws",
+            workspace_name="Contoh",
+            method="admin",
+            report_total=1,
+            report_scanned=1,
+            report_skipped=0,
+            report_failed=0,
+            coverage_complete=True,
+            coverage="1 report",
+            report_measures=definitions,
+        )
+
+        rows = {item.name: item for item in result.report_measures}
+        self.assertEqual(rows["Testing1"].status, STATUS_UNUSED)
+        self.assertEqual(rows["Testing2"].status, STATUS_USED)
+        self.assertEqual(rows["Testing2"].use_count, 2)
+        self.assertEqual(rows["Testing2"].format_string, "General Number")
+        self.assertEqual(rows["Testing2"].display_folder, "QA")
+        qty = next(
+            column for column in result.columns if column.column.column == "Qty"
+        )
+        self.assertEqual(qty.status, STATUS_BLOCKER)
+        total = next(
+            measure
+            for measure in result.measures
+            if measure.measure.measure == "Total"
+        )
+        self.assertEqual(total.status, STATUS_BLOCKER)
+
     def test_unresolved_coverage_downgrades_unused(self) -> None:
         result = build_analysis(
             stats=stats(),

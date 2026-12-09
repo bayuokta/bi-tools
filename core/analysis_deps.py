@@ -29,6 +29,7 @@ from .analysis_model import (
     HierarchyAnalysis,
     MeasureAnalysis,
     ModelReference,
+    ReportMeasureAnalysis,
 )
 from .analysis_common import (
     STATUS_BLOCKER,
@@ -1113,6 +1114,168 @@ def trim_table_dependencies(
     return trimmed
 
 
+def _dedupe_usage(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Satu visual dihitung sekali per jenis pemakaian (format per properti)."""
+    seen: set[tuple[Any, ...]] = set()
+    unique: list[dict[str, Any]] = []
+    for row in rows:
+        key: tuple[Any, ...] = (
+            row.get("report_id"),
+            row.get("page_id"),
+            row.get("visual_id"),
+            row.get("usage_kind"),
+        )
+        if row.get("usage_kind") == "format":
+            key += (row.get("detail"),)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(row)
+    return unique
+
+
+def _report_measure_analyses(
+    definitions: Iterable[Mapping[str, Any]],
+    usage_rows: Iterable[dict[str, Any]],
+    *,
+    stats: ModelStats,
+) -> tuple[
+    list[ReportMeasureAnalysis],
+    dict[tuple[str, str], list[ModelReference]],
+    dict[tuple[str, str], list[ModelReference]],
+]:
+    """Susun measure level report + atribusi referensinya ke objek model."""
+    items = [dict(row) for row in definitions if isinstance(row, Mapping)]
+    if not items:
+        return [], {}, {}
+    rows = [row for row in usage_rows if bool(row.get("is_report_measure"))]
+    column_keys = {column.key for column in stats.columns}
+    measure_keys = {measure.key for measure in stats.measures}
+    column_names = {
+        column.key: (column.table, column.column) for column in stats.columns
+    }
+    measure_names = {
+        measure.key: (measure.table, measure.measure)
+        for measure in stats.measures
+    }
+    by_name: dict[str, tuple[str, str]] = {}
+    duplicates: set[str] = set()
+    for measure in stats.measures:
+        key = measure.measure.casefold()
+        if key in by_name:
+            duplicates.add(key)
+        else:
+            by_name[key] = measure.key
+    for key in duplicates:
+        by_name.pop(key, None)
+    table_names = [table.table for table in stats.tables]
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        grouped[
+            (
+                str(row.get("report_id") or "").casefold(),
+                str(row.get("table_name") or "").casefold(),
+                str(row.get("field_name") or "").casefold(),
+            )
+        ].append(row)
+    column_refs: dict[tuple[str, str], list[ModelReference]] = defaultdict(list)
+    measure_refs: dict[tuple[str, str], list[ModelReference]] = defaultdict(list)
+    analyses: list[ReportMeasureAnalysis] = []
+    for item in items:
+        report_id = str(item.get("report_id") or "")
+        report_name = str(item.get("report_name") or "")
+        name = str(item.get("measure_name") or item.get("name") or "")
+        entity = str(item.get("entity") or "")
+        if not name:
+            continue
+        records = _dedupe_usage(
+            grouped.get(
+                (report_id.casefold(), entity.casefold(), name.casefold()), []
+            )
+        )
+        counted = [row for row in records if is_counted_record(row)]
+        status = STATUS_USED if counted else STATUS_UNUSED
+        if counted:
+            reason = f"Used at {len(counted)} points in this report."
+        else:
+            reason = "Not used in this report."
+        expression = str(item.get("expression") or "")
+        dependency_refs: list[ModelReference] = []
+        if expression:
+            referenced_columns, referenced_measures = find_dax_refs(
+                expression, table_names
+            )
+            emitted: set[tuple[str, str]] = set()
+
+            def add_ref(
+                target: dict[tuple[str, str], list[ModelReference]],
+                key: tuple[str, str],
+                ref_kind: str,
+                table: str,
+                column: str,
+            ) -> None:
+                if key in emitted:
+                    return
+                emitted.add(key)
+                target[key].append(
+                    ModelReference(
+                        kind="report measure",
+                        object=f"'{report_name}'[{name}]",
+                        detail=f"report-level measure on '{entity}'",
+                        blocking=True,
+                        source_table="Report level measures",
+                        source_measure=name,
+                    )
+                )
+                dependency_refs.append(
+                    ModelReference(
+                        kind=ref_kind,
+                        object=f"'{table}'[{column}]",
+                        detail="report-level measure dependency",
+                        blocking=False,
+                    )
+                )
+
+            for table, column in referenced_columns:
+                key = (table.casefold(), column.casefold())
+                if key in column_keys:
+                    add_ref(column_refs, key, "column", *column_names[key])
+                elif key in measure_keys:
+                    add_ref(measure_refs, key, "measure", *measure_names[key])
+            for measure_name in referenced_measures:
+                key = by_name.get(measure_name.casefold())
+                if key:
+                    add_ref(measure_refs, key, "measure", *measure_names[key])
+        analyses.append(
+            ReportMeasureAnalysis(
+                name=name,
+                entity=entity,
+                report_id=report_id,
+                report_name=report_name,
+                workspace_id=str(item.get("workspace_id") or ""),
+                expression=expression,
+                data_type=str(item.get("data_type") or ""),
+                format_string=str(item.get("format_string") or ""),
+                display_folder=str(item.get("display_folder") or ""),
+                description=str(item.get("description") or ""),
+                is_hidden=bool(item.get("is_hidden")),
+                status=status,
+                reason=reason,
+                report_records=records,
+                dependencies=dependency_refs,
+            )
+        )
+    analyses.sort(
+        key=lambda item: (
+            item.status != STATUS_UNUSED,
+            item.report_name.casefold(),
+            item.entity.casefold(),
+            item.name.casefold(),
+        )
+    )
+    return analyses, column_refs, measure_refs
+
+
 def build_analysis(
     *,
     stats: ModelStats,
@@ -1142,6 +1305,7 @@ def build_analysis(
     roles: list[dict[str, Any]] | None = None,
     table_dependencies: Iterable[Mapping[str, Any]] | None = None,
     report_pages: dict[str, list[dict[str, Any]]] | None = None,
+    report_measures: Iterable[Mapping[str, Any]] = (),
     hierarchies: Iterable[Mapping[str, Any]] = (),
     reports_included: bool = True,
     source_label: str = "",
@@ -1149,6 +1313,20 @@ def build_analysis(
 ) -> AnalysisResult:
     """Gabungkan ukuran kolom, measure, pemakaian report, dan referensi model."""
     rows = list(usage_rows)
+    local_analyses, local_columns, local_measures = _report_measure_analyses(
+        report_measures, rows, stats=stats
+    )
+    refs_by_column: dict[tuple[str, str], list[ModelReference]] = {
+        key: list(value) for key, value in (model_refs or {}).items()
+    }
+    for key, items in local_columns.items():
+        refs_by_column.setdefault(key, []).extend(items)
+    refs_by_measure: dict[tuple[str, str], list[ModelReference]] = {
+        key: list(value) for key, value in (measure_refs or {}).items()
+    }
+    for key, items in local_measures.items():
+        refs_by_measure.setdefault(key, []).extend(items)
+
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         if str(row.get("field_kind") or "") in {"Measure", "HierarchyLevel"}:
@@ -1162,13 +1340,13 @@ def build_analysis(
     measures = _build_measure_analyses(
         stats=stats,
         usage_rows=rows,
-        measure_refs=measure_refs or {},
+        measure_refs=refs_by_measure,
         coverage_complete=coverage_complete,
     )
 
     columns: list[ColumnAnalysis] = []
     for column in stats.columns:
-        refs = model_refs.get(column.key, [])
+        refs = refs_by_column.get(column.key, [])
         records = [
             {
                 **row,
@@ -1226,6 +1404,7 @@ def build_analysis(
         report_app=report_app,
         unresolved=list(unresolved or []),
         measures=measures,
+        report_measures=local_analyses,
         hierarchies=hierarchy_analyses,
         functions=function_analyses,
         messages=list(messages or []),

@@ -168,6 +168,76 @@ class ApiTestCase(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_files_browse_accepts_file_path(self) -> None:
+        folder = self.root / "folder"
+        folder.mkdir()
+        target = folder / "contoh.db"
+        target.write_bytes(b"x")
+
+        listing = self.client.get(
+            "/api/files/browse",
+            params={"path": str(target), "kind": "file", "ext": ".db"},
+        ).json()
+        self.assertEqual(Path(listing["path"]), folder)
+        self.assertEqual([entry["name"] for entry in listing["entries"]], ["contoh.db"])
+
+    def test_files_pick_returns_native_choice(self) -> None:
+        answer = {
+            "path": str(self.root / "bi_tools_snapshot.db"),
+            "cancelled": False,
+            "fallback": False,
+            "reason": "",
+        }
+        with patch(
+            "server.api.files.native_picker.pick_file", return_value=answer
+        ) as picker:
+            body = self.client.post(
+                "/api/files/pick",
+                json={"kind": "file", "ext": ".db", "start": str(self.root)},
+            ).json()
+        self.assertEqual(body["path"], answer["path"])
+        self.assertFalse(body["fallback"])
+        picker.assert_called_once_with(ext=".db", start=str(self.root))
+
+    def test_files_pick_folder_uses_page_browser(self) -> None:
+        with patch("server.api.files.native_picker.pick_file") as picker:
+            body = self.client.post("/api/files/pick", json={"kind": "dir"}).json()
+        picker.assert_not_called()
+        self.assertTrue(body["fallback"])
+        self.assertTrue(body["cancelled"])
+        self.assertEqual(body["path"], "")
+
+    def test_native_picker_filter_and_initial_location(self) -> None:
+        from server import native_picker
+
+        self.assertIn("*.db", native_picker.filter_text(".db"))
+        self.assertIn("SQLite database", native_picker.filter_text("db"))
+        self.assertIn("*.*", native_picker.filter_text(""))
+
+        folder = self.root / "folder"
+        folder.mkdir()
+        target = folder / "contoh.db"
+        target.write_bytes(b"x")
+        self.assertEqual(
+            native_picker.initial_location(str(target)),
+            (str(folder), "contoh.db"),
+        )
+        self.assertEqual(
+            native_picker.initial_location(str(folder)),
+            (str(folder), ""),
+        )
+        self.assertEqual(native_picker.initial_location(""), ("", ""))
+
+    def test_native_picker_falls_back_off_windows(self) -> None:
+        from server import native_picker
+
+        with patch("server.native_picker._supported", return_value=False):
+            body = native_picker.pick_file(ext=".db")
+        self.assertTrue(body["fallback"])
+        self.assertTrue(body["cancelled"])
+        self.assertEqual(body["path"], "")
+        self.assertIn("Windows", body["reason"])
+
     def test_files_open_missing_file(self) -> None:
         response = self.client.post(
             "/api/files/open", json={"path": str(self.root / "tidak-ada.xlsx")}

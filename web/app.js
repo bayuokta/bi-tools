@@ -60,17 +60,11 @@ import {
   analysisEndRelNodeDrag,
   analysisLineageApplyZoom,
   analysisLineageClearHighlight,
-  analysisLineageConsumeDragClick,
   analysisLineageDirectionButtons,
-  analysisLineageDragPositions,
-  analysisLineageDragScope,
-  analysisLineageDragTarget,
   analysisLineageEdges,
   analysisLineageFit,
-  analysisLineageMoveItems,
   analysisLineageOpen,
   analysisLineagePngData,
-  analysisLineageRefreshEdges,
   analysisLineageReroot,
   analysisLineageSelect,
   analysisLineageSelectMembers,
@@ -516,6 +510,11 @@ function browseRow(name, target, isDir, selected) {
         button.classList.add("is-selected");
         $("#chooseFolder").disabled = false;
       });
+      button.addEventListener("dblclick", function () {
+        if (button.dataset.dir === "1") return;
+        state.pickFile = button.dataset.path;
+        choosePicked();
+      });
     });
   }
 
@@ -528,7 +527,14 @@ function browseRow(name, target, isDir, selected) {
     ).then(renderBrowse).catch(reportError);
   }
 
-function openFilePicker(start, ext, onChoose) {
+  function choosePicked() {
+    var choice = state.pickKind === "file" ? state.pickFile : state.pickDir;
+    var callback = state.pickCallback;
+    $("#folderDialog").close();
+    if (callback && choice) callback(choice);
+  }
+
+  function showFileDialog(start, ext, onChoose) {
     state.pickKind = "file";
     state.pickExt = ext || "";
     state.pickFile = null;
@@ -536,6 +542,38 @@ function openFilePicker(start, ext, onChoose) {
     state.pickDir = "";
     if (!$("#folderDialog").open) $("#folderDialog").showModal();
     browseFolder(start || "");
+  }
+
+  function openFilePicker(start, ext, onChoose) {
+    // Dialog Windows native di proses server; penjelajah halaman menjadi
+    // cadangan saat dialog tidak tersedia (platform lain atau sesi tanpa desktop).
+    var hint = String(start || "");
+    if (!apiReady()) {
+      showFileDialog(hint, ext, onChoose);
+      return;
+    }
+    if (state.pickPending) return;
+    state.pickPending = true;
+    api().post("/api/files/pick", {
+      kind: "file",
+      ext: ext || "",
+      start: hint
+    }).then(function (data) {
+      state.pickPending = false;
+      if (data && data.path) {
+        if (onChoose) onChoose(data.path);
+        return;
+      }
+      if (data && data.cancelled && !data.fallback) return;
+      if (data && data.fallback && data.reason) {
+        addLog("Native file dialog unavailable: " + data.reason, "warn");
+      }
+      showFileDialog(hint, ext, onChoose);
+    }).catch(function (error) {
+      state.pickPending = false;
+      addLog("Native file dialog unavailable: " + error.message, "warn");
+      showFileDialog(hint, ext, onChoose);
+    });
   }
 
   function bootstrap() {
@@ -649,7 +687,7 @@ function openFilePicker(start, ext, onChoose) {
     });
 
     $("#pickPbix").addEventListener("click", function () {
-      openFilePicker(parentDir($("#pbixPath").value), ".pbix", function (chosen) {
+      openFilePicker($("#pbixPath").value, ".pbix", function (chosen) {
         $("#pbixPath").value = chosen;
         refreshPbix();
       });
@@ -750,25 +788,25 @@ function openFilePicker(start, ext, onChoose) {
     $("#editContext").addEventListener("click", openJsonDialog);
 
     $("#pickReportWorkbook").addEventListener("click", function () {
-      openFilePicker(parentDir($("#reportWorkbook").value), ".xlsx", function (chosen) {
+      openFilePicker($("#reportWorkbook").value, ".xlsx", function (chosen) {
         $("#reportWorkbook").value = chosen;
         inspectTsd();
       });
     });
     $("#pickModelWorkbook").addEventListener("click", function () {
-      openFilePicker(parentDir($("#modelWorkbook").value), ".xlsx", function (chosen) {
+      openFilePicker($("#modelWorkbook").value, ".xlsx", function (chosen) {
         $("#modelWorkbook").value = chosen;
         inspectTsd();
       });
     });
     $("#pickTemplate").addEventListener("click", function () {
-      openFilePicker(parentDir($("#template").value), ".html", function (chosen) {
+      openFilePicker($("#template").value, ".html", function (chosen) {
         $("#template").value = chosen;
         inspectTsd();
       });
     });
     $("#pickContext").addEventListener("click", function () {
-      openFilePicker(parentDir($("#contextJson").value), ".json", function (chosen) {
+      openFilePicker($("#contextJson").value, ".json", function (chosen) {
         $("#contextJson").value = chosen;
         state.tsdManualCustom = true;
         loadTsdManual(false);
@@ -1386,9 +1424,17 @@ function openFilePicker(start, ext, onChoose) {
     $("#closeLineageDialog").addEventListener("click", function () {
       $("#analysisLineageDialog").close();
     });
+    $("#expandLineageGraph").addEventListener("click", function () {
+      var dialog = $("#analysisLineageDialog");
+      var expanded = dialog.classList.toggle("is-max");
+      var button = $("#expandLineageGraph");
+      var label = expanded ? "Restore" : "Maximize";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+      analysisLineageApplyZoom();
+    });
     $("#analysisLineageDialog").addEventListener("click", function (event) {
       if (event.target !== event.currentTarget) return;
-      if (analysisLineageConsumeDragClick()) return;
       $("#analysisLineageDialog").close();
     });
     $("#analysisLineageDialog").addEventListener("close", function () {
@@ -1574,7 +1620,6 @@ function openFilePicker(start, ext, onChoose) {
       analysisLoadLineage();
     });
     $("#analysisLineageCanvas").addEventListener("click", function (event) {
-      if (analysisLineageConsumeDragClick()) return;
       var node = event.target.closest("[data-node-id]");
       if (node) {
         analysisLineageSelect(node.getAttribute("data-node-id"));
@@ -1637,26 +1682,12 @@ function openFilePicker(start, ext, onChoose) {
     }, { passive: false });
     $("#analysisLineageCanvasWrap").addEventListener("pointerdown", function (event) {
       if (event.button !== 0) return;
-      var wrap = event.currentTarget;
-      var target = analysisLineageDragTarget(event);
-      if (target) {
-        var scope = analysisLineageDragScope(target);
-        if (scope) {
-          state.analysisLineageItemDrag = {
-            target: target,
-            scope: scope,
-            positions: analysisLineageDragPositions(scope),
-            x: event.clientX,
-            y: event.clientY,
-            moved: false,
-            pointerId: event.pointerId
-          };
-          state.analysisLineageSuppressClick = 0;
-          wrap.classList.add("is-dragging-item");
-          return undefined;
-        }
+      // Kartu, grup, dan artifact tidak bisa digeser; klik hanya memilih.
+      // Pan hanya dimulai dari area kanvas yang kosong.
+      if (event.target.closest(".lineage-artifact, .lineage-group, .lineage-node")) {
+        return undefined;
       }
-      state.analysisLineageItemDrag = null;
+      var wrap = event.currentTarget;
       state.analysisLineageDrag = {
         x: event.clientX,
         y: event.clientY,
@@ -1674,15 +1705,6 @@ function openFilePicker(start, ext, onChoose) {
       return undefined;
     });
     $("#analysisLineageCanvasWrap").addEventListener("pointermove", function (event) {
-      var itemDrag = state.analysisLineageItemDrag;
-      if (itemDrag) {
-        var scale = state.analysisLineageZoom || 1;
-        var itemDx = (event.clientX - itemDrag.x) / scale;
-        var itemDy = (event.clientY - itemDrag.y) / scale;
-        if (Math.abs(itemDx) + Math.abs(itemDy) > 3) itemDrag.moved = true;
-        if (itemDrag.moved) analysisLineageMoveItems(itemDrag, itemDx, itemDy);
-        return;
-      }
       var drag = state.analysisLineageDrag;
       if (!drag) return;
       var wrap = event.currentTarget;
@@ -1694,23 +1716,6 @@ function openFilePicker(start, ext, onChoose) {
     });
     function analysisLineageEndPan(event) {
       var wrap = event.currentTarget;
-      var itemDrag = state.analysisLineageItemDrag;
-      if (itemDrag) {
-        state.analysisLineageItemDrag = null;
-        wrap.classList.remove("is-dragging-item");
-        try {
-          if (wrap.hasPointerCapture(itemDrag.pointerId)) {
-            wrap.releasePointerCapture(itemDrag.pointerId);
-          }
-        } catch (error) {
-          return undefined;
-        }
-        if (itemDrag.moved) {
-          state.analysisLineageSuppressClick = Date.now() + 350;
-          analysisLineageRefreshEdges();
-        }
-        return undefined;
-      }
       var drag = state.analysisLineageDrag;
       if (!drag) return;
       state.analysisLineageDrag = null;
@@ -1729,17 +1734,6 @@ function openFilePicker(start, ext, onChoose) {
     $("#analysisLineageCanvasWrap").addEventListener(
       "pointercancel", analysisLineageEndPan
     );
-    window.addEventListener("pointerup", function () {
-      var itemDrag = state.analysisLineageItemDrag;
-      if (!itemDrag) return;
-      state.analysisLineageItemDrag = null;
-      var wrap = $("#analysisLineageCanvasWrap");
-      if (wrap) wrap.classList.remove("is-dragging-item");
-      if (itemDrag.moved) {
-        state.analysisLineageSuppressClick = Date.now() + 350;
-        analysisLineageRefreshEdges();
-      }
-    });
     window.addEventListener("resize", function () {
       if ($("#analysisLineageDialog").open) analysisLineageApplyZoom();
     });
@@ -1972,7 +1966,7 @@ function openFilePicker(start, ext, onChoose) {
       }).catch(reportError);
     });
     $("#pickSnapshot").addEventListener("click", function () {
-      openFilePicker(parentDir($("#snapshotSource").value), ".db", function (path) {
+      openFilePicker($("#snapshotSource").value, ".db", function (path) {
         $("#snapshotSource").value = path;
         savePreference("shared-db", {
           source: path,
@@ -2066,12 +2060,7 @@ function openFilePicker(start, ext, onChoose) {
 
     $("#closeFolderDialog").addEventListener("click", function () { $("#folderDialog").close(); });
     $("#cancelFolder").addEventListener("click", function () { $("#folderDialog").close(); });
-    $("#chooseFolder").addEventListener("click", function () {
-      var choice = state.pickKind === "file" ? state.pickFile : state.pickDir;
-      var callback = state.pickCallback;
-      $("#folderDialog").close();
-      if (callback && choice) callback(choice);
-    });
+    $("#chooseFolder").addEventListener("click", choosePicked);
     $("#folderGo").addEventListener("click", function () {
       browseFolder($("#folderPathInput").value);
     });

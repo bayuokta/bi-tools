@@ -140,6 +140,7 @@ def parse_field(field: dict[str, Any]) -> dict[str, Any]:
     name = None
     aggregation = ""
     expression = ""
+    is_report_measure = False
 
     if kind in VISUAL_CALCULATION_KINDS:
         kind = "VisualCalculation"
@@ -150,6 +151,7 @@ def parse_field(field: dict[str, Any]) -> dict[str, Any]:
         source = (node.get("Expression") or {}).get("SourceRef") or {}
         table = source.get("Entity")
         name = node.get("Property")
+        is_report_measure = str(source.get("Schema") or "") == "extension"
     elif kind == "Aggregation":
         column = (node.get("Expression") or {}).get("Column") or {}
         table = ((column.get("Expression") or {}).get("SourceRef") or {}).get("Entity")
@@ -196,6 +198,7 @@ def parse_field(field: dict[str, Any]) -> dict[str, Any]:
             info = parse_field(nested)
             table = info["table"]
             name = info["field"]
+            is_report_measure = bool(info.get("is_report_measure"))
         if not name:
             table, name = deep_entity_property(node)
     else:
@@ -207,6 +210,7 @@ def parse_field(field: dict[str, Any]) -> dict[str, Any]:
         "field": name or "",
         "aggregation": aggregation,
         "expression": expression,
+        "is_report_measure": is_report_measure,
     }
 
 

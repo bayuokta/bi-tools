@@ -365,3 +365,89 @@ class TableDetailsTests(unittest.TestCase):
             details["model_dependencies"][0]["object"], "'KPI'[Total]"
         )
         self.assertIn("let Source", details["m_expression"])
+
+class ReportMeasureDetailsTests(unittest.TestCase):
+    def fixture(self) -> tuple[SimpleNamespace, SimpleNamespace]:
+        analysis = SimpleNamespace(
+            name="Testing2",
+            entity="Data Revenue",
+            report_id="report-1",
+            report_name="Report Uji",
+            workspace_id="ws",
+            expression="SUM('Data Revenue'[Amount Sales Out Het])",
+            data_type="Double",
+            format_string="#,0.00",
+            display_folder="Report Measures",
+            description="Report measure",
+            is_hidden=False,
+            status="Used",
+            reason="Used at 2 points in this report.",
+            dependencies=[
+                ref("measure", "'KPI'[Total]"),
+                ref("column", "'Data Revenue'[Amount Sales Out Het]"),
+            ],
+            report_records=[
+                {
+                    "usage_kind": "field",
+                    "report_id": "report-1",
+                    "report_name": "Report Uji",
+                    "page_name": "Halaman 1",
+                    "visual_title": "Kartu",
+                    "visual_type": "card",
+                    "detail": "Values",
+                    "is_hidden": False,
+                },
+                {
+                    "usage_kind": "filter-report",
+                    "report_id": "report-1",
+                    "report_name": "Report Uji",
+                    "page_name": "",
+                    "visual_title": "",
+                    "visual_type": "",
+                    "detail": "Categorical",
+                    "is_hidden": False,
+                },
+            ],
+        )
+        result = SimpleNamespace(dataset_name="Model Uji")
+        return result, analysis
+
+    def test_properties_and_usage(self) -> None:
+        result, analysis = self.fixture()
+        details = item_details(result, analysis, kind="report-measure")
+        self.assertEqual(details["kind"], "report-measure")
+        self.assertEqual(details["name"], "Testing2")
+        self.assertEqual(details["table_name"], "Data Revenue")
+        self.assertEqual(details["report_name"], "Report Uji")
+        self.assertEqual(details["report_id"], "report-1")
+        self.assertEqual(details["type"], "Measure")
+        self.assertEqual(details["format_string"], "#,0.00")
+        self.assertEqual(details["uses"], 2)
+        self.assertEqual(details["reports"], 1)
+        self.assertEqual(details["status"], "Used")
+        self.assertIn("SUM(", details["expression"])
+        self.assertTrue(details["is_used_visuals"])
+        self.assertTrue(details["is_used_report_level_filters"])
+
+    def test_dependencies_and_unsupported(self) -> None:
+        result, analysis = self.fixture()
+        details = item_details(result, analysis, kind="report_measure")
+        objects = [row["object"] for row in details["model_dependencies"]]
+        self.assertIn("'KPI'[Total]", objects)
+        self.assertIn("'Data Revenue'[Amount Sales Out Het]", objects)
+        self.assertEqual(
+            details["model_dependencies"][1]["target_kind"], "column"
+        )
+        self.assertEqual(
+            details["model_dependencies"][1]["target_name"],
+            "Amount Sales Out Het",
+        )
+        self.assertEqual(
+            details["visual_dependencies"][0]["visual"], "Kartu"
+        )
+        self.assertEqual(
+            details["report_level_filters_dependencies"][0]["detail"],
+            "Categorical",
+        )
+        self.assertIsNone(details["is_used_excel"])
+        self.assertIn("is_used_excel", details["unsupported"])

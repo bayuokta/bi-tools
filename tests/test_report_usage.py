@@ -615,6 +615,132 @@ class PbirScanTests(unittest.TestCase):
         ][0]
         self.assertTrue(slicer.visual_title.startswith("(untitled) slicer"))
 
+    def test_report_level_measures_and_extension_usage(self) -> None:
+        parts = pbir_parts()
+        parts["definition/reportExtensions.json"] = {
+            "name": "extension",
+            "entities": [
+                {
+                    "name": "Data Revenue",
+                    "measures": [
+                        {
+                            "name": "Testing1",
+                            "dataType": "Double",
+                            "expression": "COUNTROWS('Data Revenue')",
+                        },
+                        {
+                            "name": "Testing2",
+                            "dataType": "Double",
+                            "expression": "SUM('Data Revenue'[Amount])",
+                            "formatString": "General Number",
+                            "displayFolder": "QA",
+                            "description": "Report measure",
+                            "hidden": True,
+                        },
+                    ],
+                }
+            ],
+        }
+        visual = parts["definition/pages/p1/visuals/v1/visual.json"]
+        visual["visual"]["query"]["queryState"]["Values"]["projections"] = [
+            {
+                "field": {
+                    "Measure": {
+                        "Expression": {
+                            "SourceRef": {
+                                "Entity": "Data Revenue",
+                                "Schema": "extension",
+                            }
+                        },
+                        "Property": "Testing2",
+                    }
+                },
+                "queryRef": "Data Revenue.Testing2",
+            }
+        ]
+        usage = scan_definition(definition(PBIR, parts))
+
+        self.assertEqual(
+            [item.name for item in usage.report_measures],
+            ["Testing1", "Testing2"],
+        )
+        second = usage.report_measures[1]
+        self.assertEqual(second.entity, "Data Revenue")
+        self.assertEqual(second.data_type, "Double")
+        self.assertEqual(second.format_string, "General Number")
+        self.assertEqual(second.display_folder, "QA")
+        self.assertEqual(second.description, "Report measure")
+        self.assertTrue(second.is_hidden)
+        records = [row for row in usage.records if row.field == "Testing2"]
+        self.assertTrue(records)
+        self.assertTrue(all(row.is_report_measure for row in records))
+        self.assertFalse(
+            any(
+                row.is_report_measure
+                for row in usage.records
+                if row.field == "Total Sales"
+            )
+        )
+
+
+    def test_custom_visuals_from_report_and_package(self) -> None:
+        parts = pbir_parts()
+        report = parts["definition/report.json"]
+        report["publicCustomVisuals"] = [
+            "PowerSlicerA96234ADB8D143D1837FEC426BB34781",
+            "SankeyDiagramforPowerBICertifiedbyChartExpo116316f40989457aa791c76496d0e3c6",
+        ]
+        report["organizationCustomVisuals"] = [
+            {
+                "name": "orgVisualGuid",
+                "path": "OrganizationalCustomVisuals/orgVisualGuid",
+                "disabled": True,
+            }
+        ]
+        parts["StaticResources/RegisteredResources/private.pbiviz.json"] = {
+            "visual": {
+                "guid": "privateGuid",
+                "name": "privateVisual",
+                "displayName": "Private Card",
+                "version": "1.0.0.0",
+            },
+            "author": {
+                "name": "Contoso",
+                "email": "support@contoso.com",
+            },
+        }
+
+        usage = scan_definition(definition(PBIR, parts))
+        visuals = {item["guid"]: item for item in usage.custom_visuals}
+
+        power_slicer = visuals["PowerSlicerA96234ADB8D143D1837FEC426BB34781"]
+        self.assertEqual(power_slicer["name"], "Filter by Powerviz")
+        self.assertEqual(power_slicer["publisher"], "TRUVIZ INC")
+        self.assertTrue(power_slicer["certified"])
+        self.assertEqual(power_slicer["source"], "AppSource")
+
+        sankey = visuals[
+            "SankeyDiagramforPowerBICertifiedbyChartExpo116316f40989457aa791c76496d0e3c6"
+        ]
+        self.assertEqual(sankey["name"], "Sankey Diagram by ChartExpo")
+        self.assertTrue(sankey["certified"])
+
+        organizational = visuals["orgVisualGuid"]
+        self.assertEqual(organizational["source"], "Organizational")
+        self.assertTrue(organizational["disabled"])
+        self.assertEqual(
+            organizational["path"],
+            "OrganizationalCustomVisuals/orgVisualGuid",
+        )
+
+        private = visuals["privateGuid"]
+        self.assertEqual(private["source"], "Private")
+        self.assertEqual(private["name"], "Private Card")
+        self.assertEqual(private["visual_name"], "privateVisual")
+        self.assertEqual(private["publisher"], "Contoso")
+        self.assertEqual(private["publisher_email"], "support@contoso.com")
+        self.assertEqual(private["version"], "1.0.0.0")
+
 
 class LegacyScanTests(unittest.TestCase):
     def setUp(self) -> None:

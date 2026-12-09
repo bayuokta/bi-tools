@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable, Mapping
 
+from .analysis_common import analysis_use_count
+
 STATUS_LABELS = {
     "Used": "Used",
     "Unused": "Unused",
@@ -76,7 +78,7 @@ def _target_for_ref(kind: str, object_text: str) -> dict[str, str]:
             "target_table": table,
             "target_name": name,
         }
-    if key in {"calculated column", "calculated table column"} and table and name:
+    if key in {"column", "calculated column", "calculated table column"} and table and name:
         return {
             "target_kind": "column",
             "target_table": table,
@@ -605,6 +607,92 @@ def _table_details(result: Any, table: Any) -> dict[str, Any]:
     }
 
 
+def _report_measure_details(result: Any, analysis: Any) -> dict[str, Any]:
+    """Detail measure level report (PBIR reportExtensions)."""
+    refs = list(getattr(analysis, "dependencies", []) or [])
+    records = list(getattr(analysis, "report_records", []) or [])
+    entity = str(getattr(analysis, "entity", "") or "")
+    details: dict[str, Any] = {
+        "kind": "report-measure",
+        "name": str(getattr(analysis, "name", "")),
+        "model_name": str(getattr(result, "dataset_name", "") or ""),
+        "original_name": str(getattr(analysis, "name", "")),
+        "table_name": entity,
+        "table_original_name": "",
+        "report_name": str(getattr(analysis, "report_name", "") or ""),
+        "report_id": str(getattr(analysis, "report_id", "") or ""),
+        "type": "Measure",
+        "lineage_tag": None,
+        "source_lineage_tag": None,
+        "description": str(getattr(analysis, "description", "") or ""),
+        "database_id": None,
+        "expression": str(getattr(analysis, "expression", "") or ""),
+        "size": 0,
+        "size_data": 0,
+        "size_hierarchy": 0,
+        "size_dictionary": 0,
+        "cardinality": 0,
+        "rows": 0,
+        "id": None,
+        "data_type": None,
+        "data_type_str": str(getattr(analysis, "data_type", "") or ""),
+        "summarize_by": None,
+        "summarize_by_str": "",
+        "data_category": "",
+        "display_folder": str(getattr(analysis, "display_folder", "") or ""),
+        "format_string": str(getattr(analysis, "format_string", "") or ""),
+        "dynamic_format": False,
+        "is_hidden": bool(getattr(analysis, "is_hidden", False)),
+        "table": entity,
+        "kpi": None,
+        "annotation": str(getattr(result, "dataset_name", "") or ""),
+        "status": str(getattr(analysis, "status", "") or ""),
+        "reason": str(getattr(analysis, "reason", "") or ""),
+        "uses": analysis_use_count(analysis),
+        "reports": len(
+            {str(row.get("report_id") or "") for row in records}
+        ),
+        "unsupported": list(UNSUPPORTED_FLAGS) + list(UNSUPPORTED_ARRAYS),
+        "model_dependencies": _ref_rows(
+            refs,
+            {
+                "measure",
+                "column",
+                "calculated column",
+                "calculated table column",
+                "calculated table",
+            },
+        ),
+        "artifact_dependencies": _record_rows(records, {"field"}),
+        "visual_dependencies": _record_rows(records, {"field"}),
+        "visual_level_filters_dependencies": _record_rows(
+            records, {"filter-visual"}
+        ),
+        "page_level_filters_dependencies": _record_rows(records, {"filter-page"}),
+        "report_level_filters_dependencies": _record_rows(
+            records, {"filter-report"}
+        ),
+        "sort_dependencies": _record_rows(records, {"sort"}),
+        "sorting_dependencies": [],
+        "relationship_dependencies": [],
+        "hierarchy_dependencies": [],
+        "field_parameter_dependencies": [],
+        "calculation_item_dependencies": [],
+        "calc_table_dependencies": [],
+        "calc_table_column_dependencies": [],
+        "row_level_security_dependencies": [],
+        "key_column_dependencies": [],
+        "kpi_dependencies": [],
+        "power_query_dependencies": [],
+    }
+    details.update(_flag_common(analysis, refs, records))
+    for key in UNSUPPORTED_FLAGS:
+        details[key] = None
+    for key in UNSUPPORTED_ARRAYS:
+        details[key] = None
+    return details
+
+
 def item_details(
     result: Any,
     analysis: Any,
@@ -613,6 +701,8 @@ def item_details(
 ) -> dict[str, Any]:
     """Susun objek detail (properti + flag + dependency) untuk satu item."""
     kind_key = str(kind or "").strip().lower()
+    if kind_key in {"report-measure", "report_measure"}:
+        return _report_measure_details(result, analysis)
     if kind_key == "table":
         return _table_details(result, analysis)
     if kind_key == "function":

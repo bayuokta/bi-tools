@@ -111,6 +111,9 @@ import {
     (result.measures || []).forEach(function (measure) {
       items.push({ kind: "measure", data: measure });
     });
+    (result.report_measures || []).forEach(function (measure) {
+      items.push({ kind: "report-measure", data: measure });
+    });
     (result.hierarchies || []).forEach(function (hierarchy) {
       items.push({ kind: "hierarchy", data: hierarchy });
     });
@@ -135,7 +138,7 @@ import {
     (result.tables || []).forEach(function (table, index) {
       tableOrder[table.name] = index;
     });
-    var kindOrder = { column: 0, hierarchy: 1, measure: 2, function: 3 };
+    var kindOrder = { column: 0, hierarchy: 1, measure: 2, "report-measure": 2, function: 3 };
     return items.slice().sort(function (left, right) {
       var a = tableOrder[left.data.table];
       var b = tableOrder[right.data.table];
@@ -155,15 +158,19 @@ import {
     var unused = 0;
     var columnCount = 0;
     var measureCount = 0;
+    var reportMeasureCount = 0;
     var hierarchyCount = 0;
     var functionCount = 0;
     items.forEach(function (item) {
       if (item.kind === "measure") measureCount += 1;
+      else if (item.kind === "report-measure") reportMeasureCount += 1;
       else if (item.kind === "hierarchy") hierarchyCount += 1;
       else if (item.kind === "function") functionCount += 1;
       else columnCount += 1;
       var data = item.data;
-      var id = "item:" + item.kind + ":" + data.table + ":" + data.name;
+      var isReportMeasure = item.kind === "report-measure";
+      var id = "item:" + item.kind + ":" + data.table + ":" + data.name +
+        (isReportMeasure ? ":" + (data.report_id || "") : "");
       var showExpression = item.kind === "column" && Boolean(data.expression);
       var expandable = showExpression || (data.children || []).length > 0;
       var open = expandable && analysisIsOpen(id, false, true);
@@ -172,15 +179,21 @@ import {
         level: 0,
         group: true,
         itemRow: true,
-        item: { kind: item.kind, table: data.table || "", name: data.name || "" },
+        item: {
+          kind: item.kind,
+          table: data.table || "",
+          name: data.name || "",
+          report: isReportMeasure ? (data.report_id || "") : ""
+        },
         cells: [
-          analysisNameCell(data.name, item.kind === "measure" ? "measure"
+          analysisNameCell(data.name, item.kind === "measure" || isReportMeasure
+            ? "measure"
             : (item.kind === "hierarchy" ? "hierarchy"
               : (item.kind === "function" ? "function" : "column")), {
             level: 0, toggleId: expandable ? id : "", open: open,
             menu: true
           }),
-          item.kind === "measure"
+          isReportMeasure || item.kind === "measure"
             ? "Measure"
             : (item.kind === "hierarchy"
               ? "Hierarchy"
@@ -190,13 +203,15 @@ import {
                   ? "Field parameter"
                   : "Column"))),
           escapeHtml(data.table || "—"),
-          "Model",
+          escapeHtml(data.source || "Model"),
           escapeHtml(data.data_type || "—"),
-          item.kind === "measure" ? "0 B" : escapeHtml(data.size || "—"),
+          item.kind === "measure" || isReportMeasure
+            ? "0 B"
+            : escapeHtml(data.size || "—"),
           analysisStatusChip(data.status),
           fmtInt(data.uses || 0),
           escapeHtml(data.format_string || "—"),
-          data.has_error ? "Yes" : "No",
+          data.has_error == null ? "—" : (data.has_error ? "Yes" : "No"),
           escapeHtml(data.display_folder || "—")
         ],
         cls: data.status === "Unused" ? "row-unused" : "",
@@ -211,8 +226,12 @@ import {
       widths: ["24%", "7%", "9%", "6%", "7%", "7%", "13%", "7%", "8%", "5%", "7%"],
       rows: rows,
       summary: (state.analysisNote ? state.analysisNote + " " : "") + items.length +
-        " items · " + columnCount + " columns · " + hierarchyCount +
-        " hierarchies · " + measureCount + " measures · " + functionCount +
+        " items · " + columnCount + " columns · " +
+        (reportMeasureCount
+          ? measureCount + " measures + " + reportMeasureCount + " report measures"
+          : measureCount + " measures") +
+        " · " + hierarchyCount +
+        " hierarchies · " + functionCount +
         " functions · " + unused + " unused" + analysisCoverageSuffix(result)
     };
   }
@@ -452,9 +471,10 @@ import {
     rows = analysisSortItems(rows);
     var viewRows = [];
     rows.forEach(function (row) {
-      var id = "dax:" + row.kind + ":" + row.table + ":" + row.name;
+      var id = "dax:" + row.kind + ":" + row.table + ":" + row.name +
+        (row.kind === "report-measure" ? ":" + (row.report_id || "") : "");
       var open = analysisIsOpen(id, false);
-      var icon = row.kind === "measure" ? "measure"
+      var icon = row.kind === "measure" || row.kind === "report-measure" ? "measure"
         : (row.kind === "function" ? "function"
           : (row.kind === "table"
             ? (row.type === "Field param. table" ? "fieldParameter" : "calculatedTable")
@@ -464,7 +484,8 @@ import {
         : {
           kind: row.kind,
           table: row.kind === "function" ? "" : (row.table || ""),
-          name: row.name
+          name: row.name,
+          report: row.kind === "report-measure" ? (row.report_id || "") : ""
         };
       viewRows.push({
         item: item,
@@ -1069,7 +1090,7 @@ import {
   export function analysisReportGroupRow(name, icon, type, source, level, id, options) {
     options = options || {};
     var hasChildren = options.hasChildren !== false;
-    var open = analysisIsOpen(id, options.defaultOpen !== false, true);
+    var open = analysisIsOpen(id, options.defaultOpen === true, false);
     return {
       open: open,
       row: {
@@ -1117,7 +1138,7 @@ import {
   export function analysisReportFilterRows(entry, level, baseId, source) {
     var fields = entry.fields || entry.columns || [];
     var id = baseId + ":filter:" + (entry.name || entry.detail || "filter");
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var rows = [{
       level: level,
       group: fields.length > 0,
@@ -1132,8 +1153,7 @@ import {
     }];
     if (!open || !fields.length) return rows;
     var group = analysisReportGroupRow(
-      "Columns used", "column", "Type", "Table", level + 1, id + ":cols",
-      { defaultOpen: true }
+      "Columns used", "column", "Type", "Table", level + 1, id + ":cols"
     );
     rows.push(group.row);
     if (group.open) {
@@ -1159,7 +1179,7 @@ import {
     });
     var group = analysisReportGroupRow(
       "Options", "group", "Enabled", "", level, baseId + ":options",
-      { hasChildren: options.length > 0, defaultOpen: true }
+      { hasChildren: options.length > 0 }
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1181,7 +1201,7 @@ import {
     var visuals = bookmark.visuals || [];
     var group = analysisReportGroupRow(
       "Affected visuals", "visual", "Type", "Page", level, baseId + ":visuals",
-      { visuals: visuals.length, hasChildren: visuals.length > 0, defaultOpen: true }
+      { visuals: visuals.length, hasChildren: visuals.length > 0 }
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1204,8 +1224,7 @@ import {
   export function analysisReportBookmarkPageRows(bookmark, level, baseId) {
     if (!bookmark.page_name) return [];
     var group = analysisReportGroupRow(
-      "Affected page", "page", "Type", "Page", level, baseId + ":page",
-      { defaultOpen: true }
+      "Affected page", "page", "Type", "Page", level, baseId + ":page"
     );
     var rows = [group.row];
     if (!group.open) return rows;
@@ -1223,7 +1242,7 @@ import {
   }
   export function analysisReportBookmarkRows(bookmark, level, baseId, full, reportId) {
     var id = baseId + ":bookmark:" + (bookmark.name || "bookmark");
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var rows = [{
       level: level,
       group: true,
@@ -1275,7 +1294,7 @@ import {
       var bookmarks = visual.bookmarks || [];
       var expandable = children.length > 0 || fields.length > 0 ||
         filters.length > 0 || bookmarks.length > 0;
-      var open = analysisIsOpen(id, false, true);
+      var open = analysisIsOpen(id, false, false);
       var broken = visual.is_group ? 0 : (visual.is_broken ? 1 : 0);
       rows.push({
         level: level,
@@ -1298,8 +1317,7 @@ import {
       if (!expandable || !open) return;
       if (children.length) {
         var childGroup = analysisReportGroupRow(
-          "Visuals", "visual", "Type", "Visual", level + 1, id + ":children",
-          { defaultOpen: true }
+          "Visuals", "visual", "Type", "Visual", level + 1, id + ":children"
         );
         rows.push(childGroup.row);
         if (childGroup.open) {
@@ -1311,7 +1329,7 @@ import {
       if (bookmarks.length) {
         var bookmarkGroup = analysisReportGroupRow(
           "Used in bookmarks", "bookmark", "Type", "Group",
-          level + 1, id + ":bookmarks", { defaultOpen: true }
+          level + 1, id + ":bookmarks"
         );
         rows.push(bookmarkGroup.row);
         if (bookmarkGroup.open) {
@@ -1327,7 +1345,7 @@ import {
       if (fields.length) {
         var fieldGroup = analysisReportGroupRow(
           "Artifacts used", "box", "Type", "Table",
-          level + 1, id + ":artifacts", { defaultOpen: true }
+          level + 1, id + ":artifacts"
         );
         rows.push(fieldGroup.row);
         if (fieldGroup.open) {
@@ -1346,7 +1364,7 @@ import {
   }
   export function analysisReportPageRows(page, reportName, level, baseId, reportId) {
     var id = baseId + ":p:" + (page.page_id || page.page_name);
-    var open = analysisIsOpen(id, false, true);
+    var open = analysisIsOpen(id, false, false);
     var visuals = page.container_count != null
       ? page.container_count : (page.visual_count || 0);
     var rows = [{
@@ -1375,7 +1393,7 @@ import {
     if (roots.length) {
       var visualGroup = analysisReportGroupRow(
         "Visuals", "visual", "Type", "Page", level + 1, id + ":visuals",
-        { visuals: visuals, defaultOpen: true }
+        { visuals: visuals }
       );
       rows.push(visualGroup.row);
       if (visualGroup.open) {
@@ -1388,7 +1406,7 @@ import {
     if (bookmarks.length) {
       var bookmarkGroup = analysisReportGroupRow(
         "Used in bookmarks", "group", "Type", "Group",
-        level + 1, id + ":bookmarks", { defaultOpen: true }
+        level + 1, id + ":bookmarks"
       );
       rows.push(bookmarkGroup.row);
       if (bookmarkGroup.open) {
@@ -1405,7 +1423,7 @@ import {
     if (pageFilters.length) {
       var filterGroup = analysisReportGroupRow(
         "Page level filters", "filter", "Type", "Page",
-        level + 1, id + ":page-filters", { defaultOpen: true }
+        level + 1, id + ":page-filters"
       );
       rows.push(filterGroup.row);
       if (filterGroup.open) {
@@ -1421,6 +1439,69 @@ import {
     }
     return rows;
   }
+
+  export function analysisReportMeasureRows(measures, level, reportId) {
+    return (measures || []).map(function (measure) {
+      var name = String(measure.name || measure.measure_name || "");
+      var report = String(measure.report_id || reportId || "");
+      return {
+        level: level,
+        item: {
+          kind: "report-measure",
+          table: "Report level measures",
+          name: name,
+          report: report
+        },
+        cells: analysisReportCells(
+          analysisNameCell(name, "measure", { level: level, menu: true }),
+          "Report level measure",
+          String(measure.entity || ""),
+          measure.visual_count == null ? null : measure.visual_count,
+          null, null, false
+        )
+      };
+    });
+  }
+
+  function analysisCustomVisualType(item) {
+    var source = String(item.source || "");
+    if (source === "Organizational") {
+      return item.certified === true
+        ? "Organizational Visual (Certified)"
+        : "Organizational Visual";
+    }
+    if (source === "Private") return "Private Visual";
+    return item.certified === true
+      ? "AppSource Visual (Certified)"
+      : "AppSource Visual";
+  }
+
+  export function analysisReportCustomVisualRows(visuals, level) {
+    return (visuals || []).map(function (item) {
+      var name = String(item.name || item.guid || "");
+      var publisher = String(item.publisher || "");
+      var email = String(item.publisher_email || "");
+      var source = publisher
+        ? (email ? publisher + " (" + email + ")" : publisher)
+        : "\u2014";
+      var nameHtml = analysisNameCell(name, "visual", { level: level });
+      var tip = [item.version, item.appsource_url].filter(Boolean).join(" \u00b7 ");
+      if (tip) {
+        nameHtml = '<span title="' + escapeHtml(tip) + '">' + nameHtml + "</span>";
+      }
+      return {
+        level: level,
+        cells: analysisReportCells(
+          nameHtml,
+          analysisCustomVisualType(item),
+          source,
+          item.visual_count == null ? null : item.visual_count,
+          null, null, false
+        )
+      };
+    });
+  }
+
   export function analysisRoleRows() {
     var result = state.analysis || {};
     var roles = result.roles || [];

@@ -823,6 +823,17 @@ class AnalysisPresenterTests(unittest.TestCase):
         with self.assertRaises(ExtractionError):
             presenter.report_detail_payload(self.store, DATASET, "r1")
 
+    def test_report_detail_payload_returns_new_groups(self) -> None:
+        presenter._session(DATASET)
+        payload = {
+            "report_measures": [{"name": "Testing2", "entity": "Data Revenue"}],
+            "custom_visuals": [{"guid": "sankeyGuid", "name": "Sankey"}],
+        }
+        with patch.object(presenter, "report_detail", return_value=payload):
+            data = presenter.report_detail_payload(self.store, DATASET, "r1")
+        self.assertEqual(data["report_measures"][0]["name"], "Testing2")
+        self.assertEqual(data["custom_visuals"][0]["guid"], "sankeyGuid")
+
     def test_lineage_requires_session(self) -> None:
         presenter.reset_sessions()
         with self.assertRaises(ExtractionError) as ctx:
@@ -854,6 +865,26 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(kwargs["direction"], "downstream")
         self.assertEqual(kwargs["depth"], 3)
         self.assertEqual(kwargs["category"], "measures")
+
+    def test_lineage_payload_for_report_measure(self) -> None:
+        presenter._session(DATASET)
+        with patch.object(
+            presenter, "snapshot_from_connection", return_value=fake_result()
+        ), patch.object(
+            presenter, "build_lineage", return_value={"nodes": [], "edges": []}
+        ) as build:
+            presenter.lineage_payload(
+                self.store,
+                DATASET,
+                "report-measure",
+                "Report level measures",
+                "Testing",
+                report_id="report-1",
+            )
+        kwargs = build.call_args.kwargs
+        self.assertEqual(kwargs["kind"], "report-measure")
+        self.assertEqual(kwargs["name"], "Testing")
+        self.assertEqual(kwargs["report_id"], "report-1")
 
     def test_lineage_table_payload_uses_table_builder(self) -> None:
         presenter._session(DATASET)
@@ -1023,6 +1054,88 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.assertEqual(details["type"], "Hierarchy")
         self.assertEqual(details["levels"], "Country > City")
         self.assertEqual(len(details["visual_dependencies"]), 1)
+
+    def test_details_payload_for_report_measure(self) -> None:
+        presenter._session(DATASET)
+        result = fake_result()
+        result.report_measures = [
+            SimpleNamespace(
+                name="Testing",
+                entity="Data Revenue",
+                report_id="report-1",
+                report_name="Report Uji",
+                expression="SUM('Data Revenue'[Amount])",
+                data_type="Double",
+                format_string="#,0",
+                display_folder="Measures",
+                description="",
+                is_hidden=False,
+                status="Used",
+                reason="Used at 1 point in this report.",
+                dependencies=[
+                    SimpleNamespace(
+                        kind="measure",
+                        object="'Fact Sales'[Total Sales]",
+                        detail="",
+                    )
+                ],
+                report_records=[],
+            )
+        ]
+        with patch.object(
+            presenter, "snapshot_from_connection", return_value=result
+        ):
+            data = presenter.details_payload(
+                self.store,
+                DATASET,
+                "report-measure",
+                "Report level measures",
+                "Testing",
+                report_id="report-1",
+            )
+        details = data["details"]
+        self.assertEqual(details["kind"], "report-measure")
+        self.assertEqual(details["name"], "Testing")
+        self.assertEqual(details["report_name"], "Report Uji")
+        self.assertEqual(details["type"], "Measure")
+        self.assertEqual(details["status"], "Used")
+        self.assertEqual(
+            details["model_dependencies"][0]["target_kind"], "measure"
+        )
+
+    def test_report_measure_requires_matching_report(self) -> None:
+        presenter._session(DATASET)
+        result = fake_result()
+        result.report_measures = [
+            SimpleNamespace(
+                name="Testing",
+                entity="Data Revenue",
+                report_id="report-1",
+                report_name="Report Uji",
+                expression="1",
+                data_type="",
+                format_string="",
+                display_folder="",
+                description="",
+                is_hidden=False,
+                status="Used",
+                reason="",
+                dependencies=[],
+                report_records=[],
+            )
+        ]
+        with patch.object(
+            presenter, "snapshot_from_connection", return_value=result
+        ):
+            with self.assertRaises(ExtractionError):
+                presenter.details_payload(
+                    self.store,
+                    DATASET,
+                    "report-measure",
+                    "Report level measures",
+                    "Testing",
+                    report_id="report-2",
+                )
 
     def test_definition_selection_pbir_and_legacy(self) -> None:
         pbir = ReportDefinition(
@@ -1329,6 +1442,39 @@ class AnalysisEndpointTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_details_and_lineage_endpoints_pass_report_id(self) -> None:
+        with patch.object(
+            presenter, "details_payload", return_value={"details": {"name": "X"}}
+        ) as details:
+            response = self.client.get(
+                "/api/analysis/details",
+                params={
+                    "dataset_id": DATASET,
+                    "kind": "report-measure",
+                    "table": "Report level measures",
+                    "name": "Testing",
+                    "report_id": "report-1",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(details.call_args.kwargs["report_id"], "report-1")
+
+        with patch.object(
+            presenter, "lineage_payload", return_value={"nodes": [], "edges": []}
+        ) as lineage:
+            response = self.client.get(
+                "/api/analysis/lineage",
+                params={
+                    "dataset_id": DATASET,
+                    "kind": "report-measure",
+                    "table": "Report level measures",
+                    "name": "Testing",
+                    "report_id": "report-1",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(lineage.call_args.kwargs["report_id"], "report-1")
+
     def test_preferences_endpoint(self) -> None:
         response = self.client.post(
             "/api/analysis/preferences", json={"object_filter": "columns"}
@@ -1354,7 +1500,9 @@ class AnalysisEndpointTests(unittest.TestCase):
         self.assertEqual(mock.call_args.args[1:], (DATASET, "measure", "KPI", "Total"))
 
     def test_raw_metadata_endpoint_starts_job(self) -> None:
-        def fake_metadata(store, dataset_id, kind, table, name):
+        def fake_metadata(
+            store, dataset_id, kind, table, name, report_id=""
+        ):
             return {"found": True, "row": {"ID": 1}}
 
         with patch.object(presenter, "raw_metadata_payload", fake_metadata):
@@ -1378,6 +1526,37 @@ class AnalysisEndpointTests(unittest.TestCase):
         result = self.client.get(f"/api/jobs/{job_id}").json()["result"]
         self.assertTrue(result["found"])
         self.assertEqual(result["row"]["ID"], 1)
+
+    def test_raw_metadata_endpoint_passes_report_id(self) -> None:
+        captured = {}
+
+        def fake_metadata(
+            store, dataset_id, kind, table, name, report_id=""
+        ):
+            captured.update(report_id=report_id, kind=kind)
+            return {"found": True, "row": {"name": name}}
+
+        with patch.object(presenter, "raw_metadata_payload", fake_metadata):
+            response = self.client.post(
+                "/api/analysis/raw-metadata",
+                json={
+                    "dataset_id": DATASET,
+                    "kind": "report-measure",
+                    "table": "Report level measures",
+                    "name": "Testing",
+                    "report_id": "report-1",
+                },
+            )
+            self.assertEqual(response.status_code, 202)
+            job_id = response.json()["job_id"]
+            self.assertTrue(
+                wait_until(
+                    lambda: self.client.get(f"/api/jobs/{job_id}").json()["status"]
+                    != "running"
+                )
+            )
+        self.assertEqual(captured["kind"], "report-measure")
+        self.assertEqual(captured["report_id"], "report-1")
 
     def test_run_requires_ids(self) -> None:
         response = self.client.post("/api/analysis/run", json={})

@@ -18,10 +18,13 @@ Tidak ada akses jaringan dan tidak ada tulis file.
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
+from .custom_visual_catalog import lookup as custom_visual_lookup
 from .fabric_api import PBIR, PBIR_LEGACY, ReportDefinition
 from .report_practice import build_report_practice
 from .metadata_common import (
@@ -82,6 +85,7 @@ class UsageRecord:
     aggregation: str = ""
     detail: str = ""
     is_hidden: bool = False
+    is_report_measure: bool = False
 
     @property
     def usage_label(self) -> str:
@@ -92,6 +96,20 @@ class UsageRecord:
         return (self.table.casefold(), self.field.casefold())
 
 
+@dataclass(frozen=True)
+class ReportMeasure:
+    """Measure yang didefinisikan di report (PBIR ``reportExtensions.json``)."""
+
+    name: str
+    entity: str
+    expression: str = ""
+    data_type: str = ""
+    format_string: str = ""
+    display_folder: str = ""
+    description: str = ""
+    is_hidden: bool = False
+
+
 @dataclass
 class ReportUsage:
     """Hasil scan satu report."""
@@ -100,6 +118,8 @@ class ReportUsage:
     pages: int = 0
     visuals: int = 0
     records: list[UsageRecord] = field(default_factory=list)
+    report_measures: list[ReportMeasure] = field(default_factory=list)
+    custom_visuals: list[dict[str, Any]] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
     unresolved_rows: list[dict[str, str]] = field(default_factory=list)
     theme: str = ""
@@ -206,6 +226,7 @@ class _Collector:
         aggregation: str = "",
         detail: str = "",
         is_hidden: bool = False,
+        is_report_measure: bool = False,
         filter_name: str = "",
     ) -> None:
         if not field:
@@ -223,6 +244,7 @@ class _Collector:
             aggregation=aggregation,
             detail=_shorten(detail),
             is_hidden=is_hidden,
+            is_report_measure=is_report_measure,
         )
         if usage_kind == USAGE_FIELD:
             field_key = (
@@ -342,6 +364,7 @@ class _Collector:
             aggregation=str(info.get("aggregation") or ""),
             detail=detail,
             is_hidden=is_hidden,
+            is_report_measure=bool(info.get("is_report_measure")),
             filter_name=str(info.get("filter_name") or ""),
         )
 
@@ -1603,6 +1626,222 @@ def _legacy_title(visual: dict[str, Any], visual_id: str) -> str:
     return f"(untitled) {visual_type} {visual_id[:8]}"
 
 
+def _report_measures(parts: Mapping[str, bytes]) -> list[ReportMeasure]:
+    """Measure level report dari PBIR ``definition/reportExtensions.json``."""
+    payload = parts.get("definition/reportExtensions.json")
+    if payload is None:
+        for path, data in parts.items():
+            if path.endswith("reportExtensions.json"):
+                payload = data
+                break
+    if payload is None:
+        return []
+    try:
+        data = json.loads(payload.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(data, Mapping):
+        return []
+    measures: list[ReportMeasure] = []
+    for entity in data.get("entities") or []:
+        if not isinstance(entity, Mapping):
+            continue
+        entity_name = str(entity.get("name") or "")
+        for item in entity.get("measures") or []:
+            if not isinstance(item, Mapping):
+                continue
+            name = str(item.get("name") or "")
+            if not name:
+                continue
+            measures.append(
+                ReportMeasure(
+                    name=name,
+                    entity=entity_name,
+                    expression=str(item.get("expression") or ""),
+                    data_type=str(item.get("dataType") or ""),
+                    format_string=str(item.get("formatString") or ""),
+                    display_folder=str(item.get("displayFolder") or ""),
+                    description=str(item.get("description") or ""),
+                    is_hidden=bool(item.get("hidden")),
+                )
+            )
+    return measures
+
+
+def _report_meta(parts: Mapping[str, bytes]) -> Mapping[str, Any]:
+    """Metadata report.json (PBIR ``definition/report.json`` atau legacy)."""
+    for path in ("definition/report.json", "report.json"):
+        payload = parts.get(path)
+        if payload is None:
+            continue
+        try:
+            data = json.loads(payload.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(data, Mapping):
+            return data
+    return {}
+
+
+def _package_entry(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Metadata satu paket pbiviz (visual + author)."""
+    visual = data.get("visual")
+    author = data.get("author")
+    visual = visual if isinstance(visual, Mapping) else {}
+    author = author if isinstance(author, Mapping) else {}
+    return {
+        "guid": str(visual.get("guid") or "").strip(),
+        "name": str(visual.get("displayName") or visual.get("name") or "").strip(),
+        "visual_name": str(visual.get("name") or "").strip(),
+        "publisher": str(author.get("name") or "").strip(),
+        "publisher_email": str(author.get("email") or "").strip(),
+        "version": str(visual.get("version") or "").strip(),
+        "description": str(visual.get("description") or "").strip(),
+    }
+
+
+def _package_entries(parts: Mapping[str, bytes]) -> list[dict[str, Any]]:
+    """Metadata paket custom visual yang tersedia di definisi report."""
+    entries: list[dict[str, Any]] = []
+    for path, payload in parts.items():
+        lower = path.casefold()
+        if lower.endswith(".pbiviz.json"):
+            try:
+                data = json.loads(payload.decode("utf-8-sig"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if isinstance(data, Mapping):
+                entry = _package_entry(data)
+                if entry["guid"] or entry["name"]:
+                    entries.append(entry)
+            continue
+        if lower.endswith(".pbiviz"):
+            try:
+                with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                    for name in archive.namelist():
+                        if not name.casefold().endswith(".pbiviz.json"):
+                            continue
+                        data = json.loads(archive.read(name).decode("utf-8-sig"))
+                        if isinstance(data, Mapping):
+                            entry = _package_entry(data)
+                            if entry["guid"] or entry["name"]:
+                                entries.append(entry)
+                        break
+            except (OSError, ValueError, zipfile.BadZipFile):
+                continue
+    return entries
+
+
+def _custom_visuals(parts: Mapping[str, bytes]) -> list[dict[str, Any]]:
+    """Gabungkan custom visual dari report.json + paket pbiviz + katalog."""
+    report = _report_meta(parts)
+    entries: dict[str, dict[str, Any]] = {}
+    source_rank = {"AppSource": 1, "Organizational": 2, "Private": 3}
+
+    def ensure(key: str, source: str) -> dict[str, Any]:
+        entry = entries.get(key)
+        if entry is None:
+            entry = {
+                "guid": "",
+                "name": "",
+                "visual_name": "",
+                "publisher": "",
+                "publisher_email": "",
+                "certified": None,
+                "source": source,
+                "version": "",
+                "appsource_url": "",
+                "description": "",
+                "path": "",
+                "disabled": False,
+            }
+            entries[key] = entry
+        if source_rank.get(source, 9) < source_rank.get(entry["source"], 9):
+            entry["source"] = source
+        return entry
+
+    def apply_catalog(entry: dict[str, Any], *keys: str) -> None:
+        catalog = None
+        for key in keys:
+            catalog = custom_visual_lookup(key)
+            if catalog is not None:
+                break
+        if catalog is None:
+            return
+        current_name = str(entry.get("name") or "")
+        if not current_name or current_name.casefold() == str(
+            entry.get("guid") or ""
+        ).casefold():
+            entry["name"] = catalog.name
+        if not entry.get("publisher"):
+            entry["publisher"] = catalog.publisher
+        if entry.get("certified") is None:
+            entry["certified"] = catalog.certified
+        if not entry.get("version"):
+            entry["version"] = catalog.version
+        if not entry.get("appsource_url"):
+            entry["appsource_url"] = catalog.url
+
+    public = report.get("publicCustomVisuals") or []
+    if isinstance(public, (str, bytes)):
+        public = [public]
+    for raw in public:
+        name = str(raw or "").strip()
+        if not name:
+            continue
+        key = name.casefold()
+        entry = ensure(key, "AppSource")
+        entry["guid"] = entry["guid"] or name
+        entry["name"] = entry["name"] or name
+        apply_catalog(entry, name, entry["guid"])
+
+    organization = report.get("organizationCustomVisuals") or []
+    if isinstance(organization, Mapping):
+        organization = [organization]
+    for item in organization:
+        if isinstance(item, Mapping):
+            name = str(item.get("name") or "").strip()
+            path = str(item.get("path") or "").strip()
+            disabled = bool(item.get("disabled"))
+        else:
+            name = str(item or "").strip()
+            path = ""
+            disabled = False
+        if not name:
+            continue
+        key = name.casefold()
+        entry = ensure(key, "Organizational")
+        entry["guid"] = entry["guid"] or name
+        entry["name"] = entry["name"] or name
+        entry["path"] = entry["path"] or path
+        entry["disabled"] = entry["disabled"] or disabled
+        apply_catalog(entry, name, entry["guid"])
+
+    for package in _package_entries(parts):
+        key = str(package.get("guid") or package.get("name") or "").casefold()
+        if not key:
+            continue
+        entry = ensure(key, "Private")
+        entry["guid"] = entry["guid"] or package["guid"]
+        entry["name"] = entry["name"] or package["name"]
+        entry["visual_name"] = entry["visual_name"] or package["visual_name"]
+        entry["publisher"] = entry["publisher"] or package["publisher"]
+        entry["publisher_email"] = (
+            entry["publisher_email"] or package["publisher_email"]
+        )
+        entry["version"] = entry["version"] or package["version"]
+        entry["description"] = entry["description"] or package["description"]
+        apply_catalog(entry, entry["guid"], entry["name"], key)
+
+    return sorted(
+        entries.values(),
+        key=lambda item: (
+            str(item.get("name") or "").casefold(),
+            str(item.get("guid") or "").casefold(),
+        ),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -1638,6 +1877,10 @@ def scan_definition(
         pages=collector.pages,
         visuals=collector.visuals,
         records=collector.records,
+        report_measures=_report_measures(parts)
+        if report_format == PBIR
+        else [],
+        custom_visuals=_custom_visuals(parts),
         unresolved=collector.unresolved,
         unresolved_rows=collector.unresolved_rows,
         theme=collector.theme,

@@ -35,6 +35,7 @@ from .usage_store import (
     m_queries as stored_m_queries,
     measures as stored_measures,
     model_refs as stored_model_refs,
+    report_measures as stored_report_measures,
     report_pages as stored_report_pages,
     reports as stored_reports,
     unresolved as stored_unresolved,
@@ -217,6 +218,9 @@ def snapshot_from_connection(
         report_app=int(run.get("report_app") or 0),
         report_pages=(
             stored_report_pages(conn, dataset_id) if reports_included else {}
+        ),
+        report_measures=(
+            stored_report_measures(conn, dataset_id) if reports_included else []
         ),
         unresolved=(
             stored_unresolved(conn, dataset_id) if reports_included else []

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from core.column_stats import ColumnStat
 from core.lineage_store import close_quietly, connect
-from core.report_usage import ReportUsage, UsageRecord
+from core.report_usage import ReportMeasure, ReportUsage, UsageRecord
 from core.usage_store import (
     columns,
     field_usage,
@@ -18,6 +18,7 @@ from core.usage_store import (
     mark_reports_inactive,
     model_refs,
     report_detail,
+    report_measures,
     report_pages,
     report_cache,
     reports,
@@ -80,6 +81,134 @@ class UsageStoreTests(unittest.TestCase):
         cached = report_cache(self.conn, "ds")["r1"]
         self.assertEqual(cached["status"], "ok")
         self.assertEqual(cached["field_count"], 2)
+
+    def test_report_measure_definition_and_flag_roundtrip(self) -> None:
+        report_usage = ReportUsage(
+            report_format="PBIR",
+            pages=1,
+            visuals=1,
+            records=[
+                UsageRecord(
+                    usage_kind="field",
+                    field_kind="Measure",
+                    table="Data Revenue",
+                    field="Testing2",
+                    detail="Values",
+                    is_report_measure=True,
+                )
+            ],
+            report_measures=[
+                ReportMeasure(
+                    name="Testing2",
+                    entity="Data Revenue",
+                    expression="SUM('Data Revenue'[Amount])",
+                    data_type="Double",
+                    format_string="General Number",
+                    display_folder="QA",
+                )
+            ],
+        )
+        save_report(
+            self.conn,
+            report_id="r2",
+            workspace_id="ws",
+            dataset_id="ds",
+            name="Report B",
+            report_format="PBIR",
+            modified_at="2026-01-01T00:00:00Z",
+            status="ok",
+            usage=report_usage,
+        )
+
+        definitions = report_measures(self.conn, "ds")
+        self.assertEqual(len(definitions), 1)
+        self.assertEqual(definitions[0]["measure_name"], "Testing2")
+        self.assertEqual(definitions[0]["entity"], "Data Revenue")
+        self.assertEqual(definitions[0]["format_string"], "General Number")
+        fields = [
+            row
+            for row in field_usage(self.conn, "ds")
+            if row["report_id"] == "r2"
+        ]
+        self.assertTrue(fields)
+        self.assertTrue(
+            all(bool(row["is_report_measure"]) for row in fields)
+        )
+
+    def test_report_detail_includes_report_measures_and_custom_visuals(self) -> None:
+        report_usage = ReportUsage(
+            report_format="PBIR",
+            pages=1,
+            visuals=1,
+            records=[
+                UsageRecord(
+                    usage_kind="field",
+                    field_kind="Measure",
+                    table="Data Revenue",
+                    field="Testing2",
+                    page_id="p1",
+                    page_name="Overview",
+                    visual_id="v1",
+                    visual_type="sankeyGuid",
+                    visual_title="Sankey",
+                    detail="Values",
+                    is_report_measure=True,
+                )
+            ],
+            report_measures=[
+                ReportMeasure(
+                    name="Testing2",
+                    entity="Data Revenue",
+                    expression="SUM('Data Revenue'[Amount])",
+                )
+            ],
+            custom_visuals=[
+                {
+                    "guid": "sankeyGuid",
+                    "name": "Sankey Diagram by ChartExpo",
+                    "publisher": "ChartExpo",
+                    "certified": True,
+                    "source": "AppSource",
+                    "visual_name": "",
+                }
+            ],
+            visual_rows=[
+                {
+                    "page_id": "p1",
+                    "page_name": "Overview",
+                    "visual_id": "v1",
+                    "visual_type": "sankeyGuid",
+                    "visual_title": "Sankey",
+                    "parent_id": "",
+                    "is_group": 0,
+                    "is_hidden": 0,
+                    "order_index": 0,
+                }
+            ],
+        )
+        save_report(
+            self.conn,
+            report_id="r3",
+            workspace_id="ws",
+            dataset_id="ds",
+            name="Report C",
+            report_format="PBIR",
+            modified_at="2026-01-01T00:00:00Z",
+            status="ok",
+            usage=report_usage,
+        )
+
+        detail = report_detail(self.conn, "ds", "r3")
+        self.assertEqual(detail["report_measures"][0]["name"], "Testing2")
+        self.assertEqual(detail["report_measures"][0]["uses"], 1)
+        self.assertEqual(detail["report_measures"][0]["visual_count"], 1)
+        self.assertEqual(detail["custom_visuals"][0]["name"], "Sankey Diagram by ChartExpo")
+        self.assertEqual(detail["custom_visuals"][0]["visual_count"], 1)
+        columns = {
+            str(row["name"])
+            for row in self.conn.execute("PRAGMA table_info(usage_report)")
+        }
+        self.assertIn("custom_visuals", columns)
 
     def test_model_ref_depth_roundtrip_and_legacy_fallback(self) -> None:
         save_model_refs(

@@ -40,7 +40,7 @@ pekerjaan pada UI web tidak perlu membaca seluruh file JS.
 | `web\js\views\analysis-menu.js` | Menu konteks tabel Analisa: daftar item, submenu bertingkat, posisi popup, buka/tutup. Tanpa menjalankan aksi. |
 | `web\js\views\analysis-graph.js` | Kanvas Relationships: layout pohon per kolom, lane routing, kartu tabel, zoom, drag kartu/kanvas. |
 | `web\js\views\analysis-table.js` | Tabel hasil Analisa: ringkasan, header, render baris semua tab, kartu statistik, sinkronisasi tab/sort, detail report lazy. |
-| `web\js\views\analysis-lineage-dialog.js` | Dialog lineage: muat graph, render artifact/grup/kartu/edge, outline, zoom/pan/drag, sorot, re-root, ekspor SVG/PNG. |
+| `web\js\views\analysis-lineage-dialog.js` | Dialog lineage: muat graph, render artifact/grup/kartu/edge, outline, zoom/pan, sorot, re-root, ekspor SVG/PNG. |
 | `web\js\views\analysis-details.js` | Dialog detail item/tabel/relationship/report/visual/bookmark, raw metadata, preview nilai, TMSL model. |
 | `web\js\views\analysis-export.js` | Ekspor halaman Analisa: lineage, dependensi, objek JSON/XLSX, uses, seluruh tab, Mermaid. |
 | `web\js\views\compare.js` | Halaman Compare model: picker sumber/target, job compare read-only, tree hasil, detail TMDL/TMSL persis, options dialog, validate/export/script. |
@@ -105,7 +105,7 @@ Cari dengan `grep "function <nama>("`.
 `toast`, `addLog`, `renderLog`, `setConsole`, `logLine`, `reportError`,
 `finishJob`, `pollJob`, `startJob`, `setChip`, `api`, `apiReady`,
 `pendingFeature`, `parentDir`, `browseRow`, `renderBrowse`, `browseFolder`,
-`openFolderPicker`, `openFilePicker`.
+`choosePicked`, `showFileDialog`, `openFolderPicker`, `openFilePicker`.
 
 Catatan: `finishJob` memanggil `inspectTsd`, `loadCatalogStatus`, dan
 `loadSettings`; helper lintas modul diimpor langsung dari `js/core/api.js`,
@@ -226,7 +226,7 @@ analysis-lineage-dialog  (mandiri, hanya impor shared)
 | `analysis-menu.js` (~720) | `analysisMenuEntries`, `analysisSubmenuEntries`, `analysisMenuMarkup`, `analysisOpenMenu`/`CloseMenu`, `analysisOpenSubmenu`/`OpenSubmenu2`, `copyTextValue` | `js\core\*`, shared, rows |
 | `analysis-graph.js` (~410) | `analysisRenderGraph`, `analysisRelTreeLayout`, `analysisRelRoutePath`, `analysisLane*`, `analysisPairCard`, `analysisGraphSide`, `applyAnalysisZoom`, drag kartu (`analysisBeginRelNodeDrag`/`MoveRelNode`/`EndRelNodeDrag`) | `js\core\*`, shared, rows |
 | `analysis-table.js` (~570) | `analysisHead`/`Body`/`Render`, `analysisApply`, `analysisSetTab`, `analysisSetSort`, `applyAnalysisCellTitles`, `analysisReportRows` + `analysisLoadReportDetail` | `js\core\*`, shared, rows, menu, graph |
-| `analysis-lineage-dialog.js` (~1.430) | Seluruh `analysisLineage*` (`analysisLineageOpen`, `analysisLineageRender`, `analysisLineageApplyView`, `analysisLineageReroot`, `analysisLineageDrag*`, `analysisLineageSvgDocument`/`PngData`), `analysisLoadLineage`, `analysisExportLineageImage` | `js\core\*`, shared |
+| `analysis-lineage-dialog.js` (~1.430) | Seluruh `analysisLineage*` (`analysisLineageOpen`, `analysisLineageRender`, `analysisLineageApplyView`, `analysisLineageReroot`, `analysisLineageSvgDocument`/`PngData`), `analysisLoadLineage`, `analysisExportLineageImage` | `js\core\*`, shared |
 | `analysis-details.js` (~1.270) | `analysisOpenItemDetails`/`analysisItemTabs`/`analysisRenderItemDetails`, markup `analysisItem*`, `analysisOpenDetails`, `analysisOpenRawMetadata`/`Reload`/`Reset`, `analysisOpenPreview`/`RunPreview`/`ResetPreview`, `analysisOpenReportInfo`/`VisualDetails`/`BookmarkDetails`/`RelationshipDetails`, `analysisOpenModelTmsl`, `analysisHealthOpen` | `js\core\*`, shared, rows, menu, table, lineage-dialog |
 | `analysis-export.js` (~100) | `analysisExport`, `analysisExportLineage`, `analysisExportDependencies`, `analysisExportObject`, `analysisExportUses`, `analysisCopyMermaid` | `js\core\*`, shared, menu, lineage-dialog |
 
@@ -237,7 +237,15 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
 
 - `analysisFlatRows` menyertakan `state.analysis.functions` (user-defined
   function) dengan Type `User-defined function` beserta menu konteks; pemanggil
-  ditampilkan sebagai grup `Used in artifacts`.
+  ditampilkan sebagai grup `Used in artifacts`. `state.analysis.report_measures`
+  (measure level report dari PBIR `reportExtensions.json`) ditambahkan sebagai
+  baris Type `Measure` dengan Table `Report level measures`, Source nama report,
+  `Has error` `—`, dan menu konteks berisi Copy text, View DAX expression,
+  Report measure details, serta View lineage/View lineage graph (membawa
+  `report_id` karena nama report measure tidak unik antar report); baris tetap
+  bisa di-expand ke grup pemakaian visual/filter. `analysisDaxObjects` juga
+  menyertakan report measures (Table `Report level measures`, Source type
+  `Report`) sehingga tab DAX expressions memuat ekspresinya.
 - Tab `Tables` memakai 11 kolom (`Name | Type | Table | Source | Data type |
   Size | Status | # used | Has error | Mode | Partitions`) dan mengurutkan tabel
   ukuran terbesar. Baris anak berasal dari payload `tables[].children`
@@ -246,12 +254,19 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
   memakai perilaku lama (tanpa chip/menu anak).
 - Tab `Report results` memakai 9 kolom (`Name | Type | Source | Visuals |
   Broken visuals | Views | Pages | Theme | Practice score`) dan pohon report →
-  page/report filter → visual/page filter → nested visual/visual filter →
-  field. `analysisReportPageRows`/`analysisReportVisualRows`/
+  `Report level measures`/`Custom visuals`/page/report filter →
+  visual/page filter → nested visual/visual filter → field.
+  `analysisReportPageRows`/`analysisReportVisualRows`/
   `analysisReportFilterRows` merender payload `reportDetail.pages[].visuals`
-  (flat dengan `parent_id`) + `report_filters`; tidak ada label grup
-  `Pages`/`Visuals`. `Visuals` report/page memakai `container_count`, dan
-  `Practice score` memakai skor PBI Inspector dari payload report.
+  (flat dengan `parent_id`) + `report_filters`; `analysisReportMeasureRows`
+  merender `reportDetail.report_measures` (item `report-measure`, menu
+  details/lineage) dan `analysisReportCustomVisualRows` merender
+  `reportDetail.custom_visuals` (Type AppSource/Organizational/Private,
+  Source publisher). Tidak ada label grup `Pages`/`Visuals`. Semua grup
+  collapsed secara default; search aktif membuka grup/report/page yang cocok,
+  dan `Expand all`/`Collapse all` tetap override. `Visuals`
+  report/page memakai `container_count`, dan `Practice score` memakai skor PBI
+  Inspector dari payload report.
 - Tab `Relationships` (table view) memakai 10 kolom `Name | ID | Is active |
   Cross filter | Cardinality | Status | Auto created | DAX uses | From column |
   To column`, urut Name secara default. Nilainya berasal dari
@@ -267,8 +282,10 @@ mengimpor `analysis.js`, dan modul bawah tidak boleh mengimpor modul atas.
   bukan TOM. Rantai menu tabel: `Table options` → `isAvailableInMdx options` /
   `Model options` / `Exports` (tingkat ketiga di `#analysisSubmenu2`).
 - Dialog lineage memakai id `#analysisLineage*`; tata letak, edge, dan outline
-  datang dari server. JS hanya menggeser koordinat saat drag dan menyusun
-  markup.
+  datang dari server. Kartu/grup/artifact tidak bisa digeser (posisi selalu dari
+  server); kanvas hanya pan dari area kosong, zoom, klik untuk sorot, dan
+  double-click untuk re-root. Tombol `#expandLineageGraph` men-toggle
+  `#analysisLineageDialog.is-max` (Maximize/Restore).
 
 ## State (`js/core/state.js`)
 
@@ -311,8 +328,8 @@ Satu objek `state` dimutasi in-place. Kelompok penting:
 - Analisa: tabel `#analyzeTable`, tab `data-tab`, baris membawa
   `data-item-kind`/`data-item-table`/`data-item-name`; menu `#analysisMenu`.
 - Lineage dialog: semua id berawalan `analysisLineage*` (mis.
-  `#analysisLineageDialog`, `#analysisLineageCanvasWrap`) agar tidak bentrok
-  dengan halaman Lineage.
+  `#analysisLineageDialog`, `#analysisLineageCanvasWrap`,
+  `#expandLineageGraph`) agar tidak bentrok dengan halaman Lineage.
 - Halaman Lineage: id `#lineage*`; kanvas SVG dan detail node.
 - Dialog berkas: `#folderDialog`, `#folderPathInput`, `#chooseFolder`.
 

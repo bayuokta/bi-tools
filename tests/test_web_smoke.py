@@ -1987,8 +1987,8 @@ class WebSmokeTests(unittest.TestCase):
             "tree_edges": [],
             "artifacts": [],
             "groups": [],
-            "width": 520,
-            "height": 180,
+            "width": 2000,
+            "height": 1200,
             "outline": {"upstream": [], "downstream": []},
             "notices": [],
             "m_lineage": None,
@@ -2016,9 +2016,417 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Sales", page.inner_text("#analysisLineageSub"))
         self.assertTrue(page.is_visible("#analysisLineageCanvasWrap"))
 
+        page.click(
+            "#analysisLineageNodes .lineage-node[data-node-id='column:Sales:Amount']"
+        )
+        page.wait_for_selector("#analysisLineageSvg.is-raised")
+        page.evaluate(
+            """async () => {
+                const dialog = await import('/js/views/analysis-lineage-dialog.js');
+                dialog.analysisLineageClearHighlight();
+            }"""
+        )
+        page.wait_for_function(
+            "() => !document.getElementById('analysisLineageSvg')"
+            ".classList.contains('is-raised')"
+        )
+
+        # Kartu tidak bisa digeser; hanya kanvas kosong yang bisa pan.
+        card = page.locator(
+            "#analysisLineageNodes .lineage-node[data-node-id='column:Sales:Amount']"
+        )
+        box = card.bounding_box()
+        left_before = card.evaluate("el => el.style.left")
+        top_before = card.evaluate("el => el.style.top")
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(
+            box["x"] + box["width"] / 2 + 140,
+            box["y"] + box["height"] / 2 + 90,
+            steps=8,
+        )
+        page.mouse.up()
+        self.assertEqual(card.evaluate("el => el.style.left"), left_before)
+        self.assertEqual(card.evaluate("el => el.style.top"), top_before)
+        self.assertNotIn(
+            "is-dragging-item",
+            page.get_attribute("#analysisLineageCanvasWrap", "class") or "",
+        )
+
+        wrap = page.locator("#analysisLineageCanvasWrap")
+        wrap_box = wrap.bounding_box()
+        scroll_before = wrap.evaluate("el => [el.scrollLeft, el.scrollTop]")
+        page.mouse.move(
+            wrap_box["x"] + wrap_box["width"] - 24,
+            wrap_box["y"] + wrap_box["height"] - 24,
+        )
+        page.mouse.down()
+        page.mouse.move(
+            wrap_box["x"] + wrap_box["width"] - 164,
+            wrap_box["y"] + wrap_box["height"] - 124,
+            steps=8,
+        )
+        page.mouse.up()
+        scroll_after = wrap.evaluate("el => [el.scrollLeft, el.scrollTop]")
+        self.assertNotEqual(scroll_before, scroll_after)
+
+        # Tombol maximize memperbesar dialog dan bisa dikembalikan.
+        dialog = page.locator("#analysisLineageDialog")
+        width_before = dialog.bounding_box()["width"]
+        page.click("#expandLineageGraph")
+        self.assertIn("is-max", page.get_attribute("#analysisLineageDialog", "class"))
+        self.assertGreater(dialog.bounding_box()["width"], width_before)
+        page.click("#expandLineageGraph")
+        self.assertNotIn(
+            "is-max", page.get_attribute("#analysisLineageDialog", "class")
+        )
+
         page.click("#analysisLineageView [data-lineage-view='outline']")
         self.assertFalse(page.is_visible("#analysisLineageCanvasWrap"))
         self.assertTrue(page.is_visible("#analysisLineageOutline"))
+
+    def test_analysis_all_results_shows_report_measures(self) -> None:
+        """Measure level report tampil sebagai baris All results."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["totals"]["report_measures"] = 2
+        result["report_measures"] = [
+            {
+                "name": "Testing1",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Unused",
+                "uses": 0,
+                "format_string": "",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "expression": "COUNTROWS('Data Revenue')",
+                "children": [],
+            },
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 2,
+                "format_string": "General Number",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            },
+        ]
+        self._render_analysis(page, result, "all")
+        page.fill("#searchAnalyze", "Testing2")
+        page.wait_for_timeout(300)
+
+        row = page.locator("#analyzeTable tbody tr").filter(
+            has_text="Testing2"
+        ).first
+        cells = [
+            row.locator("td").nth(index).inner_text().strip()
+            for index in range(row.locator("td").count())
+        ]
+        self.assertEqual(cells[0], "Testing2")
+        self.assertEqual(cells[1], "Measure")
+        self.assertEqual(cells[2], "Report level measures")
+        self.assertEqual(cells[3], "Report A")
+        self.assertEqual(cells[4], "Double")
+        self.assertEqual(cells[5], "0 B")
+        self.assertIn("Used", cells[6])
+        self.assertEqual(cells[7], "2")
+        self.assertEqual(cells[8], "General Number")
+        self.assertEqual(cells[9], "\u2014")
+        self.assertEqual(cells[10], "Data Revenue")
+        self.assertEqual(row.locator(".row-menu-btn").count(), 1)
+        row.locator(".row-menu-btn").click()
+        page.wait_for_selector("#analysisMenu:not([hidden])")
+        menu = page.inner_text("#analysisMenu")
+        for label in (
+            "View DAX expression",
+            "View lineage graph",
+            "Report measure details",
+        ):
+            self.assertIn(label, menu)
+
+    def test_analysis_report_measure_details_and_lineage(self) -> None:
+        """Detail dan lineage measure level report memakai report_id."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["totals"]["report_measures"] = 1
+        result["report_measures"] = [
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report A",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report A",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 2,
+                "format_string": "General Number",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            }
+        ]
+        self._render_analysis(page, result, "all")
+        details = {
+            "details": {
+                "kind": "report-measure",
+                "name": "Testing2",
+                "model_name": "Model Uji",
+                "report_name": "Report A",
+                "report_id": "r1",
+                "table_name": "Data Revenue",
+                "type": "Measure",
+                "data_type_str": "Double",
+                "format_string": "General Number",
+                "display_folder": "Data Revenue",
+                "is_hidden": False,
+                "status": "Used",
+                "reason": "Used at 2 points in this report.",
+                "uses": 2,
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "model_dependencies": [
+                    {
+                        "kind": "column",
+                        "object": "'Data Revenue'[Amount]",
+                        "detail": "",
+                        "blocking": False,
+                        "depth": 1,
+                        "target_kind": "column",
+                        "target_table": "Data Revenue",
+                        "target_name": "Amount",
+                    }
+                ],
+                "visual_dependencies": [
+                    {
+                        "report": "Report A",
+                        "page": "Overview",
+                        "visual": "Card",
+                        "type": "card",
+                        "detail": "Values",
+                        "hidden": False,
+                    }
+                ],
+                "page_level_filters_dependencies": [],
+                "report_level_filters_dependencies": [],
+                "unsupported": [],
+            }
+        }
+        detail_requests = []
+        page.route(
+            re.compile(r".*/api/analysis/details.*"),
+            lambda route: (
+                detail_requests.append(route.request.url)
+                or route.fulfill(json=details, status=200)
+            ),
+        )
+        page.evaluate(
+            """async () => {
+                const view = await import('/js/views/analysis.js');
+                const select = document.getElementById('modelSelect');
+                const option = document.createElement('option');
+                option.value = 'ds';
+                option.textContent = 'ds';
+                select.appendChild(option);
+                select.value = 'ds';
+                view.analysisOpenItemDetails({
+                    kind: 'report-measure',
+                    table: 'Report level measures',
+                    name: 'Testing2',
+                    report: 'r1'
+                }, 'properties');
+            }"""
+        )
+        page.wait_for_selector("#analysisItemDialog[open]")
+        self.assertEqual(
+            page.inner_text("#analysisItemTitle"), "Report measure details"
+        )
+        pane = page.inner_text("#analysisItemPane")
+        self.assertIn("Report A", pane)
+        self.assertIn("Data Revenue", pane)
+        self.assertIn("General Number", pane)
+        self.assertTrue(any("report_id=r1" in url for url in detail_requests))
+
+        page.click("#analysisItemTabs [data-item-tab='dependencies']")
+        dependencies = page.inner_text("#analysisItemPane")
+        self.assertIn("'Data Revenue'[Amount]", dependencies)
+
+        page.route(
+            re.compile(r".*/api/analysis/lineage.*"),
+            lambda route: route.fulfill(
+                json={
+                    "nodes": [],
+                    "edges": [],
+                    "artifacts": [],
+                    "groups": [],
+                    "outline": [],
+                },
+                status=200,
+            ),
+        )
+        with page.expect_request(
+            re.compile(r".*/api/analysis/lineage.*")
+        ) as lineage_request:
+            page.evaluate(
+                """async () => {
+                    const dialog = await import('/js/views/analysis-lineage-dialog.js');
+                    dialog.analysisLineageOpen({
+                        kind: 'report-measure',
+                        table: 'Report level measures',
+                        name: 'Testing2',
+                        report: 'r1'
+                    });
+                }"""
+            )
+        self.assertIn("report_id=r1", lineage_request.value.url)
+        self.assertIn(
+            "Report level measures[Testing2]",
+            page.inner_text("#analysisLineageSub"),
+        )
+
+    def test_analysis_report_results_shows_new_groups(self) -> None:
+        """Report results menampilkan report level measures dan custom visuals."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        result = self._analysis_fixture()
+        result["reports"] = [
+            {
+                "report_id": "r1",
+                "report_name": "Report Uji",
+                "workspace_id": "ws",
+                "report_source": "Service",
+                "status": "ok",
+                "container_count": 3,
+                "page_count": 1,
+            }
+        ]
+        result["totals"]["report_measures"] = 1
+        result["report_measures"] = [
+            {
+                "name": "Testing2",
+                "type": "measure",
+                "table": "Report level measures",
+                "source": "Report Uji",
+                "entity": "Data Revenue",
+                "report_id": "r1",
+                "report_name": "Report Uji",
+                "data_type": "Double",
+                "size": "0 B",
+                "status": "Used",
+                "uses": 1,
+                "format_string": "",
+                "has_error": None,
+                "display_folder": "Data Revenue",
+                "description": "",
+                "expression": "SUM('Data Revenue'[Amount])",
+                "children": [],
+            }
+        ]
+        detail = {
+            "pages": [],
+            "bookmarks": [],
+            "report_filters": [],
+            "report_measures": [
+                {
+                    "name": "Testing2",
+                    "entity": "Data Revenue",
+                    "report_id": "r1",
+                    "uses": 1,
+                    "visual_count": 1,
+                }
+            ],
+            "custom_visuals": [
+                {
+                    "guid": "sankeyGuid",
+                    "name": "Sankey Diagram by ChartExpo",
+                    "publisher": "ChartExpo",
+                    "certified": True,
+                    "source": "AppSource",
+                    "visual_count": 2,
+                }
+            ],
+        }
+        self._render_analysis(page, result, "report")
+        page.evaluate(
+            """async (detail) => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.reportDetail = { r1: detail };
+                state.analysisOpen = { 'report:r1': true };
+                view.analysisRender();
+            }""",
+            detail,
+        )
+        page.wait_for_timeout(200)
+
+        body = page.inner_text("#analyzeTable")
+        for label in ("Report level measures", "Custom visuals"):
+            self.assertIn(label, body)
+        self.assertNotIn("Testing2", body)
+        self.assertNotIn("Sankey Diagram by ChartExpo", body)
+
+        page.click('[data-analysis-toggle="report:r1:report-measures"]')
+        page.wait_for_timeout(100)
+        body = page.inner_text("#analyzeTable")
+        for label in ("Testing2", "Report level measure", "Data Revenue"):
+            self.assertIn(label, body)
+
+        page.click('[data-analysis-toggle="report:r1:custom-visuals"]')
+        page.wait_for_timeout(100)
+        body = page.inner_text("#analyzeTable")
+        for label in (
+            "Sankey Diagram by ChartExpo",
+            "AppSource Visual (Certified)",
+            "ChartExpo",
+        ):
+            self.assertIn(label, body)
+
+        page.evaluate(
+            """async () => {
+                const { state } = await import('/js/core/state.js');
+                state.analysisForceOpen = null;
+                state.analysisOpen = {};
+            }"""
+        )
+        page.fill("#searchAnalyze", "Testing2")
+        page.wait_for_timeout(300)
+        self.assertIn("Testing2", page.inner_text("#analyzeTable"))
+
+        row = page.locator("#analyzeTable tbody tr").filter(
+            has_text="Testing2"
+        ).first
+        self.assertEqual(row.locator(".row-menu-btn").count(), 1)
+        row.locator(".row-menu-btn").click()
+        page.wait_for_selector("#analysisMenu:not([hidden])")
+        menu = page.inner_text("#analysisMenu")
+        self.assertIn("Report measure details", menu)
+        self.assertIn("View lineage graph", menu)
 
     def test_analysis_export_follows_current_tab(self) -> None:
         """Tombol ekspor mengirim tab aktif dan memakai label per tab."""

@@ -84,6 +84,62 @@ class MeasureAnalysis:
 
 
 @dataclass
+class ReportMeasureAnalysis:
+    """Measure level report (PBIR reportExtensions) + pemakaian di report."""
+
+    name: str
+    entity: str
+    report_id: str
+    report_name: str
+    workspace_id: str
+    expression: str = ""
+    data_type: str = ""
+    format_string: str = ""
+    display_folder: str = ""
+    description: str = ""
+    is_hidden: bool = False
+    status: str = STATUS_UNUSED
+    reason: str = ""
+    report_records: list[dict[str, Any]] = field(default_factory=list)
+    model_refs: list[ModelReference] = field(default_factory=list)
+    dependencies: list[ModelReference] = field(default_factory=list)
+
+    @property
+    def table(self) -> str:
+        return "Report level measures"
+
+    @property
+    def measure(self) -> MeasureStat:
+        """Tampilan seragam dengan measure model (dipakai presenter/ekspor)."""
+        return MeasureStat(
+            table=self.table,
+            measure=self.name,
+            data_type=self.data_type,
+            format_string=self.format_string,
+            display_folder=self.display_folder or self.entity,
+            is_hidden=self.is_hidden,
+            expression=self.expression,
+            description=self.description,
+        )
+
+    @property
+    def counted_records(self) -> list[dict[str, Any]]:
+        return [row for row in self.report_records if is_counted_record(row)]
+
+    @property
+    def use_count(self) -> int:
+        return len(self.counted_records)
+
+    @property
+    def report_count(self) -> int:
+        return len({str(row.get("report_id") or "") for row in self.report_records})
+
+    @property
+    def size_bytes(self) -> int:
+        return 0
+
+
+@dataclass
 class FunctionAnalysis:
     """User-defined function DAX + pemanggil di model."""
 
@@ -216,6 +272,7 @@ class AnalysisResult:
     report_app: int = 0
     unresolved: list[dict[str, Any]] = field(default_factory=list)
     measures: list[MeasureAnalysis] = field(default_factory=list)
+    report_measures: list[ReportMeasureAnalysis] = field(default_factory=list)
     hierarchies: list[HierarchyAnalysis] = field(default_factory=list)
     functions: list[FunctionAnalysis] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
