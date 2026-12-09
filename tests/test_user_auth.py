@@ -8,7 +8,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.auth import EntraTokens, ServicePrincipal, UserSession, reset_user_session, user_session
+from core.auth import (
+    EntraTokens,
+    ServicePrincipal,
+    UserSession,
+    clear_token_cache,
+    reset_user_session,
+    token_cache_dir,
+    user_session,
+)
 from core.errors import ExtractionError
 from core.lineage_store import connect, initialize
 from core.report_catalog import catalog_reports, save_report_catalog
@@ -54,7 +62,7 @@ class UserSessionTests(unittest.TestCase):
         first = session.get("scope-a")
         second = session.get("scope-a")
         self.assertIs(first, second)
-        session.sign_out()
+        session.sign_out(clear_cache=False)
         self.assertFalse(session.signed_in)
 
     def test_not_signed_in_raises(self) -> None:
@@ -83,6 +91,61 @@ class UserSessionTests(unittest.TestCase):
         principal = ServicePrincipal.from_values("t", "c", "s")
         tokens = EntraTokens(principal)
         self.assertIsNone(tokens._user)
+
+
+class TokenCacheTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        reset_user_session()
+
+    def test_token_cache_dir_uses_localappdata_on_windows(self) -> None:
+        local = r"C:\Users\tester\AppData\Local"
+        with patch.dict("os.environ", {"LOCALAPPDATA": local}):
+            with patch("sys.platform", "win32"):
+                path = token_cache_dir()
+        self.assertEqual(path, Path(local) / ".IdentityService")
+
+    def test_clear_token_cache_removes_only_named_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            targets = [
+                root / "bi-tools.nocae",
+                root / "bi-tools.cae",
+                root / "bi-tools.nocae.lockfile",
+            ]
+            for path in targets:
+                path.write_text("x", encoding="utf-8")
+            keep = root / "other.nocae"
+            keep.write_text("x", encoding="utf-8")
+
+            removed = clear_token_cache("bi-tools", root)
+
+            self.assertEqual(len(removed), len(targets))
+            for path in targets:
+                self.assertFalse(path.exists(), path.name)
+            self.assertTrue(keep.exists())
+
+    def test_sign_out_clears_persistent_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cache = root / "bi-tools.nocae"
+            cache.write_text("x", encoding="utf-8")
+
+            session = UserSession()
+            with patch("core.auth.token_cache_dir", return_value=root):
+                session.sign_out()
+
+            self.assertFalse(cache.exists())
+
+    def test_reset_user_session_keeps_persistent_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cache = root / "bi-tools.nocae"
+            cache.write_text("x", encoding="utf-8")
+
+            with patch("core.auth.token_cache_dir", return_value=root):
+                reset_user_session()
+
+            self.assertTrue(cache.exists())
 
 
 class InteractiveConnectionTests(unittest.TestCase):
