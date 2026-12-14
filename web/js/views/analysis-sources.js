@@ -401,14 +401,18 @@ function renderSources() {
   var body = $("#tsBody");
   if (body) {
     body.innerHTML = rows.map(function (row) {
+      var source = row.source_table || "-";
+      var warnings = row.warnings || "-";
       return "<tr>" +
         "<td>" + escapeHtml(row.workspace || "-") + "</td>" +
         "<td>" + escapeHtml(row.semantic_model || "-") + "</td>" +
         "<td>" + escapeHtml(row.power_bi_table || "-") + "</td>" +
-        '<td class="mono">' + escapeHtml(row.source_table || "-") + "</td>" +
+        '<td class="mono" title="' + escapeHtml(source) + '">' +
+        escapeHtml(source) + "</td>" +
         "<td>" + escapeHtml(row.connector || "-") + "</td>" +
         "<td>" + escapeHtml(row.mode || "-") + "</td>" +
-        "<td>" + escapeHtml(row.warnings || "-") + "</td>" +
+        '<td title="' + escapeHtml(warnings) + '">' + escapeHtml(warnings) +
+        "</td>" +
         "</tr>";
     }).join("");
   }

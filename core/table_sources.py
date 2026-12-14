@@ -8,6 +8,7 @@ workbook model dan tab Table sources di halaman Analisa.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -15,6 +16,8 @@ from .m_lineage import build_lineage, build_lineage_resolver
 
 SHEET_NAME = "24_Table_Source_Mapping"
 REGISTRY_KINDS = {"Table", "M Query", "Expression"}
+PARAMETER_KINDS = {"M Parameter", "Parameter"}
+_META_SUFFIX = re.compile(r"\s+meta\s*\[[^\]]*\]\s*$", re.S)
 EXPORT_COLUMNS = {
     "workspace": "Workspace",
     "semantic_model": "Semantic model",
@@ -27,17 +30,31 @@ EXPORT_COLUMNS = {
 
 
 def _expression_registry(m_queries: Iterable[Mapping[str, Any]]) -> dict[str, str]:
-    """Peta nama query/ekspresi -> M untuk resolusi referensi ``#"Nama"``."""
+    """Peta nama query/ekspresi -> M untuk resolusi referensi ``#"Nama"``.
+
+    Parameter M ikut dipetakan agar tabel yang merangkai SQL dinamis
+    (``"FROM " & DECTable``) tetap terbaca nilai literalnya. Parameter hanya
+    dipakai sebagai cadangan sehingga tabel/shared query bernama sama menang.
+    """
     registry: dict[str, str] = {}
+    deferred: list[tuple[str, str]] = []
     for item in m_queries:
         if not isinstance(item, Mapping):
             continue
-        if str(item.get("kind") or "") not in REGISTRY_KINDS:
+        kind = str(item.get("kind") or "")
+        is_parameter = kind in PARAMETER_KINDS
+        if kind not in REGISTRY_KINDS and not is_parameter:
             continue
         name = str(item.get("name") or "").strip()
         expression = str(item.get("expression") or "").strip()
-        if name and expression:
+        if not name or not expression:
+            continue
+        if is_parameter:
+            deferred.append((name, _META_SUFFIX.sub("", expression).strip()))
+        else:
             registry.setdefault(name, expression)
+    for name, expression in deferred:
+        registry.setdefault(name, expression)
     return registry
 
 

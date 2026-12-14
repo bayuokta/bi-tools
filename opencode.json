@@ -1,0 +1,24 @@
+
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "astraprompt/Xiaomi/Mimo 2.6 Flash",
+  "provider": {
+    "astraprompt": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "AstraPrompt",
+      "options": {
+        "baseURL": "https://api-prompt.astra.id/v1",
+        "apiKey": "{env:ASTRAPROMPT_API_KEY}"
+      },
+      "models": {
+        "Xiaomi/Mimo 2.6 Flash": {
+          "name": "Xiaomi MiMo 2.6 Flash",
+          "limit": {
+            "context": 128000,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}

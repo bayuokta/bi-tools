@@ -107,6 +107,39 @@ class TableSourceRowsTests(unittest.TestCase):
         self.assertNotIn("secret", rows[0]["source_table"])
         self.assertNotIn("secret", rows[0]["warnings"])
 
+    def test_odbc_native_query_resolves_parameter_value(self):
+        rows = rows_from_m_queries(
+            [
+                {
+                    "name": "dsn",
+                    "kind": "M Parameter",
+                    "expression": '"AISO4W_Prodlike" meta [IsParameterQuery=true, '
+                    'Type="Text", IsParameterQueryRequired=true]',
+                },
+                {
+                    "name": "DECTable",
+                    "kind": "M Parameter",
+                    "expression": '"V_ZRBISMPMCDIDT00037_" meta [IsParameterQuery=true, '
+                    'Type="Text", IsParameterQueryRequired=true]',
+                },
+                {
+                    "name": "Data DEC",
+                    "kind": "Table",
+                    "source": "import",
+                    "expression": (
+                        'let Source = Odbc.Query("dsn=" & dsn, '
+                        '"\nSELECT\n    ""businessareacode"" AS ""BusinessAreaCode""\n'
+                        'FROM ""TSO_REJUVE""." & DECTable & "\n") in Source'
+                    ),
+                },
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0]["source_table"], "TSO_REJUVE.V_ZRBISMPMCDIDT00037_"
+        )
+        self.assertEqual(rows[0]["connector"], "odbc")
+
     def test_first_partition_wins_for_incremental_table(self):
         rows = rows_from_m_queries(
             [
