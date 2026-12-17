@@ -296,7 +296,7 @@ aplikasi interaktif tidak memanggil endpoint ini.
 | `/api/analysis` | POST | `lineage/export`, `lineage/image`, `dependencies/export`, `preview`, `raw-metadata`, `run`, `table-sources/run`, `table-sources/export`, `preferences`, `export` |
 | `/api/catalog` | GET | `status` |
 | `/api/catalog` | POST | `sync`, `scan` |
-| `/api/compare` | GET | `state` |
+| `/api/compare` | GET | `state`, `item` (detail + diff lazy satu item) |
 | `/api/compare` | POST | `run`, `export`, `script` |
 | `/api/files` | GET | `browse`, `outputs` |
 | `/api/files` | POST | `open` |

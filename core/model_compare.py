@@ -209,14 +209,43 @@ def _object_map(snapshot: Mapping[str, Any]) -> dict[tuple[str, str], dict[str, 
     return result
 
 
+def _empty_diff(source_text: str, target_text: str) -> dict[str, Any]:
+    """Diff kosong untuk item yang definisinya sama persis."""
+    source_lines = len(source_text.splitlines()) if source_text else 0
+    target_lines = len(target_text.splitlines()) if target_text else 0
+    return {
+        "rows": [],
+        "stats": {
+            "blocks": 0,
+            "added": 0,
+            "removed": 0,
+            "changed": 0,
+            "source_lines": source_lines,
+            "target_lines": target_lines,
+        },
+    }
+
+
+def item_diff(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Hitung diff baris satu item secara lazy dari definisinya."""
+    source_text = _normalized(str(item.get("source_definition") or ""))
+    target_text = _normalized(str(item.get("target_definition") or ""))
+    return _line_diff(source_text, target_text)
+
+
 def _item(
     object_type: str,
     key: str,
     source: Mapping[str, Any] | None,
     target: Mapping[str, Any] | None,
+    *,
+    include_diff: bool = True,
 ) -> dict[str, Any]:
     source_text = _normalized(str((source or {}).get("definition") or ""))
     target_text = _normalized(str((target or {}).get("definition") or ""))
+    if source_text == target_text:
+        # String immutable: satu salinan dipakai kedua sisi untuk item same.
+        target_text = source_text
     if source is not None and target is not None:
         status = STATUS_SAME if source_text == target_text else STATUS_DIFFERENT
     elif source is not None:
@@ -230,7 +259,7 @@ def _item(
         STATUS_TARGET_ONLY: ACTION_DELETE,
     }[status]
     current = source or target or {}
-    return {
+    item: dict[str, Any] = {
         "id": object_type.casefold().replace(" ", "-") + ":" + key.casefold(),
         "type": object_type,
         "key": key,
@@ -242,17 +271,29 @@ def _item(
         "action": action,
         "source_definition": source_text,
         "target_definition": target_text,
-        "diff": _line_diff(source_text, target_text),
         "properties": [],
     }
+    if include_diff:
+        if status == STATUS_SAME:
+            item["diff"] = _empty_diff(source_text, target_text)
+        else:
+            item["diff"] = _line_diff(source_text, target_text)
+    return item
 
 
 def compare_snapshots(
     source: Mapping[str, Any],
     target: Mapping[str, Any],
     options: Mapping[str, Any] | None = None,
+    *,
+    include_diff: bool = True,
 ) -> dict[str, Any]:
-    """Bandingkan dua snapshot TOM dan kembalikan item + statistik."""
+    """Bandingkan dua snapshot TOM dan kembalikan item + statistik.
+
+    ``include_diff=False`` melewati pembuatan diff semua item; diff dapat
+    dihitung on-demand lewat :func:`item_diff` (dipakai jalur web agar payload
+    job/SSE tetap ringan).
+    """
     settings = normalize_options(options)
     source_objects = _object_map(source)
     target_objects = _object_map(target)
@@ -268,7 +309,15 @@ def compare_snapshots(
         right = target_objects.get((object_type, key))
         display_type = str((left or right or {}).get("type") or object_type)
         display_key = str((left or right or {}).get("key") or key)
-        items.append(_item(display_type, display_key, left, right))
+        items.append(
+            _item(
+                display_type,
+                display_key,
+                left,
+                right,
+                include_diff=include_diff,
+            )
+        )
 
     items.sort(
         key=lambda item: (

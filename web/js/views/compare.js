@@ -52,6 +52,12 @@ var STATUS_CLASSES = {
   target_only: "is-target"
 };
 var diffScrollLock = false;
+var compareDetailCache = {};
+var compareDetailOrder = [];
+var compareDetailError = {};
+var compareDetailLoading = "";
+var compareDetailGeneration = 0;
+var MAX_COMPARE_DETAIL_CACHE = 3;
 
 var TYPE_ICONS = {
   Table: icon("table", "", 1.6),
@@ -378,6 +384,7 @@ function validateCompareForm(payload) {
 }
 
 export function applyCompareResult(result) {
+  clearCompareDetailCache();
   state.compare = result || null;
   state.compareReady = Boolean(result);
   state.compareValidated = false;
@@ -406,6 +413,7 @@ export function runCompare() {
   state.compareReady = false;
   state.compareValidated = false;
   state.compare = null;
+  clearCompareDetailCache();
   $("#runCompare").disabled = true;
   $("#compareRun").hidden = false;
   $("#compareBar").style.width = "0%";
@@ -629,6 +637,52 @@ function renderDiffLine(line, row, side, language, blockStart, blockEnd) {
     '<span class="lt">' + content + "</span></div>";
 }
 
+function clearCompareDetailCache() {
+  compareDetailGeneration += 1;
+  compareDetailCache = {};
+  compareDetailOrder = [];
+  compareDetailError = {};
+  compareDetailLoading = "";
+}
+
+function cacheCompareDetail(id, detail) {
+  if (!id || !detail) return;
+  if (!Object.prototype.hasOwnProperty.call(compareDetailCache, id)) {
+    compareDetailOrder.push(id);
+  }
+  compareDetailCache[id] = detail;
+  delete compareDetailError[id];
+  while (compareDetailOrder.length > MAX_COMPARE_DETAIL_CACHE) {
+    var stale = compareDetailOrder.shift();
+    if (stale !== id) delete compareDetailCache[stale];
+  }
+}
+
+function fetchCompareDetail(id) {
+  if (!id || !apiReady()) return;
+  if (compareDetailCache[id] || compareDetailError[id] ||
+      compareDetailLoading === id) return;
+  compareDetailLoading = id;
+  var generation = compareDetailGeneration;
+  api().get("/api/compare/item?id=" + encodeURIComponent(id)).then(function (detail) {
+    if (generation !== compareDetailGeneration) return;
+    if (compareDetailLoading === id) compareDetailLoading = "";
+    cacheCompareDetail(id, detail);
+    if (state.compareActive === id) renderCompareDiff();
+  }).catch(function (error) {
+    if (generation !== compareDetailGeneration) return;
+    if (compareDetailLoading === id) compareDetailLoading = "";
+    compareDetailError[id] = error && error.message ? error.message : String(error);
+    addLog("Compare detail failed: " + compareDetailError[id], "error", "UI");
+    if (state.compareActive === id) renderCompareDiff();
+  });
+}
+
+function renderDiffMessage(element, message) {
+  $(element).innerHTML = '<div class="diff-line"><span class="lt">' +
+    escapeHtml(message) + "</span></div>";
+}
+
 function renderDiffPane(element, meta, rows, side, language) {
   var lines = rows.map(function (row) { return row[side]; }).filter(Boolean);
   var changed = rows.filter(function (row) {
@@ -661,7 +715,24 @@ function renderCompareDiff() {
   }
   panel.hidden = false;
   $("#cmpDiffName").textContent = item.name;
-  var diff = item.diff || { rows: [], stats: {} };
+  var detail = compareDetailCache[item.id];
+  if (!detail) {
+    var error = compareDetailError[item.id];
+    renderDiffMessage(
+      "#cmpDiffSource",
+      error ? "Could not load definitions: " + error : "Loading definitions..."
+    );
+    renderDiffMessage(
+      "#cmpDiffTarget",
+      error ? "Could not load definitions." : "Loading definitions..."
+    );
+    $("#cmpDiffSourceMeta").textContent = "-";
+    $("#cmpDiffTargetMeta").textContent = "-";
+    $("#cmpDiffSummary").textContent = "";
+    if (!error) fetchCompareDetail(item.id);
+    return;
+  }
+  var diff = detail.diff || { rows: [], stats: {} };
   var rows = diff.rows || [];
   var language = compareLanguage(state.compare && state.compare.options);
   renderDiffPane("#cmpDiffSource", "#cmpDiffSourceMeta", rows, "source", language);
@@ -702,6 +773,7 @@ export function renderCompare() {
 
 export function selectCompareRow(id) {
   state.compareActive = id;
+  delete compareDetailError[id];
   $$("#compareBody tr").forEach(function (row) {
     row.classList.toggle("is-current", row.getAttribute("data-id") === id);
   });

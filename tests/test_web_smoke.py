@@ -746,6 +746,94 @@ class WebSmokeTests(unittest.TestCase):
             page.evaluate("() => document.getElementById('cmpSourceModelReload').disabled")
         )
 
+    def test_compare_diff_loads_lazily_on_selection(self) -> None:
+        """Hasil compare ringan; diff diambil dari endpoint item saat dipilih."""
+
+        page = self.open_page()
+        calls = {"detail": 0}
+
+        def detail_payload(route) -> None:
+            calls["detail"] += 1
+            route.fulfill(
+                json={
+                    "id": "measure:sales|total",
+                    "type": "Measure",
+                    "key": "Sales|Total",
+                    "name": "Total",
+                    "source_name": "Total",
+                    "target_name": "Total",
+                    "parent": "Sales",
+                    "status": "different",
+                    "action": "Update",
+                    "source_definition": "measure Total = 1",
+                    "target_definition": "measure Total = 2",
+                    "diff": {
+                        "rows": [
+                            {
+                                "kind": "replace",
+                                "block": 1,
+                                "source": {"number": 1, "text": "measure Total = 1"},
+                                "target": {"number": 1, "text": "measure Total = 2"},
+                            }
+                        ],
+                        "stats": {
+                            "blocks": 1,
+                            "added": 0,
+                            "removed": 0,
+                            "changed": 1,
+                            "source_lines": 1,
+                            "target_lines": 1,
+                        },
+                    },
+                },
+                status=200,
+            )
+
+        page.route(re.compile(r".*/api/compare/state.*"), lambda route: route.fulfill(
+            json={
+                "database": "",
+                "hint": "",
+                "workspaces": [],
+                "instances": [],
+                "instance_hint": "",
+            },
+            status=200,
+        ))
+        page.route(re.compile(r".*/api/compare/item.*"), detail_payload)
+        self.show_view(page, "compare")
+        page.evaluate(
+            """async () => {
+              const view = await import('/js/views/compare.js');
+              view.applyCompareResult({
+                options: {},
+                items: [{
+                  id: 'measure:sales|total',
+                  type: 'Measure',
+                  key: 'Sales|Total',
+                  name: 'Total',
+                  source_name: 'Total',
+                  target_name: 'Total',
+                  parent: 'Sales',
+                  status: 'different',
+                  action: 'Update'
+                }],
+                warnings: [],
+                stats: {total: 1, same: 0, different: 1, source_only: 0, target_only: 0},
+                generated_at: '2026-12-17 10:00:00',
+                source: {label: 'Source'},
+                target: {label: 'Target'},
+                read_only: true
+              });
+            }"""
+        )
+        page.wait_for_function(
+            "() => document.getElementById('cmpDiffSource').textContent"
+            ".indexOf('measure Total = 1') >= 0"
+        )
+        self.assertEqual(calls["detail"], 1)
+        self.assertIn("measure Total = 1", page.inner_text("#cmpDiffSource"))
+        self.assertIn("measure Total = 2", page.inner_text("#cmpDiffTarget"))
+
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""
 

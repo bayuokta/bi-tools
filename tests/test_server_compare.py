@@ -7,6 +7,7 @@ import time
 import unittest
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 warnings.filterwarnings(
@@ -15,6 +16,7 @@ warnings.filterwarnings(
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from core.errors import ExtractionError  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.presenters import compare as presenter  # noqa: E402
 from server.settings_store import SettingsStore  # noqa: E402
@@ -109,6 +111,76 @@ class CompareEndpointTests(unittest.TestCase):
         ):
             response = self.client.post("/api/compare/export")
         self.assertEqual(response.status_code, 400)
+
+    def test_item_detail_endpoint_delegates(self) -> None:
+        detail = {"id": "measure:sales|total", "diff": {"rows": []}}
+        with patch.object(presenter, "item_detail", return_value=detail) as mock:
+            response = self.client.get(
+                "/api/compare/item", params={"id": "measure:sales|total"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), detail)
+        mock.assert_called_once_with("measure:sales|total")
+
+    def test_item_detail_endpoint_rejects_unknown(self) -> None:
+        with patch.object(
+            presenter, "item_detail", side_effect=ExtractionError("not found")
+        ):
+            response = self.client.get(
+                "/api/compare/item", params={"id": "missing"}
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("not found", response.json()["detail"])
+
+    def test_run_job_returns_light_result_and_detail_is_lazy(self) -> None:
+        source = {
+            "objects": [
+                {
+                    "type": "Measure",
+                    "key": "Sales|Total",
+                    "name": "Total",
+                    "parent": "Sales",
+                    "definition": "measure Total = SUM(Sales[Amount])",
+                }
+            ]
+        }
+        target = {
+            "objects": [
+                {
+                    "type": "Measure",
+                    "key": "Sales|Total",
+                    "name": "Total",
+                    "parent": "Sales",
+                    "definition": "measure Total = SUM(Sales[Value])",
+                }
+            ]
+        }
+        self.addCleanup(presenter._LAST_RESULT.clear)
+        with patch.object(
+            presenter,
+            "_read_side",
+            side_effect=[(source, "Source"), (target, "Target")],
+        ):
+            result = presenter.run_job(
+                self.store,
+                payload(),
+                lambda _message: None,
+                SimpleNamespace(is_set=lambda: False),
+            )
+        self.assertTrue(result["read_only"])
+        self.assertEqual(len(result["items"]), 1)
+        light = result["items"][0]
+        self.assertEqual(light["status"], "different")
+        self.assertNotIn("source_definition", light)
+        self.assertNotIn("target_definition", light)
+        self.assertNotIn("diff", light)
+        detail = presenter.item_detail(light["id"])
+        self.assertIn("source_definition", detail)
+        self.assertIn("target_definition", detail)
+        self.assertTrue(detail["diff"]["rows"])
+        self.assertIn("Sales[Amount]", detail["source_definition"])
+        with self.assertRaises(ExtractionError):
+            presenter.item_detail("missing")
 
     def test_export_delegates(self) -> None:
         with patch.object(
