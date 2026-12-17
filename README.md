@@ -384,6 +384,14 @@ python analyze_semantic_model.py --workspace-id <ws> --dataset-id <ds> --refresh
 
 Nama workspace/dataset diambil dari katalog SQLite (`data\bi_tools.db`); `--workspace-name`/`--dataset-name` hanya perlu bila katalog belum pernah disinkronkan. Daftar report lintas workspace dibaca dari `report_catalog` di katalog tersebut (bukan Admin API), jadi arahkan `--database` ke snapshot hasil sync bila ingin cakupan penuh. Hasil ditulis ke `Analisa_Semantic_Model_<nama>_<id8>.xlsx` (`--out` untuk path lain).
 
+Peta tabel Power BI ke tabel sumber M untuk satu atau banyak model:
+
+```powershell
+bi-tools-cli table-sources --workspace-id <ws> --dataset-id <ds>
+bi-tools-cli table-sources --workspace-id <ws> --dataset-id <ds1> --dataset-id <ds2> --out outputs\mapping.xlsx
+bi-tools-cli table-sources --workspace-id <ws> --all-datasets --json
+```
+
 Partisi semantic model (inventaris read-only + refresh lewat XMLA):
 
 ```powershell
@@ -578,6 +586,13 @@ Halaman **Table sources** (sidebar setelah Model analysis) memetakan tabel Power
 - **Search items** memfilter hasil; **Export table sources** menulis `Table_Source_Mapping_<timestamp>.xlsx` hanya di dalam folder `outputs\`.
 - Label sumber memakai registry yang sama dengan sheet `24_Table_Source_Mapping` dan `02_Tables`; report PBIR-Legacy/ODBC SQL dinamis mengikuti parser M yang ada.
 - Endpoint: `GET /api/table-sources/state`, `GET /api/table-sources/workspaces/{id}/datasets`, `POST /api/table-sources/run`, `POST /api/table-sources/export`.
+- CLI (`bi-tools-cli table-sources`) memakai service principal dari environment (`.env`/`--env-file`) dan engine core yang sama:
+  ```powershell
+  bi-tools-cli table-sources --workspace-id <ws> --dataset-id <ds>
+  bi-tools-cli table-sources --workspace-id <ws> --dataset-id <ds1> --dataset-id <ds2> --out outputs\mapping.xlsx
+  bi-tools-cli table-sources --workspace-id <ws> --all-datasets --json
+  ```
+  Opsi: `--workspace-name`/`--dataset-name` (bila katalog SQLite belum memuat nama), `--db`, `--env-file`, `--out`, `--json`. `--all-datasets` memakai REST member (`datasets_in_group`) dan dibatasi 100 model. Exit code `0` sukses, `1` jika ada model gagal (workbook parsial tetap ditulis bila ada baris), `2` untuk input/kredensial error.
 
 ## Analisa Semantic Model
 

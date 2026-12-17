@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -12,17 +11,15 @@ from core.errors import ExtractionError
 from core.lineage_store import close_quietly, connect, workspace_by_id
 from core.paths import outputs_dir
 from core.requests import normalize_guid
-from core.table_sources import rows_from_analysis, write_table_sources
-from core.usage_service import analyze_dataset, resolve_names
-from core.usage_store import initialize as initialize_usage
-from core.xmla_client import XmlaError, workspace_endpoint
+from core.table_sources import write_table_sources
+from core.table_sources_service import prepare_targets, run_prepared_targets
+from core.xmla_client import workspace_endpoint
 
 from ..shared_db import active_database_path
 from ..settings_store import SettingsStore
 from . import metadata as metadata_presenter
 from .service_picker import workspace_picklist
 
-MAX_TABLE_SOURCE_TARGETS = 100
 _TABLE_SOURCE_LOCK = threading.RLock()
 _TABLE_SOURCE_ROWS: list[dict[str, Any]] = []
 
@@ -84,8 +81,6 @@ def _table_source_targets(
         dataset_id = str(dataset_id or "").strip()
         if not workspace_id or not dataset_id:
             return
-        workspace_id = normalize_guid(workspace_id, "Workspace ID")
-        dataset_id = normalize_guid(dataset_id, "Semantic model ID")
         targets.append(
             {
                 "workspace_id": workspace_id,
@@ -146,34 +141,7 @@ def _table_source_targets(
                     endpoint,
                 )
 
-    deduped: list[dict[str, str]] = []
-    seen: set[tuple[str, str]] = set()
-    for item in targets:
-        key = (item["workspace_id"].casefold(), item["dataset_id"].casefold())
-        if key in seen:
-            continue
-        seen.add(key)
-        if not item["workspace_name"] or not item["dataset_name"]:
-            try:
-                name, model = resolve_names(
-                    database, item["workspace_id"], item["dataset_id"]
-                )
-            except ExtractionError as exc:
-                raise ExtractionError(
-                    f"Cannot resolve workspace/semantic model names for "
-                    f"{item['workspace_id']}/{item['dataset_id']}: {exc}"
-                ) from exc
-            item["workspace_name"] = item["workspace_name"] or name
-            item["dataset_name"] = item["dataset_name"] or model
-        deduped.append(item)
-    if not deduped:
-        raise ExtractionError("Choose at least one workspace and semantic model.")
-    if len(deduped) > MAX_TABLE_SOURCE_TARGETS:
-        raise ExtractionError(
-            f"Too many semantic models selected ({len(deduped)}). "
-            f"The limit is {MAX_TABLE_SOURCE_TARGETS} per run."
-        )
-    return deduped
+    return prepare_targets(targets, database=database)
 
 
 def run_table_sources_job(
@@ -186,77 +154,32 @@ def run_table_sources_job(
     database = active_database_path(store)
     with _TABLE_SOURCE_LOCK:
         _TABLE_SOURCE_ROWS.clear()
-    session_conn = sqlite3.connect(":memory:", check_same_thread=False)
-    session_conn.row_factory = sqlite3.Row
-    initialize_usage(session_conn)
-    rows: list[dict[str, Any]] = []
-    failures: list[dict[str, str]] = []
     user_mode = bool(getattr(principal, "is_user", False))
-    try:
-        for index, target in enumerate(targets, start=1):
-            if cancel.is_set():
-                log("Table source mapping cancelled.")
-                break
-            workspace_name = target["workspace_name"]
-            dataset_name = target["dataset_name"]
-            log(f"[{index}/{len(targets)}] {workspace_name} / {dataset_name}")
-            endpoint = target.get("endpoint") or workspace_endpoint(
-                principal.tenant_id or "myorg", workspace_name
-            )
 
-            def client_factory(
-                endpoint: str = endpoint, catalog: str = dataset_name
-            ) -> Any:
-                from core.xmla_worker_client import get_workspace_worker_client
+    def client_factory(target: Mapping[str, Any]) -> Any:
+        from core.xmla_worker_client import get_workspace_worker_client
 
-                return get_workspace_worker_client(endpoint, catalog, log=log)
-
-            try:
-                result = analyze_dataset(
-                    workspace_id=target["workspace_id"],
-                    workspace_name=workspace_name,
-                    dataset_id=target["dataset_id"],
-                    dataset_name=dataset_name,
-                    principal=principal,
-                    database=database,
-                    include_reports=False,
-                    session=session_conn,
-                    log=log,
-                    should_stop=cancel.is_set,
-                    client_factory=client_factory if user_mode else None,
-                )
-            except (ExtractionError, XmlaError) as exc:
-                log(f"Failed: {dataset_name}: {exc}")
-                failures.append(
-                    {
-                        "workspace_id": target["workspace_id"],
-                        "workspace_name": workspace_name,
-                        "dataset_id": target["dataset_id"],
-                        "dataset_name": dataset_name,
-                        "message": str(exc),
-                    }
-                )
-                continue
-            mapped = rows_from_analysis(result)
-            log(f"Tables mapped: {len(mapped)}")
-            rows.extend(mapped)
-    finally:
-        session_conn.close()
-    rows.sort(
-        key=lambda row: (
-            str(row.get("workspace") or "").casefold(),
-            str(row.get("semantic_model") or "").casefold(),
-            str(row.get("power_bi_table") or "").casefold(),
+        endpoint = str(target.get("endpoint") or "").strip() or workspace_endpoint(
+            principal.tenant_id or "myorg",
+            str(target.get("workspace_name") or ""),
         )
+        return get_workspace_worker_client(
+            endpoint,
+            str(target.get("dataset_name") or ""),
+            log=log,
+        )
+
+    result = run_prepared_targets(
+        targets,
+        principal=principal,
+        database=database,
+        log=log,
+        cancel=cancel,
+        client_factory=client_factory if user_mode else None,
     )
     with _TABLE_SOURCE_LOCK:
-        _TABLE_SOURCE_ROWS[:] = rows
-    return {
-        "rows": rows,
-        "failures": failures,
-        "targets": len(targets),
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-    }
+        _TABLE_SOURCE_ROWS[:] = result["rows"]
+    return result
 
 
 def export_table_sources(

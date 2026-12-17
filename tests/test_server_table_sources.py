@@ -74,8 +74,9 @@ class TableSourcesPresenterTests(unittest.TestCase):
 
     def test_run_table_sources_job_maps_rows(self) -> None:
         cancel = SimpleNamespace(is_set=lambda: False)
-        with patch.object(
-            presenter, "analyze_dataset", return_value=table_source_result()
+        with patch(
+            "core.table_sources_service.analyze_dataset",
+            return_value=table_source_result(),
         ) as analyze:
             data = presenter.run_table_sources_job(
                 self.store,
@@ -111,9 +112,8 @@ class TableSourcesPresenterTests(unittest.TestCase):
             }
             for index in (1, 2)
         ]
-        with patch.object(
-            presenter,
-            "analyze_dataset",
+        with patch(
+            "core.table_sources_service.analyze_dataset",
             side_effect=[XmlaError("database does not exist"), table_source_result()],
         ):
             data = presenter.run_table_sources_job(
@@ -128,8 +128,9 @@ class TableSourcesPresenterTests(unittest.TestCase):
         self.assertIn("does not exist", data["failures"][0]["message"])
 
     def test_export_table_sources_writes_xlsx(self) -> None:
-        with patch.object(
-            presenter, "analyze_dataset", return_value=table_source_result()
+        with patch(
+            "core.table_sources_service.analyze_dataset",
+            return_value=table_source_result(),
         ):
             presenter.run_table_sources_job(
                 self.store,
@@ -156,8 +157,9 @@ class TableSourcesPresenterTests(unittest.TestCase):
         self.assertTrue(data["path"].endswith("mapping.xlsx"))
 
     def test_export_table_sources_rejects_path_outside_outputs(self) -> None:
-        with patch.object(
-            presenter, "analyze_dataset", return_value=table_source_result()
+        with patch(
+            "core.table_sources_service.analyze_dataset",
+            return_value=table_source_result(),
         ):
             presenter.run_table_sources_job(
                 self.store,
