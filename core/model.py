@@ -36,7 +36,13 @@ from .metadata_common import (
     write_sheet,
 )
 from .pbix import ROOT, display_path, extract_pbix_definition
-from .xmla_client import XmlaError, label, open_client
+from .table_sources import (
+    rows_from_tables,
+    source_table_label,
+    table_source_registry,
+    warnings_text,
+)
+from .xmla_client import XmlaError, label, open_client, parse_workspace_endpoint
 
 DEFAULT_OUT = ROOT / "Semantic_Model_Metadata.xlsx"
 
@@ -557,15 +563,18 @@ def build_tables(model: LiveModel) -> list[dict[str, Any]]:
         if is_calculated_table or is_calculation_group:
             source_table = "calculated"
             source_origin = "calculated"
+            source_warnings = ""
         else:
             result = build_lineage(queries.get(table_id, ""), resolver=resolver)
-            source_table = _source_table_label(result)
+            source_table = source_table_label(result)
             source_origin = str(result.origin or "")
+            source_warnings = warnings_text(result)
         rows.append(
             {
                 "table": table["Name"],
                 "source_table": source_table,
                 "source_origin": source_origin,
+                "source_warnings": source_warnings,
                 "table_id": table_id,
                 "is_hidden": bool(table.get("IsHidden")),
                 "storage_mode": ", ".join(sorted(mode for mode in modes if mode)),
@@ -612,35 +621,12 @@ def _partition_queries(model: LiveModel) -> dict[int, str]:
 def _table_source_registry(
     model: LiveModel, queries: dict[int, str]
 ) -> dict[str, str]:
-    """Peta nama tabel/shared expression -> ekspresi M untuk resolusi referensi."""
-    registry: dict[str, str] = {}
-    for table_id, query in queries.items():
-        name = model.table_name.get(table_id, "")
-        if name and query:
-            registry[name] = query
-    for row in build_expressions(model):
-        if str(row.get("kind") or "") != "Expression":
-            continue
-        name = str(row.get("name") or "")
-        expression = str(row.get("expression") or "")
-        if name and expression:
-            registry.setdefault(name, expression)
-    return registry
-
-
-def _source_table_label(result: Any) -> str:
-    """Label sumber tabel; berkas memakai ``file[sheet]`` agar tidak ambigu."""
-    label = str(getattr(result, "source_object", "") or "")
-    if not label:
-        return ""
-    origin = str(getattr(result, "origin", "") or "")
-    source_path = list(getattr(result, "source_path", []) or [])
-    connection_path = list(getattr(result, "connection_path", []) or [])
-    if origin == "file" and source_path and connection_path:
-        file_name = str(connection_path[-1] or "")
-        if file_name and file_name != label:
-            return f"{file_name}[{label}]"
-    return label
+    """Peta nama tabel/shared expression/parameter -> ekspresi M."""
+    table_queries = [
+        (model.table_name.get(table_id, ""), query)
+        for table_id, query in queries.items()
+    ]
+    return table_source_registry(table_queries, build_expressions(model))
 
 
 def build_columns(model: LiveModel) -> tuple[list[dict[str, Any]], int, list[dict[str, Any]]]:
@@ -1609,6 +1595,11 @@ def _readme_rows(
             "Peringatan lineage M: rename dinamis, rename kolom yang tidak ada, konflik nama, "
             "atau kolom yang tidak bisa dipastikan asalnya.",
         ),
+        (
+            "24_Table_Source_Mapping",
+            "Peta tabel Power BI ke tabel sumber hasil parsing query M: semantic model, "
+            "tabel Power BI, source table (objek asli), connector, dan mode partisi.",
+        ),
         ("Catatan DAX/M", "Teks DAX & M disimpan utuh dalam satu sel. Lihat lewat formula bar."),
         ("Catatan usage", "direct_visual_usage = jumlah visual yang memakai objek langsung, bukan pemakaian di measure lain."),
         ("Catatan enum", "Nilai enum diterjemahkan memakai enum resmi Microsoft.AnalysisServices.Tabular."),
@@ -1721,12 +1712,17 @@ def run_model(
         server_version = model.server_version
         catalog_info = dict(model.catalog_info)
         notes = list(model.notes)
+        parsed_workspace = parse_workspace_endpoint(endpoint)
+        workspace_name = parsed_workspace.name if parsed_workspace else ""
 
         tables = build_tables(model)
         columns, internal_columns, lineage_warning_rows = build_columns(model)
         measures = build_measures(model)
         partitions = build_partitions(model)
         expressions = build_expressions(model)
+        table_sources = rows_from_tables(
+            tables, semantic_model=catalog, workspace=workspace_name
+        )
         relationships = build_relationships(model)
         roles, ols_count = build_roles(model)
         query_groups = build_query_groups(model)
@@ -2215,6 +2211,30 @@ def run_model(
                 ["step", "column", "status", "detail"],
             ),
             {"step": 30, "column": 42, "status": 20, "detail": 90},
+        ),
+        (
+            "24_Table_Source_Mapping",
+            frame(
+                table_sources,
+                [
+                    "workspace",
+                    "semantic_model",
+                    "power_bi_table",
+                    "source_table",
+                    "connector",
+                    "mode",
+                    "warnings",
+                ],
+            ),
+            {
+                "workspace": 24,
+                "semantic_model": 32,
+                "power_bi_table": 40,
+                "source_table": 48,
+                "connector": 20,
+                "mode": 16,
+                "warnings": 70,
+            },
         ),
     ]
 

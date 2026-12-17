@@ -72,6 +72,7 @@ export const state = {
   tsdRlsLoading: false,
   tsdRlsManual: false,
   analysis: null,
+  tableSources: null,
   compare: null,
   compareState: null,
   compareLoaded: false,

@@ -61,6 +61,19 @@ class _Session:
             except Exception:  # noqa: BLE001
                 pass
 
+    def change_catalog(self, catalog: str) -> dict[str, Any]:
+        """Pindah catalog pada koneksi yang sama tanpa login ulang."""
+        name = str(catalog or "").strip()
+        if self.connection is None:
+            raise RuntimeError("The XMLA connection is not open yet.")
+        if not name:
+            raise ValueError("Catalog is required.")
+        if name == self.catalog:
+            return {"catalog": self.catalog}
+        self.connection.ChangeDatabase(name)
+        self.catalog = name
+        return {"catalog": self.catalog}
+
     def query(self, sql: str, timeout: int | None = None) -> list[dict[str, Any]]:
         if self.connection is None or self.command_cls is None:
             raise RuntimeError("The XMLA connection is not open yet.")
@@ -119,6 +132,13 @@ def _handle(session: _Session, request: dict[str, Any], root: tk.Tk) -> None:
                 raise ValueError(f"Invalid DMV name: {name}")
             rows = session.query(f"SELECT * FROM $SYSTEM.{name}")
             _respond({"ok": True, "rows": rows})
+        elif op == "change_catalog":
+            _respond(
+                {
+                    "ok": True,
+                    **session.change_catalog(str(request.get("catalog") or "")),
+                }
+            )
         elif op == "ping":
             _respond({"ok": True})
         elif op == "close":

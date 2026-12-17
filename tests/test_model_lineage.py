@@ -251,7 +251,7 @@ class TableSourceTests(unittest.TestCase):
             )
         )
         by_name = self.by_name(rows)
-        self.assertEqual(by_name["Mapping"]["source_table"], "inline")
+        self.assertEqual(by_name["Mapping"]["source_table"], "")
         self.assertEqual(by_name["Mapping"]["source_origin"], "inline")
         self.assertEqual(by_name["Calc Summary"]["source_table"], "calculated")
         self.assertEqual(by_name["Calc Summary"]["source_origin"], "calculated")

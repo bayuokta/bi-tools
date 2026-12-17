@@ -315,7 +315,7 @@ def analyze_dataset(
         f"Auth: {type(principal).__name__}; "
         f"interactive_xmla={interactive}"
     )
-    log("XMLA: opening the semantic model connection.")
+    log("XMLA: connecting to the semantic model.")
 
     if client_factory is not None:
         client = client_factory()

@@ -461,7 +461,7 @@ class CaptureRequest:
 # ---------------------------------------------------------------------------
 # Analisa Semantic Model
 # ---------------------------------------------------------------------------
-def _guid(value: str, label: str) -> str:
+def normalize_guid(value: str, label: str) -> str:
     """Normalisasi GUID; nilai kosong/asing ditolak dengan pesan yang jelas."""
     text = str(value or "").strip()
     if not text:
@@ -471,6 +471,10 @@ def _guid(value: str, label: str) -> str:
     except ValueError as exc:
         raise ExtractionError(f"{label} is not a valid GUID: {text}.") from exc
     return str(parsed)
+
+
+def _guid(value: str, label: str) -> str:
+    return normalize_guid(value, label)
 
 
 @dataclass(frozen=True)
