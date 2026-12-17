@@ -293,7 +293,7 @@ aplikasi interaktif tidak memanggil endpoint ini.
 | Prefix | Method | Endpoint |
 |---|---|---|
 | `/api/analysis` | GET | `state`, `workspaces/{id}/datasets`, `snapshot`, `report-detail`, `lineage`, `details` |
-| `/api/analysis` | POST | `lineage/export`, `lineage/image`, `dependencies/export`, `preview`, `raw-metadata`, `run`, `preferences`, `export` |
+| `/api/analysis` | POST | `lineage/export`, `lineage/image`, `dependencies/export`, `preview`, `raw-metadata`, `run`, `table-sources/run`, `table-sources/export`, `preferences`, `export` |
 | `/api/catalog` | GET | `status` |
 | `/api/catalog` | POST | `sync`, `scan` |
 | `/api/compare` | GET | `state` |

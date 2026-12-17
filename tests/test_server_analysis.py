@@ -1416,10 +1416,45 @@ class AnalysisPresenterTests(unittest.TestCase):
                 SimpleNamespace(is_set=lambda: False),
             )
         target = self.root / "mapping.xlsx"
-        data = presenter.export_table_sources(self.store, {"output": str(target)})
+        with patch.object(presenter, "outputs_dir", return_value=self.root):
+            data = presenter.export_table_sources(
+                self.store, {"output": str(target)}
+            )
         self.assertTrue(target.exists())
         self.assertEqual(data["rows"], 1)
         self.assertTrue(data["path"].endswith("mapping.xlsx"))
+
+    def test_export_table_sources_rejects_path_outside_outputs(self) -> None:
+        with patch.object(
+            presenter, "analyze_dataset", return_value=table_source_result()
+        ):
+            presenter.run_table_sources_job(
+                self.store,
+                {
+                    "targets": [
+                        {
+                            "workspace_id": WORKSPACE,
+                            "workspace_name": "Workspace",
+                            "dataset_id": DATASET,
+                            "dataset_name": "Model",
+                        }
+                    ]
+                },
+                lambda _message: None,
+                SimpleNamespace(is_set=lambda: False),
+            )
+        outside = self.root.parent / "outside.xlsx"
+        with patch.object(presenter, "outputs_dir", return_value=self.root):
+            with self.assertRaises(ExtractionError) as caught:
+                presenter.export_table_sources(
+                    self.store, {"output": str(outside)}
+                )
+        self.assertIn("outputs folder", str(caught.exception))
+        with patch.object(presenter, "outputs_dir", return_value=self.root):
+            with self.assertRaises(ExtractionError):
+                presenter.export_table_sources(
+                    self.store, {"output": str(self.root / "mapping.txt")}
+                )
 
     def test_table_source_targets_expands_workspace_datasets(self) -> None:
         contents = {
@@ -1450,17 +1485,20 @@ class AnalysisPresenterTests(unittest.TestCase):
         targets = [
             {
                 "workspace_id": WORKSPACE,
+                "workspace_name": "Workspace",
                 "dataset_id": f"00000000-0000-0000-0000-{index:012d}",
+                "dataset_name": f"Model {index}",
             }
             for index in range(101)
         ]
-        with self.assertRaises(ExtractionError):
+        with self.assertRaises(ExtractionError) as caught:
             presenter._table_source_targets(
                 self.store,
                 {"targets": targets},
                 SimpleNamespace(tenant_id="tenant"),
                 lambda _message: None,
             )
+        self.assertIn("limit", str(caught.exception).casefold())
 
 
 TABLE_M_SQL = """let
@@ -1832,6 +1870,28 @@ class AnalysisEndpointTests(unittest.TestCase):
             json={"all_datasets": True, "workspaces": []},
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_table_sources_run_endpoint_validates_guids(self) -> None:
+        with patch("server.api.analysis.submit_job") as submit:
+            response = self.client.post(
+                "/api/analysis/table-sources/run",
+                json={
+                    "targets": [
+                        {"workspace_id": "not-a-guid", "dataset_id": DATASET}
+                    ]
+                },
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("GUID", response.json()["detail"])
+            response = self.client.post(
+                "/api/analysis/table-sources/run",
+                json={
+                    "all_datasets": True,
+                    "workspaces": [{"id": "../elsewhere", "name": "Bad"}],
+                },
+            )
+            self.assertEqual(response.status_code, 400)
+            submit.assert_not_called()
 
     def test_table_sources_export_endpoint(self) -> None:
         with patch.object(

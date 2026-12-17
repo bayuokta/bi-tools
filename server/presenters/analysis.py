@@ -47,7 +47,7 @@ from core.lineage_store import close_quietly, connect, workspace_by_id
 from core.usage_store import initialize as initialize_usage, report_detail
 from core.model_health import broken_visual_counts, build_health
 from core.paths import outputs_dir
-from core.requests import AnalysisRequest
+from core.requests import AnalysisRequest, normalize_guid
 from core.analysis_snapshot import snapshot_from_connection
 from core.analysis_workbook import write_workbook
 from core.table_sources import rows_from_analysis, write_table_sources
@@ -245,6 +245,8 @@ def reset_sessions() -> None:
             with session.lock:
                 close_quietly(session.conn)
         _SESSIONS.clear()
+    with _TABLE_SOURCE_LOCK:
+        _TABLE_SOURCE_ROWS.clear()
 
 
 def analysis_settings(store: SettingsStore) -> dict[str, Any]:
@@ -2224,6 +2226,8 @@ def _table_source_targets(
         dataset_id = str(dataset_id or "").strip()
         if not workspace_id or not dataset_id:
             return
+        workspace_id = normalize_guid(workspace_id, "Workspace ID")
+        dataset_id = normalize_guid(dataset_id, "Semantic model ID")
         targets.append(
             {
                 "workspace_id": workspace_id,
@@ -2242,7 +2246,6 @@ def _table_source_targets(
             str(item.get("workspace_name") or ""),
             str(item.get("dataset_id") or ""),
             str(item.get("dataset_name") or ""),
-            str(item.get("endpoint") or ""),
         )
 
     if payload.get("all_datasets"):
@@ -2255,6 +2258,7 @@ def _table_source_targets(
                 workspace_name = ""
             if not workspace_id:
                 continue
+            workspace_id = normalize_guid(workspace_id, "Workspace ID")
             if not workspace_name:
                 catalog_conn = connect(database)
                 try:
@@ -2320,6 +2324,8 @@ def run_table_sources_job(
     principal.validate()
     targets = _table_source_targets(store, payload, principal, log)
     database = active_database_path(store)
+    with _TABLE_SOURCE_LOCK:
+        _TABLE_SOURCE_ROWS.clear()
     session_conn = sqlite3.connect(":memory:", check_same_thread=False)
     session_conn.row_factory = sqlite3.Row
     initialize_usage(session_conn)
@@ -2404,13 +2410,22 @@ def export_table_sources(
             "No table source mapping yet. Run the mapping first."
         )
     text = str(payload.get("output") or "").strip().strip('"')
+    output_root = outputs_dir().resolve()
     if text:
-        target = Path(text).expanduser()
-        if not target.is_absolute():
-            raise ExtractionError("Export path must be absolute.")
+        raw_target = Path(text).expanduser()
+        candidate = raw_target if raw_target.is_absolute() else output_root / raw_target
+        target = candidate.resolve()
+        try:
+            target.relative_to(output_root)
+        except ValueError as exc:
+            raise ExtractionError(
+                "Export path must be inside the outputs folder."
+            ) from exc
+        if target.suffix.lower() != ".xlsx":
+            raise ExtractionError("Export file must be an .xlsx file.")
     else:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        target = outputs_dir() / f"Table_Source_Mapping_{stamp}.xlsx"
+        target = output_root / f"Table_Source_Mapping_{stamp}.xlsx"
     try:
         path = write_table_sources(rows, target)
     except OSError as exc:

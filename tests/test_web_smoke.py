@@ -1363,6 +1363,47 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Dealer A", body)
         self.assertIn("RLS Dealer", body)
 
+    def test_analysis_sources_tab_renders_result_and_export(self) -> None:
+        """Tab Table sources merender hasil mapping dan tombol ekspor."""
+
+        page = self.open_page()
+        self.show_view(page, "analisa")
+        page.evaluate(
+            """async () => {
+                const { state } = await import('/js/core/state.js');
+                const view = await import('/js/views/analysis.js');
+                state.analysis = null;
+                state.analysisTab = 'sources';
+                state.tableSources = {
+                    rows: [
+                        {
+                            workspace: 'Workspace',
+                            semantic_model: 'Model',
+                            power_bi_table: 'Sales',
+                            source_table: 'dbo.Sales',
+                            connector: 'sql',
+                            mode: 'import',
+                            warnings: '',
+                        },
+                    ],
+                    failures: [],
+                    targets: 1,
+                };
+                view.analysisRender();
+            }"""
+        )
+
+        self.assertTrue(page.is_visible("#tableSourcesPanel"))
+        self.assertEqual(page.locator("#tsBody tr").count(), 1)
+        body = page.inner_text("#tsBody")
+        self.assertIn("Sales", body)
+        self.assertIn("dbo.Sales", body)
+        self.assertEqual(page.inner_text("#tabCountSources").strip(), "1")
+        self.assertIn("Export table sources", page.inner_text("#exportXlsx"))
+        self.assertEqual(
+            page.get_attribute("#exportXlsx", "aria-disabled"), "false"
+        )
+
     def test_analysis_all_results_and_tables_tabs_render(self) -> None:
         """Tab All results dan Tables merender baris, chip status, sort, dan menu."""
 

@@ -8,10 +8,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.model import LiveModel, build_tables
 from core.table_sources import (
     EXPORT_COLUMNS,
     rows_from_m_queries,
     rows_from_partitions,
+    rows_from_tables,
     write_table_sources,
 )
 
@@ -191,11 +193,74 @@ class TableSourceRowsTests(unittest.TestCase):
                     "partition": "Calc",
                     "source": "ROW(\"Value\", 1)",
                     "source_type": "calculated",
-                }
+                },
+                {
+                    "table": "Inline",
+                    "partition": "Inline",
+                    "source": "let Source = #table({\"A\"}, {{1}}) in Source",
+                    "source_type": "m",
+                },
             ],
             [],
         )
-        self.assertEqual(rows, [])
+        by_table = {row["power_bi_table"]: row for row in rows}
+        self.assertNotIn("Calc", by_table)
+        self.assertEqual(by_table["Inline"]["source_table"], "")
+        self.assertEqual(by_table["Inline"]["connector"], "inline")
+
+    def test_unknown_source_does_not_fall_back_to_connector(self):
+        rows = rows_from_m_queries(
+            [
+                {
+                    "name": "Broken",
+                    "kind": "Table",
+                    "source": "import",
+                    "expression": "let Source = PowerBI.Dataflows(null) in Source",
+                }
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_table"], "")
+        self.assertEqual(rows[0]["connector"], "dataflow")
+
+    def test_rows_from_tables_matches_build_tables_for_files(self):
+        class FakeClient:
+            endpoint = "powerbi://api.powerbi.com/v1.0/myorg/Workspace"
+            catalog = "Model"
+            server_version = "17.0"
+            catalog_info = {}
+            rows = {
+                "TMSCHEMA_MODEL": [{"ID": 1, "Name": "Model", "CompatibilityLevel": 1600}],
+                "TMSCHEMA_TABLES": [{"ID": 2, "Name": "Penjualan"}],
+                "TMSCHEMA_COLUMNS": [],
+                "TMSCHEMA_PARTITIONS": [
+                    {
+                        "ID": 100,
+                        "TableID": 2,
+                        "Name": "Penjualan",
+                        "Type": 4,
+                        "QueryDefinition": (
+                            "let\n"
+                            '    Source = Excel.Workbook(File.Contents("Book1.xlsx"), null, true),\n'
+                            '    S = Source{[Item="Sheet1", Kind="Sheet"]}[Data]\n'
+                            "in\n    S"
+                        ),
+                        "State": 1,
+                    }
+                ],
+                "TMSCHEMA_REFRESH_POLICIES": [],
+                "TMSCHEMA_EXPRESSIONS": [],
+            }
+
+            def query(self, dmv):
+                return self.rows.get(dmv, [])
+
+        tables = build_tables(LiveModel(FakeClient()))
+        rows = rows_from_tables(tables, semantic_model="Model", workspace="Workspace")
+        self.assertEqual(rows[0]["source_table"], "Book1.xlsx[Sheet1]")
+        self.assertEqual(rows[0]["connector"], "file")
+        self.assertEqual(rows[0]["semantic_model"], "Model")
+        self.assertEqual(rows[0]["workspace"], "Workspace")
 
 
 class TableSourceExportTests(unittest.TestCase):

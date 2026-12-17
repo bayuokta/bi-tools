@@ -6,7 +6,7 @@ import { state } from "../core/state.js";
 import { api, apiReady } from "../core/api.js";
 import { toast } from "../core/ui.js";
 import { reportError, startJob } from "../core/jobs.js";
-import { analysisExportState } from "./analysis-shared.js";
+import { analysisExportState, analysisTabCounts } from "./analysis-shared.js";
 
 var picker = {
   bound: false,
@@ -91,7 +91,7 @@ function updateTriggers() {
   var datasetTrigger = $("#tsDatasetTrigger");
   if (datasetTrigger) datasetTrigger.disabled = !workspaceIds.length;
   var run = $("#tsRun");
-  if (run && !state.jobId) {
+  if (run) {
     run.disabled = !workspaceIds.length ||
       (!picker.allDatasets && !datasetCount);
   }
@@ -337,6 +337,7 @@ function runMapping() {
       state.tableSources = snapshot.result || null;
       analysisSourcesRender();
       analysisExportState();
+      analysisTabCounts();
       var result = snapshot.result || {};
       var failures = (result.failures || []).length;
       toast((result.rows || []).length + " tables mapped" +
