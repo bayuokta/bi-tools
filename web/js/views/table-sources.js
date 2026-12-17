@@ -1,4 +1,4 @@
-// Tab Table sources: peta tabel Power BI ke tabel sumber M untuk banyak model.
+// Halaman Table sources: peta tabel Power BI ke tabel sumber M untuk banyak model.
 
 import { $, escapeHtml } from "../core/dom.js";
 import { fmtInt, localDateTime } from "../core/format.js";
@@ -6,7 +6,6 @@ import { state } from "../core/state.js";
 import { api, apiReady } from "../core/api.js";
 import { toast } from "../core/ui.js";
 import { reportError, startJob } from "../core/jobs.js";
-import { analysisExportState, analysisTabCounts } from "./analysis-shared.js";
 
 var picker = {
   bound: false,
@@ -187,7 +186,7 @@ function ensureDatasets() {
         picker.datasetLoading[workspaceId] || !apiReady()) return;
     picker.datasetLoading[workspaceId] = true;
     api().get(
-      "/api/analysis/workspaces/" + encodeURIComponent(workspaceId) + "/datasets"
+      "/api/table-sources/workspaces/" + encodeURIComponent(workspaceId) + "/datasets"
     ).then(function (data) {
       picker.datasetLoading[workspaceId] = false;
       picker.datasetsByWorkspace[workspaceId] = data.datasets || [];
@@ -211,11 +210,12 @@ function ensureDatasets() {
   });
 }
 
-export function analysisSourcesInit() {
+export function tableSourcesInit() {
   if (picker.bound) return;
   var dialog = $("#tsPickDialog");
   if (!dialog) return;
   picker.bound = true;
+  state.tableSourcesLoaded = true;
 
   function openPicker() {
     if (!apiReady()) return;
@@ -223,7 +223,7 @@ export function analysisSourcesInit() {
     if (!picker.loaded && !picker.loading) {
       picker.loading = true;
       renderWorkspaceList();
-      api().get("/api/analysis/state").then(function (data) {
+      api().get("/api/table-sources/state").then(function (data) {
         picker.loading = false;
         picker.loaded = true;
         picker.workspaces = data.workspaces || [];
@@ -248,6 +248,8 @@ export function analysisSourcesInit() {
   $("#tsWorkspaceTrigger").addEventListener("click", openPicker);
   $("#tsDatasetTrigger").addEventListener("click", openPicker);
   $("#tsRun").addEventListener("click", runMapping);
+  $("#tsExport").addEventListener("click", tableSourcesExport);
+  $("#tsSearch").addEventListener("input", renderSources);
   $("#tsPickClose").addEventListener("click", function () {
     dialog.close();
   });
@@ -297,6 +299,7 @@ export function analysisSourcesInit() {
   dialog.addEventListener("click", function (event) {
     if (event.target === dialog) dialog.close();
   });
+  renderSources();
 }
 
 function runMapping() {
@@ -328,16 +331,14 @@ function runMapping() {
   $("#tsSummary").textContent = "Building table source mapping...";
   var button = $("#tsRun");
   startJob({
-    kind: "analysis-table-sources",
-    path: "/api/analysis/table-sources/run",
+    kind: "table-sources",
+    path: "/api/table-sources/run",
     body: body,
     label: "Table sources",
     button: button,
     onDone: function (snapshot) {
       state.tableSources = snapshot.result || null;
-      analysisSourcesRender();
-      analysisExportState();
-      analysisTabCounts();
+      renderSources();
       var result = snapshot.result || {};
       var failures = (result.failures || []).length;
       toast((result.rows || []).length + " tables mapped" +
@@ -349,20 +350,21 @@ function runMapping() {
   });
 }
 
-export function analysisSourcesRender() {
-  var panel = $("#tableSourcesPanel");
-  if (!panel) return;
+function updateExportButton() {
+  var button = $("#tsExport");
+  if (!button) return;
+  button.disabled = !(state.tableSources &&
+    (state.tableSources.rows || []).length);
+}
+
+export function tableSourcesRender() {
   renderSources();
 }
 
 function renderSources() {
   var panel = $("#tableSourcesPanel");
   if (!panel) return;
-  panel.hidden = false;
-  $("#analyzeTableWrap").hidden = true;
-  $("#relGraph").hidden = true;
-  if ($("#bpSummary")) $("#bpSummary").hidden = true;
-  $("#analyzeEmpty").hidden = true;
+  updateExportButton();
 
   var result = state.tableSources;
   var tableWrap = $("#tsTableWrap");
@@ -379,7 +381,7 @@ function renderSources() {
     updateTriggers();
     return;
   }
-  var query = String(($("#searchAnalyze") || {}).value || "")
+  var query = String(($("#tsSearch") || {}).value || "")
     .trim().toLowerCase();
   var rows = (result.rows || []).filter(function (row) {
     return matches(row.workspace, query) ||
@@ -434,20 +436,16 @@ function renderSources() {
   }
 }
 
-export function analysisExportTableSources() {
+export function tableSourcesExport() {
   if (!apiReady()) return;
   if (!state.tableSources || !(state.tableSources.rows || []).length) {
     toast("Build the table mapping first");
     return;
   }
-  api().post("/api/analysis/table-sources/export", {}).then(function (data) {
+  api().post("/api/table-sources/export", {}).then(function (data) {
     if (!data.path) return;
     toast("Export: " + data.path);
     api().post("/api/files/open", { path: data.path, mode: "open" })
       .catch(function () {});
   }).catch(reportError);
-}
-
-export function analysisSourcesHasData() {
-  return Boolean(state.tableSources && (state.tableSources.rows || []).length);
 }

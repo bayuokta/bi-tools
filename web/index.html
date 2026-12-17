@@ -82,6 +82,10 @@
           <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chart-column"></use></svg>
           <span class="label">Model analysis</span>
         </button>
+        <button class="nav-item" type="button" data-view="table-sources" title="Table sources">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-table-2"></use></svg>
+          <span class="label">Table sources</span>
+        </button>
         <button class="nav-item" type="button" data-view="compare" title="Compare model">
           <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-git-compare"></use></svg>
           <span class="label">Compare model</span>
@@ -664,7 +668,6 @@
               <button role="tab" id="tab-unloaded" data-analysis-tab="unloaded" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Unloaded M queries</span><span class="tab-count" id="tabCountUnloaded"></span></button>
               <button role="tab" id="tab-health" data-analysis-tab="health" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Health</span><span class="tab-count" id="tabCountHealth"></span></button>
               <button role="tab" id="tab-bestpractice" data-analysis-tab="bestpractice" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Best practice</span><span class="tab-count" id="tabCountBestPractice"></span></button>
-              <button role="tab" id="tab-sources" data-analysis-tab="sources" aria-controls="analyzePanel" aria-selected="false" tabindex="-1"><span>Table sources</span><span class="tab-count" id="tabCountSources"></span></button>
             </div>
             <div role="tabpanel" id="analyzePanel" aria-labelledby="tab-all">
               <div class="table-tools">
@@ -743,52 +746,6 @@
                   </div>
                 </div>
               </div>
-              <div class="ts-panel" id="tableSourcesPanel" hidden>
-                <div class="ts-toolbar">
-                  <button class="btn btn-sm" id="tsWorkspaceTrigger" type="button" aria-haspopup="dialog">
-                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-folder"></use></svg>
-                    <span id="tsWorkspaceLabel">Choose workspaces</span>
-                  </button>
-                  <button class="btn btn-sm" id="tsDatasetTrigger" type="button" aria-haspopup="dialog" disabled>
-                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
-                    <span id="tsDatasetLabel">All semantic models</span>
-                  </button>
-                  <button class="btn btn-primary btn-sm" id="tsRun" type="button">Build mapping</button>
-                </div>
-                <p class="helper ts-helper" id="tsSummary">Choose one or more workspaces, then build the mapping.</p>
-                <div class="table-scroll" id="tsTableWrap" hidden="">
-                  <table class="data" id="tsTable">
-                    <colgroup>
-                      <col style="width:16%">
-                      <col style="width:21%">
-                      <col style="width:15%">
-                      <col style="width:21%">
-                      <col style="width:8%">
-                      <col style="width:8%">
-                      <col style="width:11%">
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>Workspace</th>
-                        <th>Semantic model</th>
-                        <th>Power BI table</th>
-                        <th>Source table</th>
-                        <th>Connector</th>
-                        <th>Mode</th>
-                        <th>Warnings</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tsBody"></tbody>
-                  </table>
-                </div>
-                <div class="empty" id="tsEmpty">
-                  <span class="empty-icon" aria-hidden="true">
-                    <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-table-2"></use></svg>
-                  </span>
-                  <div class="empty-title" id="tsEmptyTitle">No table mapping yet</div>
-                  <p class="empty-text" id="tsEmptyText">Choose workspaces and semantic models, then build the mapping. Each Power BI table is paired with its M source table.</p>
-                </div>
-              </div>
               <div class="empty" id="analyzeEmpty">
                 <span class="empty-icon" aria-hidden="true">
                   <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chart-column"></use></svg>
@@ -800,6 +757,75 @@
               <div class="panel-foot" style="justify-content:space-between">
                 <span class="helper" id="analyzeSummary">Not analyzed yet</span>
                 <span class="helper">Read-only mode · no changes to the model</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-table-sources" aria-labelledby="titleTableSources" hidden="">
+          <div class="view-head">
+            <div>
+              <div class="view-eyebrow">Workflow · mapping</div>
+              <h1 class="view-title" id="titleTableSources" tabindex="-1">Table sources</h1>
+              <p class="view-sub">Map Power BI tables to source tables from M expressions across semantic models. Read-only; no changes to models.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Table source mapping</span>
+              <div class="spacer"></div>
+              <span class="chip chip-info"><span class="dot"></span>Read-only</span>
+            </div>
+            <div class="ts-panel" id="tableSourcesPanel">
+              <div class="ts-toolbar">
+                <button class="btn btn-sm" id="tsWorkspaceTrigger" type="button" aria-haspopup="dialog">
+                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-folder"></use></svg>
+                  <span id="tsWorkspaceLabel">Choose workspaces</span>
+                </button>
+                <button class="btn btn-sm" id="tsDatasetTrigger" type="button" aria-haspopup="dialog" disabled>
+                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
+                  <span id="tsDatasetLabel">All semantic models</span>
+                </button>
+                <button class="btn btn-primary btn-sm" id="tsRun" type="button">Build mapping</button>
+                <button class="btn btn-sm" id="tsExport" type="button" disabled>Export table sources</button>
+                <label class="tool-field search" style="flex:1 1 240px; margin:0">
+                  <span>Search items</span>
+                  <input class="input" id="tsSearch" type="search" placeholder="Workspace, model, Power BI table, or source table" autocomplete="off">
+                </label>
+              </div>
+              <p class="helper ts-helper" id="tsSummary">Choose one or more workspaces, then build the mapping.</p>
+              <div class="table-scroll" id="tsTableWrap" hidden="">
+                <table class="data" id="tsTable">
+                  <colgroup>
+                    <col style="width:16%">
+                    <col style="width:21%">
+                    <col style="width:15%">
+                    <col style="width:21%">
+                    <col style="width:8%">
+                    <col style="width:8%">
+                    <col style="width:11%">
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Workspace</th>
+                      <th>Semantic model</th>
+                      <th>Power BI table</th>
+                      <th>Source table</th>
+                      <th>Connector</th>
+                      <th>Mode</th>
+                      <th>Warnings</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tsBody"></tbody>
+                </table>
+              </div>
+              <div class="empty" id="tsEmpty">
+                <span class="empty-icon" aria-hidden="true">
+                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-table-2"></use></svg>
+                </span>
+                <div class="empty-title" id="tsEmptyTitle">No table mapping yet</div>
+                <p class="empty-text" id="tsEmptyText">Choose workspaces and semantic models, then build the mapping. Each Power BI table is paired with its M source table.</p>
               </div>
             </div>
           </div>

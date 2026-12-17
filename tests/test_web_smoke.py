@@ -33,6 +33,7 @@ RUN_SMOKE = os.environ.get("RUN_WEB_SMOKE") == "1"
 VIEWS = {
     "ekstraksi": "Generate TSD",
     "analisa": "Semantic model analysis",
+    "table-sources": "Table sources",
     "compare": "Compare model",
     "lineage": "Lineage",
     "backup": "Backup and Restore",
@@ -1467,17 +1468,15 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Dealer A", body)
         self.assertIn("RLS Dealer", body)
 
-    def test_analysis_sources_tab_renders_result_and_export(self) -> None:
-        """Tab Table sources merender hasil mapping dan tombol ekspor."""
+    def test_table_sources_page_renders_result_and_export(self) -> None:
+        """Halaman Table sources merender hasil mapping dan tombol ekspor sendiri."""
 
         page = self.open_page()
-        self.show_view(page, "analisa")
+        self.show_view(page, "table-sources")
         page.evaluate(
             """async () => {
                 const { state } = await import('/js/core/state.js');
-                const view = await import('/js/views/analysis.js');
-                state.analysis = null;
-                state.analysisTab = 'sources';
+                const view = await import('/js/views/table-sources.js');
                 state.tableSources = {
                     rows: [
                         {
@@ -1493,20 +1492,23 @@ class WebSmokeTests(unittest.TestCase):
                     failures: [],
                     targets: 1,
                 };
-                view.analysisRender();
+                view.tableSourcesRender();
             }"""
         )
 
+        self.assertTrue(page.is_visible("#view-table-sources"))
         self.assertTrue(page.is_visible("#tableSourcesPanel"))
         self.assertEqual(page.locator("#tsBody tr").count(), 1)
         body = page.inner_text("#tsBody")
         self.assertIn("Sales", body)
         self.assertIn("dbo.Sales", body)
-        self.assertEqual(page.inner_text("#tabCountSources").strip(), "1")
-        self.assertIn("Export table sources", page.inner_text("#exportXlsx"))
         self.assertEqual(
-            page.get_attribute("#exportXlsx", "aria-disabled"), "false"
+            page.inner_text("#tsExport").strip(), "Export table sources"
         )
+        self.assertFalse(
+            page.evaluate("() => document.getElementById('tsExport').disabled")
+        )
+        self.assertFalse(page.locator("#tab-sources").count())
 
     def test_analysis_all_results_and_tables_tabs_render(self) -> None:
         """Tab All results dan Tables merender baris, chip status, sort, dan menu."""

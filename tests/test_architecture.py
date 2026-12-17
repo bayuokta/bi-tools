@@ -816,10 +816,14 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("highlightCode", highlight)
         self.assertIn("highlightLine", highlight)
 
-    def test_web_analysis_has_eleven_tabs_and_no_mock_model_data(self) -> None:
+    def test_web_analysis_has_ten_tabs_and_no_mock_model_data(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-        for tab in ("all", "tables", "relationships", "roles", "report", "dax", "m", "unloaded", "health", "bestpractice", "sources"):
+        for tab in ("all", "tables", "relationships", "roles", "report", "dax", "m", "unloaded", "health", "bestpractice"):
             self.assertIn(f'data-analysis-tab="{tab}"', html)
+        self.assertNotIn('data-analysis-tab="sources"', html)
+        self.assertIn('data-view="table-sources"', html)
+        self.assertIn('id="view-table-sources"', html)
+        self.assertNotIn('id="tabCountSources"', html)
         js = web_script_text()
         self.assertIn("function analysisRoleRows(", js)
         presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
@@ -1280,7 +1284,7 @@ class WebLayerTests(unittest.TestCase):
         self.assertIn("export function analysisBody(", table)
         allowed = {
             "./analysis-shared.js", "./analysis-rows.js", "./analysis-menu.js",
-            "./analysis-graph.js", "./analysis-sources.js",
+            "./analysis-graph.js",
         }
         for target in re.findall(r'from\s+"([^"]+)"', table):
             self.assertTrue(
@@ -1288,14 +1292,18 @@ class WebLayerTests(unittest.TestCase):
                 f"analysis-table.js mengimpor lapisan tak terduga: {target}",
             )
         sources = (
-            ROOT / "web" / "js" / "views" / "analysis-sources.js"
+            ROOT / "web" / "js" / "views" / "table-sources.js"
         ).read_text(encoding="utf-8")
-        self.assertIn("export function analysisSourcesInit(", sources)
-        self.assertIn("export function analysisSourcesRender(", sources)
+        self.assertFalse(
+            (ROOT / "web" / "js" / "views" / "analysis-sources.js").exists()
+        )
+        self.assertIn("export function tableSourcesInit(", sources)
+        self.assertIn("export function tableSourcesRender(", sources)
+        self.assertIn("/api/table-sources/run", sources)
         for target in re.findall(r'from\s+"([^"]+)"', sources):
             self.assertTrue(
-                target.startswith("../core/") or target == "./analysis-shared.js",
-                f"analysis-sources.js mengimpor lapisan tak terduga: {target}",
+                target.startswith("../core/"),
+                f"table-sources.js mengimpor lapisan tak terduga: {target}",
             )
         analysis = (ROOT / "web" / "js" / "views" / "analysis.js").read_text(
             encoding="utf-8"
