@@ -137,6 +137,7 @@ def run_job(
         items=request.items,
         folder=request.folder,
         prefix=safe_name(request.prefix or "Backup"),
+        format=request.format,
     )
     result = run_backup(
         options,

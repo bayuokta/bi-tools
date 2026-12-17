@@ -22,6 +22,7 @@ from .auth import EntraTokens, fabric_provider
 from .errors import ExtractionError
 from .fabric_api import FabricReportClient, ReportDefinition, ServiceReportRef
 from .paths import outputs_dir
+from .pbip_project import PbipInput, PbipProject, build_pbip_projects
 from .version import __version__
 
 Log = Callable[[str], None]
@@ -30,11 +31,24 @@ Progress = Callable[[int, int, str], None]
 KIND_MODEL = "model"
 KIND_REPORT = "report"
 KINDS = (KIND_MODEL, KIND_REPORT)
+FORMAT_SEPARATE = "separate"
+FORMAT_PBIP = "pbip"
+FORMATS = (FORMAT_SEPARATE, FORMAT_PBIP)
 STATUS_OK = "ok"
 STATUS_FAILED = "failed"
 STATUS_SKIPPED = "skipped"
 
 INVALID_NAME = re.compile(r"[^0-9A-Za-z._ -]+")
+
+
+def normalize_format(value: str) -> str:
+    """Normalisasi format backup: ``separate`` (lama) atau ``pbip``."""
+    text = str(value or FORMAT_SEPARATE).strip().lower()
+    if text not in FORMATS:
+        raise ExtractionError(
+            f"Unknown backup format: {value!r}. Choose 'separate' or 'pbip'."
+        )
+    return text
 
 
 def _silent(message: str) -> None:
@@ -148,6 +162,7 @@ class BackupOptions:
     items: tuple[BackupItem, ...]
     folder: Path
     prefix: str = "Backup"
+    format: str = FORMAT_SEPARATE
 
     def __post_init__(self) -> None:
         if not self.items:
@@ -157,6 +172,7 @@ class BackupOptions:
             raise ExtractionError("Backup folder must be absolute.")
         object.__setattr__(self, "folder", folder)
         object.__setattr__(self, "prefix", safe_name(self.prefix or "Backup"))
+        object.__setattr__(self, "format", normalize_format(self.format))
 
 
 @dataclass
@@ -171,6 +187,7 @@ class BackupEntry:
     file: str = ""
     size: int = 0
     source: str = ""
+    dataset_id: str = ""
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -182,6 +199,7 @@ class BackupEntry:
             "file": self.file,
             "size": self.size,
             "source": self.source,
+            "dataset_id": self.dataset_id,
         }
 
 
@@ -193,6 +211,8 @@ class BackupResult:
     run_dir: Path
     manifest: Path
     items: list[BackupEntry] = field(default_factory=list)
+    projects: list[PbipProject] = field(default_factory=list)
+    format: str = FORMAT_SEPARATE
     started_at: str = ""
     finished_at: str = ""
     duration_seconds: float = 0.0
@@ -210,7 +230,9 @@ class BackupResult:
             "folder": str(self.folder),
             "run_dir": str(self.run_dir),
             "manifest": str(self.manifest),
+            "format": self.format,
             "items": [item.payload() for item in self.items],
+            "projects": [project.payload() for project in self.projects],
             "files": len([item for item in self.items if item.file]),
             "size": self.size,
             "ok": self.ok_count,
@@ -240,7 +262,7 @@ def _backup_model(
     target: Path,
     *,
     log: Log = _silent,
-) -> str:
+) -> tuple[str, ReportDefinition]:
     """Tulis definisi model dari Fabric (TMDL + ``definition.pbism``)."""
     log(f"Downloading Fabric model definition {item.name}...")
     definition = client.get_semantic_model_definition(
@@ -249,7 +271,7 @@ def _backup_model(
     write_report_parts(definition, target)
     ensure_pbism(target)
     log(f"Fabric model definition {item.name}: {len(definition.parts)} part(s).")
-    return "fabric"
+    return "fabric", definition
 
 
 def _is_paginated(item: BackupItem) -> bool:
@@ -290,13 +312,21 @@ def run_backup(
     tokens = EntraTokens(principal)
     client: FabricReportClient | None = None
     entries: list[BackupEntry] = []
+    pbip_inputs: list[PbipInput] = []
+    projects: list[PbipProject] = []
     total = len(options.items)
     log(f"Backup: {workspace_name} ({total} item) -> {run_dir}")
+    if options.format == FORMAT_PBIP:
+        log("Backup format: separate restore ZIPs + PBIP projects.")
 
     try:
         for index, item in enumerate(options.items, start=1):
             entry = BackupEntry(
-                kind=item.kind, item_id=item.item_id, name=item.name, status=""
+                kind=item.kind,
+                item_id=item.item_id,
+                name=item.name,
+                status="",
+                dataset_id=item.dataset_id,
             )
             if cancel is not None and cancel.is_set():
                 entry.status = STATUS_SKIPPED
@@ -313,13 +343,14 @@ def run_backup(
                 continue
 
             temp = Path(tempfile.mkdtemp(prefix="bi-tools-backup-"))
+            definition: ReportDefinition | None = None
             try:
                 if client is None:
                     client = FabricReportClient(
                         fabric_provider(tokens), poll_wait=1, log=log
                     )
                 if item.kind == KIND_MODEL:
-                    entry.source = _backup_model(
+                    entry.source, definition = _backup_model(
                         client,
                         workspace_id,
                         item,
@@ -341,6 +372,19 @@ def run_backup(
                 entry.status = STATUS_OK
                 entry.file = archive.name
                 entry.size = size
+                if (
+                    options.format == FORMAT_PBIP
+                    and definition is not None
+                ):
+                    pbip_inputs.append(
+                        PbipInput(
+                            kind=item.kind,
+                            item_id=item.item_id,
+                            name=item.name,
+                            definition=definition,
+                            dataset_id=item.dataset_id,
+                        )
+                    )
                 log(f"Backup {item.label}: {archive.name} ({size} byte)")
             finally:
                 shutil.rmtree(temp, ignore_errors=True)
@@ -351,6 +395,20 @@ def run_backup(
         if client is not None:
             client.close()
 
+    if options.format == FORMAT_PBIP:
+        if cancel is not None and cancel.is_set():
+            log("PBIP compilation skipped because the backup was cancelled.")
+        elif pbip_inputs:
+            log("Building PBIP projects...")
+            projects = build_pbip_projects(
+                pbip_inputs,
+                run_dir / "pbip",
+                log=log,
+                cancel=cancel,
+            )
+        else:
+            log("No successful items to build into PBIP projects.")
+
     finished_at = _now()
     duration = time.perf_counter() - clock
     result = BackupResult(
@@ -358,6 +416,8 @@ def run_backup(
         run_dir=run_dir,
         manifest=run_dir / "manifest.json",
         items=entries,
+        projects=projects,
+        format=options.format,
         started_at=started_at,
         finished_at=finished_at,
         duration_seconds=duration,
@@ -366,10 +426,12 @@ def run_backup(
         "app": {"name": "BI Tools", "version": __version__},
         "workspace": {"id": workspace_id, "name": workspace_name},
         "prefix": options.prefix,
+        "format": options.format,
         "started_at": started_at,
         "finished_at": finished_at,
         "duration_seconds": round(duration, 2),
         "items": [item.payload() for item in entries],
+        "projects": [project.payload() for project in projects],
         "totals": {
             "items": len(entries),
             "ok": result.ok_count,
@@ -378,6 +440,10 @@ def run_backup(
             ),
             "skipped": sum(
                 1 for item in entries if item.status == STATUS_SKIPPED
+            ),
+            "projects": len(projects),
+            "projects_ok": sum(
+                1 for project in projects if project.status == STATUS_OK
             ),
             "size": result.size,
         },
@@ -420,6 +486,8 @@ def history(folder: Path | str, *, limit: int = 10) -> list[dict[str, Any]]:
                 "skipped": int((data.get("totals") or {}).get("skipped") or 0),
                 "size": int((data.get("totals") or {}).get("size") or 0),
                 "workspace": str((data.get("workspace") or {}).get("name") or ""),
+                "format": str(data.get("format") or FORMAT_SEPARATE),
+                "projects": len(data.get("projects") or []),
             }
         )
         if len(rows) >= limit:

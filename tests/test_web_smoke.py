@@ -2750,6 +2750,73 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("_Measures", body)
         self.assertGreaterEqual(page.locator("#analyzeBody tr.row-warn").count(), 3)
 
+    def test_backup_pbip_result_and_format_selector(self) -> None:
+        """Halaman Backup menampilkan pilihan format dan project PBIP."""
+
+        page = self.open_page()
+        self.show_view(page, "backup")
+        self.assertEqual(
+            page.evaluate(
+                """async () => {
+                  const combo = await import('/js/core/combo.js');
+                  return combo.getSelectValue('bakFormat');
+                }"""
+            ),
+            "separate",
+        )
+        page.evaluate(
+            """async () => {
+              const { state } = await import('/js/core/state.js');
+              const view = await import('/js/views/backup.js');
+              state.backup = {
+                loaded: true,
+                workspaceId: '',
+                workspaceName: 'Workspace',
+                workspaces: [],
+                models: [],
+                reports: [],
+                selectedModels: {},
+                selectedReports: {},
+                folder: 'C:/backups',
+                prefix: 'Backup',
+                format: 'pbip',
+                history: [],
+                files: [],
+                result: {
+                  folder: 'C:/backups',
+                  run_dir: 'C:/backups/run',
+                  manifest: 'm',
+                  format: 'pbip',
+                  items: [{
+                    kind: 'report', id: 'r', name: 'Overview', status: 'ok',
+                    file: 'report_Overview.zip', size: 10, source: 'fabric',
+                    message: '', dataset_id: ''
+                  }],
+                  projects: [{
+                    slug: 'Overview', variant: 'thick', status: 'ok',
+                    report_id: 'r', report_name: 'Overview',
+                    model_id: 'm', model_name: 'Sales',
+                    root: 'C:/backups/run/pbip/Overview',
+                    pbip: 'C:/backups/run/pbip/Overview/Overview.pbip',
+                    warnings: [], errors: []
+                  }],
+                  files: 1, size: 10, ok: 1, failed: 0, skipped: 0,
+                  started_at: '', finished_at: '', duration_seconds: 1
+                },
+                restore: {
+                  files: [], workspaceId: '', overwrite: false,
+                  validate: true, targets: {models: [], reports: []},
+                  result: null
+                }
+              };
+              view.backupRerender();
+            }"""
+        )
+        body = page.inner_text("#bakFileList")
+        self.assertIn("PBIP Overview (thick)", body)
+        self.assertIn("PBIP projects + restore ZIPs", page.inner_text("#bakStatFormat"))
+        self.assertEqual(page.inner_text("#bakStatProjects").strip(), "1 / 1")
+
     def test_no_failed_assets_and_no_body_overflow(self) -> None:
         failed: list[str] = []
         page = self.open_page()

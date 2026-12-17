@@ -130,6 +130,23 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(options.workspace_name, "Data")
         self.assertEqual(len(options.items), 2)
         self.assertEqual(options.items[0].kind, "model")
+        self.assertEqual(options.format, "separate")
+
+    def test_format_defaults_to_separate_and_accepts_pbip(self) -> None:
+        base = {
+            "workspace_id": WORKSPACE,
+            "items": [{"kind": "report", "id": REPORT, "name": "Overview"}],
+            "folder": "C:/backup",
+        }
+        self.assertEqual(
+            BackupRequest.from_payload(base).to_options().format, "separate"
+        )
+        options = BackupRequest.from_payload(
+            {**base, "format": " PBIP "}
+        ).to_options()
+        self.assertEqual(options.format, "pbip")
+        with self.assertRaises(ExtractionError):
+            BackupRequest.from_payload({**base, "format": "zip"}).to_options()
 
 
 class RunBackupTests(unittest.TestCase):
@@ -327,6 +344,109 @@ class RunBackupTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["workspace"], "Data")
         self.assertEqual(rows[0]["items"], 1)
+
+    def test_pbip_format_keeps_legacy_zip_and_builds_project(self) -> None:
+        connection = (
+            'Data Source="powerbi://api.powerbi.com/v1.0/myorg/Data";'
+            f"initial catalog=Sales;integrated security=ClaimsToken;"
+            f"semanticmodelid={MODEL}"
+        )
+        pbir = {
+            "$schema": "schema",
+            "version": "4.0",
+            "datasetReference": {"byConnection": {"connectionString": connection}},
+        }
+
+        class FakeClient:
+            def __init__(self, *args: object, **kwargs: object) -> None:
+                pass
+
+            def get_semantic_model_definition(self, workspace_id, model_id):
+                return ReportDefinition(
+                    report_format="TMDL",
+                    parts=(
+                        DefinitionPart("definition/model.tmdl", b"model Model\n"),
+                        DefinitionPart(
+                            "definition/database.tmdl", b"database Model\n"
+                        ),
+                        DefinitionPart(
+                            "definition.pbism",
+                            json.dumps({"version": "4.0", "settings": {}}).encode(),
+                        ),
+                    ),
+                )
+
+            def get_report_definition(self, service: object) -> ReportDefinition:
+                return ReportDefinition(
+                    report_format="PBIR",
+                    parts=(
+                        DefinitionPart(
+                            "definition.pbir",
+                            json.dumps(pbir).encode("utf-8"),
+                        ),
+                        DefinitionPart(
+                            "definition/version.json",
+                            json.dumps({"version": "2.0.0"}).encode(),
+                        ),
+                        DefinitionPart(
+                            "definition/report.json", b"{}"
+                        ),
+                        DefinitionPart(
+                            "definition/pages/pages.json",
+                            json.dumps(
+                                {
+                                    "pageOrder": ["page1"],
+                                    "activePageName": "page1",
+                                }
+                            ).encode(),
+                        ),
+                        DefinitionPart(
+                            "definition/pages/page1/page.json",
+                            json.dumps({"name": "page1"}).encode(),
+                        ),
+                    ),
+                )
+
+            def close(self) -> None:
+                pass
+
+        options = BackupOptions(
+            workspace_id=WORKSPACE,
+            workspace_name="Data Platform",
+            items=(
+                item("model", MODEL, "Sales"),
+                item("report", REPORT, "Overview", dataset_id=MODEL),
+            ),
+            folder=self.folder,
+            format="pbip",
+        )
+        with patch("core.backup.FabricReportClient", FakeClient):
+            result = run_backup(options, PRINCIPAL)
+
+        self.assertEqual(result.format, "pbip")
+        self.assertEqual(result.ok_count, 2)
+        self.assertEqual(len(result.projects), 1)
+        project = result.projects[0]
+        self.assertEqual(project.status, "ok")
+        self.assertEqual(project.variant, "thick")
+        self.assertTrue(Path(project.pbip).is_file())
+        self.assertTrue(
+            (result.run_dir / "pbip" / "Overview" / "Overview.pbip").is_file()
+        )
+        names = sorted(row["file"] for row in result.payload()["items"])
+        self.assertEqual(
+            names,
+            ["report_Overview_22222222.zip", "semantic_model_Sales_aaaaaaaa.zip"],
+        )
+        manifest = json.loads(result.manifest.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["format"], "pbip")
+        self.assertEqual(manifest["projects"][0]["variant"], "thick")
+        self.assertEqual(manifest["projects"][0]["status"], "ok")
+        report_entry = next(
+            row for row in manifest["items"] if row["kind"] == "report"
+        )
+        self.assertEqual(report_entry["dataset_id"], MODEL)
+        self.assertEqual(result.payload()["projects"][0]["slug"], "Overview")
 
 
 if __name__ == "__main__":

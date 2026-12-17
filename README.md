@@ -413,13 +413,30 @@ Halaman **Backup and Restore** punya dua tab.
 - **Report**: part `getDefinition` apa adanya (PBIR maupun PBIR-Legacy).
 - Satu ZIP per item di folder `Backup_<workspace>_<waktu>/` + `manifest.json`.
 - Pilih item lewat dua combo multi-select (semantic model dan report).
+- **Backup format**:
+  - `Separate ZIPs (restore-ready)` (default): perilaku lama, satu ZIP per item.
+  - `PBIP projects (+ restore ZIPs)`: dari definisi yang sama, ZIP restore tetap
+    disimpan lalu dilengkapi project PBIP di `pbip/<slug>/` (`<slug>.pbip`,
+    `Report.Report/`, dan `Model.SemanticModel/` untuk thick/model-only).
+    Report dan model dipasangkan lewat `dataset_id` report -> ID semantic model
+    (fallback `semanticmodelid` di `definition.pbir` lalu nama). Varian yang
+    dihasilkan: **thin** (report saja), **thick** (report + model), dan
+    **model-only** (model saja + stub report satu halaman). Report PBIR-Legacy
+    dinormalisasi ke PBIR; legacy report tanpa model untuk varian thin dilaporkan
+    gagal dengan pesan jelas. Manifest menambahkan `format` dan `projects` tanpa
+    mengubah daftar `items` yang dipakai restore.
+  - Mode PBIP tidak menghasilkan PBIX; buka project `.pbip` di Power BI Desktop
+    lalu `File > Save As > .pbix` bila perlu. Data tetap tidak termasuk (perlu
+    refresh). TMDL tidak berisi baris data, dan helper seperti `_Measures`
+    mengikuti definisi aslinya.
 - `.pbix` tidak dipakai karena diblokir untuk incremental refresh/perubahan
   TOM. Yang tidak termasuk: data, jadwal refresh, permission, kredensial, dan
   sensitivity label.
 
 ### Restore
 
-- Pilih file ZIP hasil backup, workspace tujuan, lalu validasi struktur.
+- Pilih file ZIP hasil backup (hanya ZIP definisi terpisah; folder/ZIP PBIP
+  tidak masuk daftar restore), workspace tujuan, lalu validasi struktur.
 - Tanpa centang **Overwrite**, item dibuat baru dengan nama
   `<nama> restored <YYYY-MM-DD HHMM>`.
 - Dengan **Overwrite**, pilih item tujuan; seluruh definisi item diganti

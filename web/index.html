@@ -1292,7 +1292,16 @@
                       <label for="bakName">Name prefix</label>
                       <input class="input mono" id="bakName" type="text" value="Backup">
                     </div>
-                    <p class="helper">File names follow the prefix, workspace, and item type.</p>
+                    <div class="form-row">
+                      <label for="bakFormat">Backup format</label>
+                      <div class="select">
+                        <select id="bakFormat">
+                          <option value="separate">Separate ZIPs (restore-ready)</option>
+                          <option value="pbip">PBIP projects (+ restore ZIPs)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p class="helper">PBIP builds thin, thick, or model-only projects from the same downloaded definitions; separate ZIPs are kept for restore.</p>
                   </div>
                 </div>
 
@@ -1321,7 +1330,9 @@
                   <div class="panel-body">
                     <div class="stat-list" id="bakSummaryBody" hidden="">
                       <div class="stat-row"><span class="stat-key">Source</span><span class="stat-val" id="bakStatSource">-</span></div>
+                      <div class="stat-row"><span class="stat-key">Format</span><span class="stat-val" id="bakStatFormat">-</span></div>
                       <div class="stat-row"><span class="stat-key">Items backed up</span><span class="stat-val" id="bakStatItems">-</span></div>
+                      <div class="stat-row"><span class="stat-key">PBIP projects</span><span class="stat-val" id="bakStatProjects">-</span></div>
                       <div class="stat-row"><span class="stat-key">Total size</span><span class="stat-val" id="bakStatSize">-</span></div>
                       <div class="stat-row"><span class="stat-key">Finished at</span><span class="stat-val" id="bakStatTime">-</span></div>
                     </div>
