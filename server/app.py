@@ -27,6 +27,7 @@ from .api import (
     partitions,
     settings,
     system,
+    table_sources,
     tsd,
 )
 from .config import web_dir
@@ -77,6 +78,7 @@ ROUTERS = (
     metadata.router,
     tsd.router,
     analysis.router,
+    table_sources.router,
     compare.router,
     lineage.router,
     partitions.router,

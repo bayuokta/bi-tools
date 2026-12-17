@@ -53,6 +53,7 @@ class CliDispatcherTests(unittest.TestCase):
             "tsd",
             "lineage",
             "analyze",
+            "table-sources",
             "partition",
             "install-browser",
         ):

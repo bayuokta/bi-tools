@@ -103,7 +103,7 @@ import {
   applyAnalysisZoom,
   copyTextValue
 } from "./js/views/analysis.js";
-import { analysisSourcesInit } from "./js/views/analysis-sources.js";
+import { tableSourcesInit } from "./js/views/table-sources.js";
 import {
   applyReportDefaults,
   batchReports,
@@ -602,7 +602,6 @@ function browseRow(name, target, isDir, selected) {
     initCompareEvents();
     initBackupEvents();
     installActionLogging();
-    analysisSourcesInit();
     applyTheme(state.theme, false);
     applyMotion(state.motion, false);
     setSource(state.source);
@@ -2094,7 +2093,8 @@ configureNav({
   lineage: lineageLoadState,
   partitions: partitionLoadState,
   compare: compareLoadState,
-  backup: backupLoadState
+  backup: backupLoadState,
+  tableSources: tableSourcesInit
 });
 configureJobs({
   inspectTsd: inspectTsd,

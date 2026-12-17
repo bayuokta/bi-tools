@@ -293,12 +293,6 @@ import { state } from "../core/state.js";
       ],
       unused: false,
       expandable: true
-    },
-    sources: {
-      placeholder: "Workspace, model, Power BI table, or source table",
-      filters: [["all", "All types"]],
-      unused: false,
-      expandable: false
     }
   };
   export var ANALYSIS_STATUS_ORDER = {
@@ -425,10 +419,7 @@ import { state } from "../core/state.js";
   export function analysisExportState() {
     var button = $("#exportXlsx");
     if (!button) return;
-    var sources = state.analysisTab === "sources";
-    var sourceRows = sources && state.tableSources
-      ? (state.tableSources.rows || []).length : 0;
-    var canExport = sourceRows > 0 || (!sources && (state.analysisTab === "all" ||
+    var canExport = (state.analysisTab === "all" ||
       state.analysisTab === "tables" ||
       state.analysisTab === "report" ||
       state.analysisTab === "relationships" ||
@@ -437,10 +428,9 @@ import { state } from "../core/state.js";
       state.analysisTab === "bestpractice" ||
       state.analysisTab === "unloaded" ||
       state.analysisTab === "health" ||
-      state.analysisTab === "roles"));
+      state.analysisTab === "roles");
     var label = "Export Result";
-    if (sources) label = "Export table sources";
-    else if (state.analysisTab === "tables") label = "Export tables";
+    if (state.analysisTab === "tables") label = "Export tables";
     else if (state.analysisTab === "report") label = "Export reports";
     else if (state.analysisTab === "relationships") label = "Export relationships";
     else if (state.analysisTab === "dax") label = "Export DAX expressions";
@@ -449,11 +439,10 @@ import { state } from "../core/state.js";
     else if (state.analysisTab === "unloaded") label = "Export unloaded power query";
     else if (state.analysisTab === "health") label = "Export health";
     else if (state.analysisTab === "roles") label = "Export roles";
-    var hasData = sources ? sourceRows > 0 : Boolean(state.analysis);
+    var hasData = Boolean(state.analysis);
     button.disabled = !hasData || !canExport;
-    button.textContent = (canExport || sources) ? label : "Export (coming soon)";
-    button.title = canExport ? label
-      : (sources ? "Build the table mapping first" : "Coming soon");
+    button.textContent = canExport ? label : "Export (coming soon)";
+    button.title = canExport ? label : "Coming soon";
     button.setAttribute(
       "aria-disabled",
       hasData && canExport ? "false" : "true"
@@ -611,11 +600,6 @@ import { state } from "../core/state.js";
     $("#tabCountHealth").textContent = state.analysis ? fmtInt(counts.health) : "";
     $("#tabCountBestPractice").textContent = state.analysis
       ? fmtInt(counts.bestpractice) : "";
-    var sourceCount = $("#tabCountSources");
-    if (sourceCount) {
-      sourceCount.textContent = state.tableSources
-        ? fmtInt((state.tableSources.rows || []).length) : "";
-    }
   }
 
   export function analysisNameCell(name, icon, options) {

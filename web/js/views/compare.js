@@ -52,6 +52,16 @@ var STATUS_CLASSES = {
   target_only: "is-target"
 };
 var diffScrollLock = false;
+var compareDetailCache = {};
+var compareDetailOrder = [];
+var compareDetailError = {};
+var compareDetailLoading = "";
+var compareDetailGeneration = 0;
+var compareDiffExpanded = false;
+var compareSearchTimer = 0;
+var MAX_COMPARE_DETAIL_CACHE = 3;
+var MAX_DIFF_ROWS = 400;
+var MAX_HIGHLIGHT_ROWS = 800;
 
 var TYPE_ICONS = {
   Table: icon("table", "", 1.6),
@@ -378,6 +388,7 @@ function validateCompareForm(payload) {
 }
 
 export function applyCompareResult(result) {
+  clearCompareDetailCache();
   state.compare = result || null;
   state.compareReady = Boolean(result);
   state.compareValidated = false;
@@ -406,6 +417,7 @@ export function runCompare() {
   state.compareReady = false;
   state.compareValidated = false;
   state.compare = null;
+  clearCompareDetailCache();
   $("#runCompare").disabled = true;
   $("#compareRun").hidden = false;
   $("#compareBar").style.width = "0%";
@@ -460,11 +472,16 @@ function compareGroups() {
   var tables = items.filter(function (item) { return item.type === "Table"; });
   var consumed = {};
   var groups = [];
+  var childrenByParent = {};
+  items.forEach(function (item) {
+    if (item.type === "Table") return;
+    var key = item.parent || "";
+    if (!childrenByParent[key]) childrenByParent[key] = [];
+    childrenByParent[key].push(item);
+  });
 
   tables.forEach(function (table) {
-    var children = items.filter(function (item) {
-      return item.type !== "Table" && item.parent === table.name;
-    });
+    var children = childrenByParent[table.name] || [];
     var visibleChildren = children.filter(function (item) {
       return itemMatches(item, query, status, type);
     });
@@ -597,7 +614,7 @@ function renderCompareDetail() {
       escapeHtml((item.action || "Skip")) + "</p>";
 }
 
-function renderDiffLine(line, row, side, language, blockStart, blockEnd) {
+function renderDiffLine(line, row, side, language, blockStart, blockEnd, highlight) {
   if (!line) {
     return '<div class="diff-line is-spacer' +
       (blockStart ? " is-block-start" : "") +
@@ -617,19 +634,70 @@ function renderDiffLine(line, row, side, language, blockStart, blockEnd) {
   var content;
   if (line.segments && line.segments.length) {
     content = line.segments.map(function (segment) {
-      var html = highlightLine(segment.text, language);
+      var html = highlight === false
+        ? escapeHtml(segment.text)
+        : highlightLine(segment.text, language);
       if (!segment.changed) return html;
       return '<span class="diff-token is-changed">' + html + "</span>";
     }).join("");
   } else {
-    content = highlightLine(line.text, language);
+    content = highlight === false
+      ? escapeHtml(line.text)
+      : highlightLine(line.text, language);
   }
   return '<div class="' + classes.join(" ") + '">' +
     '<span class="ln">' + line.number + "</span>" +
     '<span class="lt">' + content + "</span></div>";
 }
 
-function renderDiffPane(element, meta, rows, side, language) {
+function clearCompareDetailCache() {
+  compareDetailGeneration += 1;
+  compareDetailCache = {};
+  compareDetailOrder = [];
+  compareDetailError = {};
+  compareDetailLoading = "";
+  compareDiffExpanded = false;
+}
+
+function cacheCompareDetail(id, detail) {
+  if (!id || !detail) return;
+  if (!Object.prototype.hasOwnProperty.call(compareDetailCache, id)) {
+    compareDetailOrder.push(id);
+  }
+  compareDetailCache[id] = detail;
+  delete compareDetailError[id];
+  while (compareDetailOrder.length > MAX_COMPARE_DETAIL_CACHE) {
+    var stale = compareDetailOrder.shift();
+    if (stale !== id) delete compareDetailCache[stale];
+  }
+}
+
+function fetchCompareDetail(id) {
+  if (!id || !apiReady()) return;
+  if (compareDetailCache[id] || compareDetailError[id] ||
+      compareDetailLoading === id) return;
+  compareDetailLoading = id;
+  var generation = compareDetailGeneration;
+  api().get("/api/compare/item?id=" + encodeURIComponent(id)).then(function (detail) {
+    if (generation !== compareDetailGeneration) return;
+    if (compareDetailLoading === id) compareDetailLoading = "";
+    cacheCompareDetail(id, detail);
+    if (state.compareActive === id) renderCompareDiff();
+  }).catch(function (error) {
+    if (generation !== compareDetailGeneration) return;
+    if (compareDetailLoading === id) compareDetailLoading = "";
+    compareDetailError[id] = error && error.message ? error.message : String(error);
+    addLog("Compare detail failed: " + compareDetailError[id], "error", "UI");
+    if (state.compareActive === id) renderCompareDiff();
+  });
+}
+
+function renderDiffMessage(element, message) {
+  $(element).innerHTML = '<div class="diff-line"><span class="lt">' +
+    escapeHtml(message) + "</span></div>";
+}
+
+function renderDiffPane(element, meta, rows, side, language, expanded) {
   var lines = rows.map(function (row) { return row[side]; }).filter(Boolean);
   var changed = rows.filter(function (row) {
     if (side === "source") return row.kind === "delete" || row.kind === "replace";
@@ -639,15 +707,27 @@ function renderDiffPane(element, meta, rows, side, language) {
     ? fmtInt(lines.length) + " " + "lines" + " · " +
       fmtInt(changed) + " " + "changed"
     : "No definition";
-  $(element).innerHTML = rows.length
-    ? rows.map(function (row, index) {
+  var limit = expanded ? rows.length : Math.min(rows.length, MAX_DIFF_ROWS);
+  var visible = rows.slice(0, limit);
+  var highlight = rows.length <= MAX_HIGHLIGHT_ROWS;
+  var html = visible.length
+    ? visible.map(function (row, index) {
         var blockStart = Boolean(row.block) &&
           (index === 0 || rows[index - 1].block !== row.block);
         var blockEnd = Boolean(row.block) &&
           (index === rows.length - 1 || rows[index + 1].block !== row.block);
-        return renderDiffLine(row[side], row, side, language, blockStart, blockEnd);
+        return renderDiffLine(
+          row[side], row, side, language, blockStart, blockEnd, highlight
+        );
       }).join("")
     : '<div class="diff-line"><span class="lt">' + escapeHtml("No definition") + "</span></div>";
+  if (!expanded && rows.length > limit && side === "source") {
+    html += '<div class="diff-line diff-more"><span class="lt">' +
+      '<button class="btn btn-sm" type="button" data-compare-diff-more="true">' +
+      escapeHtml("Show full diff (" + fmtInt(rows.length) + " lines)") +
+      "</button></span></div>";
+  }
+  $(element).innerHTML = html;
 }
 
 function renderCompareDiff() {
@@ -661,11 +741,34 @@ function renderCompareDiff() {
   }
   panel.hidden = false;
   $("#cmpDiffName").textContent = item.name;
-  var diff = item.diff || { rows: [], stats: {} };
+  var detail = compareDetailCache[item.id];
+  if (!detail) {
+    var error = compareDetailError[item.id];
+    renderDiffMessage(
+      "#cmpDiffSource",
+      error ? "Could not load definitions: " + error : "Loading definitions..."
+    );
+    renderDiffMessage(
+      "#cmpDiffTarget",
+      error ? "Could not load definitions." : "Loading definitions..."
+    );
+    $("#cmpDiffSourceMeta").textContent = "-";
+    $("#cmpDiffTargetMeta").textContent = "-";
+    $("#cmpDiffSummary").textContent = "";
+    if (!error) fetchCompareDetail(item.id);
+    return;
+  }
+  var diff = detail.diff || { rows: [], stats: {} };
   var rows = diff.rows || [];
   var language = compareLanguage(state.compare && state.compare.options);
-  renderDiffPane("#cmpDiffSource", "#cmpDiffSourceMeta", rows, "source", language);
-  renderDiffPane("#cmpDiffTarget", "#cmpDiffTargetMeta", rows, "target", language);
+  renderDiffPane(
+    "#cmpDiffSource", "#cmpDiffSourceMeta", rows, "source", language,
+    compareDiffExpanded
+  );
+  renderDiffPane(
+    "#cmpDiffTarget", "#cmpDiffTargetMeta", rows, "target", language,
+    compareDiffExpanded
+  );
   var sourcePane = $("#cmpDiffSource");
   var targetPane = $("#cmpDiffTarget");
   if (sourcePane) sourcePane.scrollTop = 0;
@@ -702,6 +805,8 @@ export function renderCompare() {
 
 export function selectCompareRow(id) {
   state.compareActive = id;
+  compareDiffExpanded = false;
+  delete compareDetailError[id];
   $$("#compareBody tr").forEach(function (row) {
     row.classList.toggle("is-current", row.getAttribute("data-id") === id);
   });
@@ -837,9 +942,18 @@ export function initCompareEvents() {
     syncCompareModelReload("target");
     toast("Source and target swapped");
   });
-  $("#cmpSearch").addEventListener("input", renderCompareTable);
+  $("#cmpSearch").addEventListener("input", function () {
+    window.clearTimeout(compareSearchTimer);
+    compareSearchTimer = window.setTimeout(renderCompareTable, 120);
+  });
   $("#cmpStatusFilter").addEventListener("change", renderCompareTable);
   $("#cmpTypeFilter").addEventListener("change", renderCompareTable);
+  $("#cmpDiffPanel").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-compare-diff-more]");
+    if (!button) return;
+    compareDiffExpanded = true;
+    renderCompareDiff();
+  });
   $("#cmpOnlyDiff").addEventListener("change", function (event) {
     state.compareOnlyDiff = event.target.checked;
     renderCompareTable();

@@ -33,6 +33,7 @@ RUN_SMOKE = os.environ.get("RUN_WEB_SMOKE") == "1"
 VIEWS = {
     "ekstraksi": "Generate TSD",
     "analisa": "Semantic model analysis",
+    "table-sources": "Table sources",
     "compare": "Compare model",
     "lineage": "Lineage",
     "backup": "Backup and Restore",
@@ -746,6 +747,110 @@ class WebSmokeTests(unittest.TestCase):
             page.evaluate("() => document.getElementById('cmpSourceModelReload').disabled")
         )
 
+    def test_compare_diff_loads_lazily_on_selection(self) -> None:
+        """Hasil compare ringan; diff diambil dari endpoint item saat dipilih."""
+
+        page = self.open_page()
+        calls = {"detail": 0}
+
+        def detail_payload(route) -> None:
+            calls["detail"] += 1
+            rows = [
+                {
+                    "kind": "replace",
+                    "block": 1,
+                    "source": {"number": 1, "text": "measure Total = 1"},
+                    "target": {"number": 1, "text": "measure Total = 2"},
+                }
+            ]
+            for index in range(2, 406):
+                rows.append(
+                    {
+                        "kind": "equal",
+                        "block": None,
+                        "source": {"number": index, "text": f"line {index}"},
+                        "target": {"number": index, "text": f"line {index}"},
+                    }
+                )
+            route.fulfill(
+                json={
+                    "id": "measure:sales|total",
+                    "type": "Measure",
+                    "key": "Sales|Total",
+                    "name": "Total",
+                    "source_name": "Total",
+                    "target_name": "Total",
+                    "parent": "Sales",
+                    "status": "different",
+                    "action": "Update",
+                    "source_definition": "measure Total = 1",
+                    "target_definition": "measure Total = 2",
+                    "diff": {
+                        "rows": rows,
+                        "stats": {
+                            "blocks": 1,
+                            "added": 0,
+                            "removed": 0,
+                            "changed": 1,
+                            "source_lines": len(rows),
+                            "target_lines": len(rows),
+                        },
+                    },
+                },
+                status=200,
+            )
+
+        page.route(re.compile(r".*/api/compare/state.*"), lambda route: route.fulfill(
+            json={
+                "database": "",
+                "hint": "",
+                "workspaces": [],
+                "instances": [],
+                "instance_hint": "",
+            },
+            status=200,
+        ))
+        page.route(re.compile(r".*/api/compare/item.*"), detail_payload)
+        self.show_view(page, "compare")
+        page.evaluate(
+            """async () => {
+              const view = await import('/js/views/compare.js');
+              view.applyCompareResult({
+                options: {},
+                items: [{
+                  id: 'measure:sales|total',
+                  type: 'Measure',
+                  key: 'Sales|Total',
+                  name: 'Total',
+                  source_name: 'Total',
+                  target_name: 'Total',
+                  parent: 'Sales',
+                  status: 'different',
+                  action: 'Update'
+                }],
+                warnings: [],
+                stats: {total: 1, same: 0, different: 1, source_only: 0, target_only: 0},
+                generated_at: '2026-12-17 10:00:00',
+                source: {label: 'Source'},
+                target: {label: 'Target'},
+                read_only: true
+              });
+            }"""
+        )
+        page.wait_for_function(
+            "() => document.getElementById('cmpDiffSource').textContent"
+            ".indexOf('measure Total = 1') >= 0"
+        )
+        self.assertEqual(calls["detail"], 1)
+        self.assertIn("measure Total = 1", page.inner_text("#cmpDiffSource"))
+        self.assertIn("measure Total = 2", page.inner_text("#cmpDiffTarget"))
+        self.assertTrue(page.is_visible("#cmpDiffSource [data-compare-diff-more]"))
+        self.assertEqual(page.locator("#cmpDiffSource .diff-line").count(), 401)
+        page.click("#cmpDiffSource [data-compare-diff-more]")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpDiffSource .diff-line').length === 405"
+        )
+
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""
 
@@ -1363,17 +1468,15 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Dealer A", body)
         self.assertIn("RLS Dealer", body)
 
-    def test_analysis_sources_tab_renders_result_and_export(self) -> None:
-        """Tab Table sources merender hasil mapping dan tombol ekspor."""
+    def test_table_sources_page_renders_result_and_export(self) -> None:
+        """Halaman Table sources merender hasil mapping dan tombol ekspor sendiri."""
 
         page = self.open_page()
-        self.show_view(page, "analisa")
+        self.show_view(page, "table-sources")
         page.evaluate(
             """async () => {
                 const { state } = await import('/js/core/state.js');
-                const view = await import('/js/views/analysis.js');
-                state.analysis = null;
-                state.analysisTab = 'sources';
+                const view = await import('/js/views/table-sources.js');
                 state.tableSources = {
                     rows: [
                         {
@@ -1389,19 +1492,138 @@ class WebSmokeTests(unittest.TestCase):
                     failures: [],
                     targets: 1,
                 };
-                view.analysisRender();
+                view.tableSourcesRender();
             }"""
         )
 
-        self.assertTrue(page.is_visible("#tableSourcesPanel"))
-        self.assertEqual(page.locator("#tsBody tr").count(), 1)
-        body = page.inner_text("#tsBody")
+        self.assertTrue(page.is_visible("#view-table-sources"))
+        self.assertTrue(page.is_visible("#srcPanel"))
+        self.assertEqual(page.locator("#srcTableBody tr").count(), 1)
+        body = page.inner_text("#srcTableBody")
         self.assertIn("Sales", body)
         self.assertIn("dbo.Sales", body)
-        self.assertEqual(page.inner_text("#tabCountSources").strip(), "1")
-        self.assertIn("Export table sources", page.inner_text("#exportXlsx"))
+        self.assertIn("1 table", page.inner_text("#srcCount"))
         self.assertEqual(
-            page.get_attribute("#exportXlsx", "aria-disabled"), "false"
+            page.inner_text("#srcExportBtn").strip(), "Export table sources"
+        )
+        self.assertFalse(
+            page.evaluate("() => document.getElementById('srcExportBtn').disabled")
+        )
+        page.fill("#srcSearch", "nomatch")
+        self.assertIn("No matching tables", page.inner_text("#srcTableBody"))
+        page.click("#srcSearchClear")
+        self.assertEqual(page.locator("#srcTableBody tr").count(), 1)
+        self.assertIn("Sales", page.inner_text("#srcTableBody"))
+        self.assertFalse(page.locator("#tab-sources").count())
+
+        workspace = "11111111-2222-3333-4444-555555555555"
+        dataset = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        page.route(
+            re.compile(r".*/api/table-sources/state$"),
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "workspaces": [
+                            {
+                                "id": workspace,
+                                "name": "Workspace",
+                                "label": "Workspace (11111111)",
+                            }
+                        ]
+                    }
+                ),
+            ),
+        )
+        page.route(
+            re.compile(r".*/api/table-sources/workspaces/.*/datasets$"),
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "workspace": {"id": workspace, "name": "Workspace"},
+                        "datasets": [
+                            {"id": dataset, "name": "Model"}
+                        ],
+                    }
+                ),
+            ),
+        )
+        page.click("#srcScopeBtn")
+        page.wait_for_selector("#srcPickerDialog[open]")
+        page.locator("#srcWsList label.src-check").first.click()
+        page.wait_for_selector("#srcModelList label.src-check")
+        page.locator("#srcModelList label.src-check").first.click()
+        self.assertFalse(
+            page.evaluate(
+                "() => document.getElementById('srcPickerApply').disabled"
+            )
+        )
+        page.click("#srcPickerApply")
+        page.wait_for_selector("#srcPickerDialog", state="hidden")
+        self.assertIn("Workspace / Model", page.inner_text("#srcScopeValue"))
+
+        page.evaluate(
+            """async () => {
+                const { setJobRunner } = await import('/js/core/jobs.js');
+                window.__tsRunOptions = null;
+                setJobRunner(function (options) {
+                    window.__tsRunOptions = {
+                        kind: options.kind,
+                        body: options.body,
+                    };
+                    options.onDone({
+                        status: 'done',
+                        result: {
+                            rows: [
+                                {
+                                    workspace: 'Workspace',
+                                    semantic_model: 'Model',
+                                    power_bi_table: 'Sales',
+                                    source_table: 'dbo.Sales',
+                                    connector: 'sql',
+                                    mode: 'import',
+                                    warnings: '',
+                                },
+                            ],
+                            failures: [],
+                            targets: 1,
+                            generated_at: '2026-01-01T00:00:00Z',
+                        },
+                    });
+                });
+            }"""
+        )
+        page.click("#srcBuildBtn")
+        self.assertEqual(
+            page.evaluate("() => window.__tsRunOptions.kind"), "table-sources"
+        )
+        self.assertEqual(
+            page.evaluate(
+                "() => window.__tsRunOptions.body.targets[0].dataset_id"
+            ),
+            dataset,
+        )
+        self.assertIn("1 table", page.inner_text("#srcSummary"))
+
+        page.click("#srcScopeBtn")
+        page.wait_for_selector("#srcPickerDialog[open]")
+        page.click("#srcAllModelsLabel")
+        page.click("#srcPickerApply")
+        page.wait_for_selector("#srcPickerDialog", state="hidden")
+        self.assertIn(
+            "Workspace / all semantic models",
+            page.inner_text("#srcScopeValue"),
+        )
+        self.assertIn(
+            "Mapping needs a rebuild", page.inner_text("#srcTableBody")
+        )
+        self.assertTrue(
+            page.evaluate(
+                "() => document.getElementById('srcExportBtn').disabled"
+            )
         )
 
     def test_analysis_all_results_and_tables_tabs_render(self) -> None:
@@ -2749,6 +2971,73 @@ class WebSmokeTests(unittest.TestCase):
         self.assertIn("Ach Sales", body)
         self.assertIn("_Measures", body)
         self.assertGreaterEqual(page.locator("#analyzeBody tr.row-warn").count(), 3)
+
+    def test_backup_pbip_result_and_format_selector(self) -> None:
+        """Halaman Backup menampilkan pilihan format dan project PBIP."""
+
+        page = self.open_page()
+        self.show_view(page, "backup")
+        self.assertEqual(
+            page.evaluate(
+                """async () => {
+                  const combo = await import('/js/core/combo.js');
+                  return combo.getSelectValue('bakFormat');
+                }"""
+            ),
+            "separate",
+        )
+        page.evaluate(
+            """async () => {
+              const { state } = await import('/js/core/state.js');
+              const view = await import('/js/views/backup.js');
+              state.backup = {
+                loaded: true,
+                workspaceId: '',
+                workspaceName: 'Workspace',
+                workspaces: [],
+                models: [],
+                reports: [],
+                selectedModels: {},
+                selectedReports: {},
+                folder: 'C:/backups',
+                prefix: 'Backup',
+                format: 'pbip',
+                history: [],
+                files: [],
+                result: {
+                  folder: 'C:/backups',
+                  run_dir: 'C:/backups/run',
+                  manifest: 'm',
+                  format: 'pbip',
+                  items: [{
+                    kind: 'report', id: 'r', name: 'Overview', status: 'ok',
+                    file: 'report_Overview.zip', size: 10, source: 'fabric',
+                    message: '', dataset_id: ''
+                  }],
+                  projects: [{
+                    slug: 'Overview', variant: 'thick', status: 'ok',
+                    report_id: 'r', report_name: 'Overview',
+                    model_id: 'm', model_name: 'Sales',
+                    root: 'C:/backups/run/pbip/Overview',
+                    pbip: 'C:/backups/run/pbip/Overview/Overview.pbip',
+                    warnings: [], errors: []
+                  }],
+                  files: 1, size: 10, ok: 1, failed: 0, skipped: 0,
+                  started_at: '', finished_at: '', duration_seconds: 1
+                },
+                restore: {
+                  files: [], workspaceId: '', overwrite: false,
+                  validate: true, targets: {models: [], reports: []},
+                  result: null
+                }
+              };
+              view.backupRerender();
+            }"""
+        )
+        body = page.inner_text("#bakFileList")
+        self.assertIn("PBIP Overview (thick)", body)
+        self.assertIn("PBIP projects + restore ZIPs", page.inner_text("#bakStatFormat"))
+        self.assertEqual(page.inner_text("#bakStatProjects").strip(), "1 / 1")
 
     def test_no_failed_assets_and_no_body_overflow(self) -> None:
         failed: list[str] = []

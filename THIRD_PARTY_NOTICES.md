@@ -8,7 +8,7 @@ Berkas ini tidak mengubah lisensi komponen pihak ketiga dan tidak memberikan
 hak tambahan atas komponen tersebut. Lisensi kode repositori diatur di
 [`LICENSE`](LICENSE).
 
-Diperiksa: 9 Desember 2026, pada BI Tools 0.15.0.
+Diperiksa: 17 Desember 2026, pada BI Tools 0.15.0.
 
 ---
 
@@ -100,6 +100,12 @@ bagian 7.4.
 | Prism | `web/vendor/prism/` | core, DAX, JSON | MIT | Copyright (c) 2012 Lea Verou |
 | Lucide | `web/vendor/lucide/` | 0.468.0 | ISC (sebagian dari Feather, MIT) | Lucide Contributors; Cole Bemis (Feather) |
 
+### 3.1 Kode yang diadaptasi
+
+| Komponen | Berkas | Versi | Lisensi | Pemegang hak cipta |
+|---|---|---|---|---|
+| compile-powerbi | `core/pbip_project.py` (adaptasi jalur PBIP-only: pairing, normalisasi, stub report, validasi) | 0.1.0 | MIT | Copyright (c) 2026 compile-powerbi contributors |
+
 ---
 
 ## 4. Katalog aturan dan data pendukung
@@ -132,8 +138,9 @@ dimuat langsung dari CDN saat capture berjalan.
 
 ### 6.1 MIT
 
-Berlaku untuk paket Python berlisensi MIT, Prism, katalog aturan MIT, dan
-`powerbi-client`.
+Berlaku untuk paket Python berlisensi MIT, Prism, katalog aturan MIT,
+`powerbi-client`, dan adaptasi kode compile-powerbi (`core/pbip_project.py`).
+Copyright (c) 2026 compile-powerbi contributors.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

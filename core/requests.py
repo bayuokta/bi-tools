@@ -220,9 +220,10 @@ class BackupRequest:
     folder: Path
     prefix: str = "Backup"
     workspace_name: str = ""
+    format: str = "separate"
 
     def __post_init__(self) -> None:
-        from .backup import BackupItem
+        from .backup import BackupItem, normalize_format
 
         object.__setattr__(
             self, "workspace_id", _guid(self.workspace_id, "Workspace ID")
@@ -246,6 +247,7 @@ class BackupRequest:
         object.__setattr__(
             self, "workspace_name", str(self.workspace_name or "").strip()
         )
+        object.__setattr__(self, "format", normalize_format(self.format))
 
     @classmethod
     def from_payload(cls, value: Mapping[str, Any] | None) -> "BackupRequest":
@@ -261,6 +263,7 @@ class BackupRequest:
             folder=_path(str(payload.get("folder") or "")),
             prefix=str(payload.get("prefix") or "Backup"),
             workspace_name=str(payload.get("workspace_name") or ""),
+            format=str(payload.get("format") or "separate"),
         )
 
     def to_options(self) -> Any:
@@ -272,6 +275,7 @@ class BackupRequest:
             items=self.items,
             folder=self.folder,
             prefix=self.prefix,
+            format=self.format,
         )
 
 

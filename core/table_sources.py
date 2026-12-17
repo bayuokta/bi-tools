@@ -3,7 +3,7 @@
 Modul ini membaca ekspresi partisi (atau baris ``m_queries`` hasil analisa),
 mengurai lineage M, lalu menyusun satu baris per tabel: nama tabel Power BI,
 objek sumber, dan connector. Dipakai sheet ``24_Table_Source_Mapping`` pada
-workbook model dan tab Table sources di halaman Analisa.
+workbook model dan halaman Table sources.
 """
 
 from __future__ import annotations
