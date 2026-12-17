@@ -1497,18 +1497,134 @@ class WebSmokeTests(unittest.TestCase):
         )
 
         self.assertTrue(page.is_visible("#view-table-sources"))
-        self.assertTrue(page.is_visible("#tableSourcesPanel"))
-        self.assertEqual(page.locator("#tsBody tr").count(), 1)
-        body = page.inner_text("#tsBody")
+        self.assertTrue(page.is_visible("#srcPanel"))
+        self.assertEqual(page.locator("#srcTableBody tr").count(), 1)
+        body = page.inner_text("#srcTableBody")
         self.assertIn("Sales", body)
         self.assertIn("dbo.Sales", body)
+        self.assertIn("1 table", page.inner_text("#srcCount"))
         self.assertEqual(
-            page.inner_text("#tsExport").strip(), "Export table sources"
+            page.inner_text("#srcExportBtn").strip(), "Export table sources"
         )
         self.assertFalse(
-            page.evaluate("() => document.getElementById('tsExport').disabled")
+            page.evaluate("() => document.getElementById('srcExportBtn').disabled")
         )
+        page.fill("#srcSearch", "nomatch")
+        self.assertIn("No matching tables", page.inner_text("#srcTableBody"))
+        page.click("#srcSearchClear")
+        self.assertEqual(page.locator("#srcTableBody tr").count(), 1)
+        self.assertIn("Sales", page.inner_text("#srcTableBody"))
         self.assertFalse(page.locator("#tab-sources").count())
+
+        workspace = "11111111-2222-3333-4444-555555555555"
+        dataset = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        page.route(
+            re.compile(r".*/api/table-sources/state$"),
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "workspaces": [
+                            {
+                                "id": workspace,
+                                "name": "Workspace",
+                                "label": "Workspace (11111111)",
+                            }
+                        ]
+                    }
+                ),
+            ),
+        )
+        page.route(
+            re.compile(r".*/api/table-sources/workspaces/.*/datasets$"),
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "workspace": {"id": workspace, "name": "Workspace"},
+                        "datasets": [
+                            {"id": dataset, "name": "Model"}
+                        ],
+                    }
+                ),
+            ),
+        )
+        page.click("#srcScopeBtn")
+        page.wait_for_selector("#srcPickerDialog[open]")
+        page.locator("#srcWsList label.src-check").first.click()
+        page.wait_for_selector("#srcModelList label.src-check")
+        page.locator("#srcModelList label.src-check").first.click()
+        self.assertFalse(
+            page.evaluate(
+                "() => document.getElementById('srcPickerApply').disabled"
+            )
+        )
+        page.click("#srcPickerApply")
+        page.wait_for_selector("#srcPickerDialog", state="hidden")
+        self.assertIn("Workspace / Model", page.inner_text("#srcScopeValue"))
+
+        page.evaluate(
+            """async () => {
+                const { setJobRunner } = await import('/js/core/jobs.js');
+                window.__tsRunOptions = null;
+                setJobRunner(function (options) {
+                    window.__tsRunOptions = {
+                        kind: options.kind,
+                        body: options.body,
+                    };
+                    options.onDone({
+                        status: 'done',
+                        result: {
+                            rows: [
+                                {
+                                    workspace: 'Workspace',
+                                    semantic_model: 'Model',
+                                    power_bi_table: 'Sales',
+                                    source_table: 'dbo.Sales',
+                                    connector: 'sql',
+                                    mode: 'import',
+                                    warnings: '',
+                                },
+                            ],
+                            failures: [],
+                            targets: 1,
+                            generated_at: '2026-01-01T00:00:00Z',
+                        },
+                    });
+                });
+            }"""
+        )
+        page.click("#srcBuildBtn")
+        self.assertEqual(
+            page.evaluate("() => window.__tsRunOptions.kind"), "table-sources"
+        )
+        self.assertEqual(
+            page.evaluate(
+                "() => window.__tsRunOptions.body.targets[0].dataset_id"
+            ),
+            dataset,
+        )
+        self.assertIn("1 table", page.inner_text("#srcSummary"))
+
+        page.click("#srcScopeBtn")
+        page.wait_for_selector("#srcPickerDialog[open]")
+        page.click("#srcAllModelsLabel")
+        page.click("#srcPickerApply")
+        page.wait_for_selector("#srcPickerDialog", state="hidden")
+        self.assertIn(
+            "Workspace / all semantic models",
+            page.inner_text("#srcScopeValue"),
+        )
+        self.assertIn(
+            "Mapping needs a rebuild", page.inner_text("#srcTableBody")
+        )
+        self.assertTrue(
+            page.evaluate(
+                "() => document.getElementById('srcExportBtn').disabled"
+            )
+        )
 
     def test_analysis_all_results_and_tables_tabs_render(self) -> None:
         """Tab All results dan Tables merender baris, chip status, sort, dan menu."""

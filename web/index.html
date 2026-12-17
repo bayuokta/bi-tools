@@ -18,6 +18,7 @@
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
   <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol>
+  <symbol id="i-chevrons-up-down" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5" /> <path d="m7 9 5-5 5 5" /></symbol>
   <symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></symbol>
   <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></symbol>
@@ -51,6 +52,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
   <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol>
   <symbol id="i-rows-3" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M21 9H3" /> <path d="M21 15H3" /></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></symbol>
   <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2" /></symbol>
   <symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4" /> <line x1="10" x2="3" y1="4" y2="4" /> <line x1="21" x2="12" y1="12" y2="12" /> <line x1="8" x2="3" y1="12" y2="12" /> <line x1="21" x2="16" y1="20" y2="20" /> <line x1="12" x2="3" y1="20" y2="20" /> <line x1="14" x2="14" y1="2" y2="6" /> <line x1="8" x2="8" y1="10" y2="14" /> <line x1="16" x2="16" y1="18" y2="22" /></symbol>
@@ -767,68 +769,69 @@
             <div>
               <div class="view-eyebrow">Workflow · mapping</div>
               <h1 class="view-title" id="titleTableSources" tabindex="-1">Table sources</h1>
-              <p class="view-sub">Map Power BI tables to source tables from M expressions across semantic models. Read-only; no changes to models.</p>
+              <p class="view-sub">Map Power BI tables to source tables from M expressions across semantic models. Read-only; no changes to models or workspaces.</p>
+            </div>
+            <div class="view-actions">
+              <span class="chip chip-idle src-readonly" title="This page only reads metadata">
+                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-lock"></use></svg>
+                Read-only
+              </span>
             </div>
           </div>
 
-          <div class="panel">
-            <div class="panel-head">
-              <span class="panel-title">Table source mapping</span>
-              <div class="spacer"></div>
-              <span class="chip chip-info"><span class="dot"></span>Read-only</span>
+          <section class="panel src-panel" id="srcPanel" aria-labelledby="srcPanelTitle">
+            <div class="src-progress" id="srcProgress" hidden=""><i></i></div>
+            <div class="panel-head src-panel-head">
+              <h2 class="panel-title" id="srcPanelTitle">Table source mapping</h2>
+              <span class="spacer"></span>
+              <span class="src-snapshot" id="srcUpdated"></span>
             </div>
-            <div class="ts-panel" id="tableSourcesPanel">
-              <div class="ts-toolbar">
-                <button class="btn btn-sm" id="tsWorkspaceTrigger" type="button" aria-haspopup="dialog">
-                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-folder"></use></svg>
-                  <span id="tsWorkspaceLabel">Choose workspaces</span>
-                </button>
-                <button class="btn btn-sm" id="tsDatasetTrigger" type="button" aria-haspopup="dialog" disabled>
-                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-database"></use></svg>
-                  <span id="tsDatasetLabel">All semantic models</span>
-                </button>
-                <button class="btn btn-primary btn-sm" id="tsRun" type="button">Build mapping</button>
-                <button class="btn btn-sm" id="tsExport" type="button" disabled>Export table sources</button>
-                <label class="tool-field search" style="flex:1 1 240px; margin:0">
-                  <span>Search items</span>
-                  <input class="input" id="tsSearch" type="search" placeholder="Workspace, model, Power BI table, or source table" autocomplete="off">
-                </label>
-              </div>
-              <p class="helper ts-helper" id="tsSummary">Choose one or more workspaces, then build the mapping.</p>
-              <div class="table-scroll" id="tsTableWrap" hidden="">
-                <table class="data" id="tsTable">
-                  <colgroup>
-                    <col style="width:16%">
-                    <col style="width:21%">
-                    <col style="width:15%">
-                    <col style="width:21%">
-                    <col style="width:8%">
-                    <col style="width:8%">
-                    <col style="width:11%">
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Workspace</th>
-                      <th>Semantic model</th>
-                      <th>Power BI table</th>
-                      <th>Source table</th>
-                      <th>Connector</th>
-                      <th>Mode</th>
-                      <th>Warnings</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tsBody"></tbody>
-                </table>
-              </div>
-              <div class="empty" id="tsEmpty">
-                <span class="empty-icon" aria-hidden="true">
-                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-table-2"></use></svg>
+            <div class="src-controls">
+              <button class="src-scope" id="srcScopeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Choose workspaces and semantic models">
+                <span class="src-scope-icon" aria-hidden="true">
+                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-database"></use></svg>
                 </span>
-                <div class="empty-title" id="tsEmptyTitle">No table mapping yet</div>
-                <p class="empty-text" id="tsEmptyText">Choose workspaces and semantic models, then build the mapping. Each Power BI table is paired with its M source table.</p>
+                <span class="src-scope-copy">
+                  <span class="src-scope-kicker">Workspace &amp; semantic model</span>
+                  <span class="src-scope-value" id="srcScopeValue">Choose workspaces and semantic models</span>
+                </span>
+                <svg class="od-icon src-scope-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="src-actions">
+                <button class="btn btn-primary" id="srcBuildBtn" type="button" disabled>
+                  <svg class="od-icon src-build-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span id="srcBuildLabel">Build mapping</span>
+                </button>
               </div>
             </div>
-          </div>
+            <div class="src-toolbar">
+              <div class="src-search" role="search">
+                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="srcSearch" type="search" placeholder="Search table, source, or connector." autocomplete="off" spellcheck="false" aria-label="Search table source mapping">
+                <button class="src-search-clear" id="srcSearchClear" type="button" hidden="" aria-label="Clear search">
+                  <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+              </div>
+              <span class="src-count" id="srcCount" role="status" aria-live="polite"></span>
+              <span class="spacer"></span>
+              <div class="src-conn-summary" id="srcConnSummary" aria-label="Connector summary"></div>
+              <button class="btn src-export-btn" id="srcExportBtn" type="button" disabled>
+                <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-download"></use></svg>
+                Export table sources
+              </button>
+            </div>
+            <div class="src-table-scroll" id="srcTableScroll">
+              <table class="data src-table" aria-label="Table source mapping rows">
+                <thead id="srcTableHead"></thead>
+                <tbody id="srcTableBody"></tbody>
+              </table>
+            </div>
+            <div class="panel-foot src-foot">
+              <span class="helper" id="srcSummary"></span>
+              <span class="spacer"></span>
+              <span class="helper src-foot-note" id="srcFootNote">Read-only view. No changes are made to models or workspaces.</span>
+            </div>
+          </section>
         </section>
 
         <section class="view" id="view-compare" aria-labelledby="titleCompare" hidden="">
@@ -2027,42 +2030,59 @@
   </div>
 </div>
 
-<dialog class="dialog dialog--sources" id="tsPickDialog" aria-labelledby="tsPickTitle">
+<dialog class="dialog src-dialog" id="srcPickerDialog" aria-labelledby="srcPickerTitle">
   <div class="dialog-head">
     <div>
-      <h2 class="dialog-title" id="tsPickTitle">Choose workspaces and semantic models</h2>
-      <p class="helper">Pick workspaces, then check semantic models. Enable all models to include every model in the selected workspaces.</p>
+      <h2 class="dialog-title" id="srcPickerTitle">Choose workspaces and semantic models</h2>
+      <p class="helper">Pick workspaces, then choose semantic models. Enable all semantic models to include every model in the selected workspaces.</p>
     </div>
-    <div class="dialog-head-actions">
-      <button class="dialog-close" id="tsPickClose" type="button" aria-label="Close dialog">
-        <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><use href="#i-x"></use></svg>
-      </button>
-    </div>
+    <button class="dialog-close" id="srcPickerClose" type="button" aria-label="Close picker">
+      <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><use href="#i-x"></use></svg>
+    </button>
   </div>
-  <div class="dialog-body ts-pick-body">
-    <label class="check ts-pick-all"><input type="checkbox" id="tsAllDatasets"> <span>All semantic models in selected workspaces</span></label>
-    <div class="ts-pick-column">
-      <label class="tool-field search">
-        <span>Workspaces</span>
-        <input class="input" id="tsWorkspaceSearch" type="search" placeholder="Search workspace" autocomplete="off">
-      </label>
-      <div class="ts-list" id="tsWorkspaceList" role="group" aria-label="Workspaces"></div>
-      <div class="combo-empty" id="tsWorkspaceEmpty" hidden="">No workspaces</div>
+  <div class="dialog-body src-picker-body">
+    <div class="src-picker-grid">
+      <section class="src-picker-pane" aria-labelledby="srcWsHeading">
+        <div class="src-picker-pane-head">
+          <h3 class="panel-title" id="srcWsHeading">Workspaces</h3>
+          <span class="src-picker-count" id="srcWsCount"></span>
+        </div>
+        <div class="src-picker-search">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="srcWsFilter" type="search" placeholder="Search workspace" autocomplete="off" spellcheck="false" aria-label="Search workspace">
+        </div>
+        <div class="src-picker-list" id="srcWsList" role="group" aria-labelledby="srcWsHeading"></div>
+      </section>
+      <section class="src-picker-pane" aria-labelledby="srcModelHeading">
+        <div class="src-picker-pane-head">
+          <h3 class="panel-title" id="srcModelHeading">Semantic models</h3>
+          <span class="src-picker-count" id="srcModelCount"></span>
+        </div>
+        <div class="src-picker-all">
+          <label class="src-check src-all-check" id="srcAllModelsLabel">
+            <input type="checkbox" id="srcAllModels">
+            <span class="src-check-box" aria-hidden="true"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span class="src-check-copy">
+              <span class="src-check-name">All semantic models in selected workspaces</span>
+              <span class="src-check-sub">Include every model in the chosen workspaces</span>
+            </span>
+          </label>
+        </div>
+        <div class="src-picker-search">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="srcModelFilter" type="search" placeholder="Search semantic model" autocomplete="off" spellcheck="false" aria-label="Search semantic model">
+        </div>
+        <div class="src-picker-list" id="srcModelList" role="group" aria-labelledby="srcModelHeading"></div>
+      </section>
     </div>
-    <div class="ts-pick-column">
-      <label class="tool-field search">
-        <span>Semantic models</span>
-        <input class="input" id="tsDatasetSearch" type="search" placeholder="Search semantic model" autocomplete="off">
-      </label>
-      <div class="ts-list" id="tsDatasetList" role="group" aria-label="Semantic models"></div>
-      <div class="combo-empty" id="tsDatasetEmpty" hidden="">No semantic models</div>
-    </div>
+    <p class="helper src-picker-note" id="srcPickerNote">Choose at least one semantic model, or enable all semantic models for the selected workspaces.</p>
   </div>
-  <div class="dialog-foot">
-    <span class="helper" id="tsPickCount">0 workspaces · 0 models</span>
-    <div class="spacer"></div>
-    <button class="btn btn-sm" id="tsPickClear" type="button">Clear</button>
-    <button class="btn btn-sm btn-primary" id="tsPickDone" type="button">Apply</button>
+  <div class="dialog-foot src-picker-foot">
+    <span class="helper" id="srcPickerSummary"></span>
+    <span class="spacer"></span>
+    <button class="btn" id="srcPickerClear" type="button">Clear</button>
+    <button class="btn" id="srcPickerCancel" type="button">Cancel</button>
+    <button class="btn btn-primary" id="srcPickerApply" type="button">Apply</button>
   </div>
 </dialog>
 

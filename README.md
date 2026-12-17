@@ -581,9 +581,9 @@ Halaman ini membandingkan dua semantic model dari Power BI Service atau instance
 
 Halaman **Table sources** (sidebar setelah Model analysis) memetakan tabel Power BI ke tabel sumber dari query M untuk satu atau banyak semantic model sekaligus. Halaman ini read-only dan tidak memerlukan analisa model terlebih dahulu.
 
-- Pilih workspace dan semantic model lewat dialog multi-select, atau centang **All datasets** untuk semua model di workspace terpilih (maksimal 100 model per run).
-- Tombol **Build mapping** menjalankan job di latar belakang; hasil ditampilkan dengan kolom Workspace, Semantic model, Power BI table, Source table, Connector, Mode, dan Warnings.
-- **Search items** memfilter hasil; **Export table sources** menulis `Table_Source_Mapping_<timestamp>.xlsx` hanya di dalam folder `outputs\`.
+- Pilih workspace dan semantic model lewat dialog dua panel, atau centang **All semantic models in selected workspaces** untuk semua model di workspace terpilih (maksimal 100 model per run).
+- Tombol **Build mapping** menjalankan job di latar belakang; hasil ditampilkan dengan panel scope, progress bar, tabel 7 kolom yang bisa di-sort (Workspace, Semantic model, Power BI table, Source table, Connector, Mode, Warnings), legenda connector, dan ringkasan footer.
+- **Search** memfilter hasil; **Export table sources** menulis `Table_Source_Mapping_<timestamp>.xlsx` hanya di dalam folder `outputs\`. Bila cakupan diubah setelah mapping dibuat, tabel menandai perlu build ulang dan ekspor dinonaktifkan sampai **Build mapping** dijalankan lagi.
 - Label sumber memakai registry yang sama dengan sheet `24_Table_Source_Mapping` dan `02_Tables`; report PBIR-Legacy/ODBC SQL dinamis mengikuti parser M yang ada.
 - Endpoint: `GET /api/table-sources/state`, `GET /api/table-sources/workspaces/{id}/datasets`, `POST /api/table-sources/run`, `POST /api/table-sources/export`.
 - CLI (`bi-tools-cli table-sources`) memakai service principal dari environment (`.env`/`--env-file`) dan engine core yang sama:
