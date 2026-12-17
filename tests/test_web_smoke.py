@@ -754,6 +754,23 @@ class WebSmokeTests(unittest.TestCase):
 
         def detail_payload(route) -> None:
             calls["detail"] += 1
+            rows = [
+                {
+                    "kind": "replace",
+                    "block": 1,
+                    "source": {"number": 1, "text": "measure Total = 1"},
+                    "target": {"number": 1, "text": "measure Total = 2"},
+                }
+            ]
+            for index in range(2, 406):
+                rows.append(
+                    {
+                        "kind": "equal",
+                        "block": None,
+                        "source": {"number": index, "text": f"line {index}"},
+                        "target": {"number": index, "text": f"line {index}"},
+                    }
+                )
             route.fulfill(
                 json={
                     "id": "measure:sales|total",
@@ -768,21 +785,14 @@ class WebSmokeTests(unittest.TestCase):
                     "source_definition": "measure Total = 1",
                     "target_definition": "measure Total = 2",
                     "diff": {
-                        "rows": [
-                            {
-                                "kind": "replace",
-                                "block": 1,
-                                "source": {"number": 1, "text": "measure Total = 1"},
-                                "target": {"number": 1, "text": "measure Total = 2"},
-                            }
-                        ],
+                        "rows": rows,
                         "stats": {
                             "blocks": 1,
                             "added": 0,
                             "removed": 0,
                             "changed": 1,
-                            "source_lines": 1,
-                            "target_lines": 1,
+                            "source_lines": len(rows),
+                            "target_lines": len(rows),
                         },
                     },
                 },
@@ -833,6 +843,12 @@ class WebSmokeTests(unittest.TestCase):
         self.assertEqual(calls["detail"], 1)
         self.assertIn("measure Total = 1", page.inner_text("#cmpDiffSource"))
         self.assertIn("measure Total = 2", page.inner_text("#cmpDiffTarget"))
+        self.assertTrue(page.is_visible("#cmpDiffSource [data-compare-diff-more]"))
+        self.assertEqual(page.locator("#cmpDiffSource .diff-line").count(), 401)
+        page.click("#cmpDiffSource [data-compare-diff-more]")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#cmpDiffSource .diff-line').length === 405"
+        )
 
     def test_settings_snapshot_auto_refresh_controls(self) -> None:
         """Panel snapshot punya toggle auto-refresh dan tombol Refresh now."""

@@ -560,7 +560,8 @@ Halaman ini membandingkan dua semantic model dari Power BI Service atau instance
 - Default opsi mengikuti ALM Toolkit: **roles/partitions/annotations/lineage off**, measure/relationship/expression/measure-dependency on. Opsi lain lewat tombol **Options**.
 - Opsi **Display warnings for measure dependencies** menandai DAX yang merujuk kolom/measure yang tidak ada di model yang sama; jumlahnya tampil di ringkasan.
 - Tabel hasil berupa tree seperti ALM: Table → Measure/Relationship/Calculation item; root Data source/Expression/Role/Perspective/Culture.
-- Panel bawah menampilkan definisi **TMDL/TMSL persis dari TOM** untuk baris yang dipilih, dengan highlight baris berbeda.
+- Panel bawah menampilkan definisi **TMDL/TMSL persis dari TOM** untuk baris yang dipilih, dengan highlight baris berbeda. Hasil job compare hanya berisi metadata ringan; definisi dan diff diambil lazy dari server saat baris dipilih (cache kecil di browser) agar RAM tidak melonjak untuk model besar.
+- Diff sangat panjang ditampilkan bertahap: 400 baris pertama dengan tombol **Show full diff**; di atas 800 baris highlight Prism dinonaktifkan agar UI tetap responsif.
 - DAX/JSON memakai Prism lokal; TMDL memakai grammar lexical lokal. Panel definisi lebih tinggi dan bisa ditarik (`resize: vertical`).
 - Diff ditampilkan sejajar: blok sumber hijau, target merah, area kosong hatch penuh dengan border blok; semua baris memakai tinggi sama agar tidak bergeser, perubahan intra-baris ditandai, dan scroll kedua panel sinkron.
 - **Validate** hanya validasi lokal; **Generate script** menulis manifest definisi TOM ke `outputs\`; **Export CSV** menulis seluruh hasil.
