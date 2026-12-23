@@ -181,7 +181,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | 1181 | `table-2` | Empty state Partitions |
 | 1204 | `download` | **Run backup** |
 
-## Daftar lengkap ikon terpasang (53)
+## Daftar lengkap ikon terpasang (55)
 
 <!-- icon-inventory:begin -->
 
@@ -196,7 +196,8 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `check` | 5 | index.html:318, 1512, 1529, 1939; analysis-rows.js status **Used** |
 | `chevron-down` | 1 | analysis.js:26 |
 | `chevron-right` | 4 | analysis.js:9, 40; compare.js:383; partitions-lineage.js:8 |
-| `chevron-up` | 2 | index.html:1568; analysis.js:27 |
+| `chevron-up` | 3 | index.html:1568; analysis.js:27; table-sources.js sort |
+| `chevrons-up-down` | 1 | table-sources.js sort |
 | `circle` | 1 | partitions-lineage.js:446 |
 | `code-xml` | 1 | analysis.js:16 |
 | `columns-2` | 2 | index.html:933; analysis-shared.js column |
@@ -228,6 +229,7 @@ Chevron memakai 1.8–2; ikon informasi 1.7; centang tema/toast 2.2.
 | `plus` | 1 | index.html:1032 |
 | `refresh-cw` | 2 | index.html:197; analysis.js:38 |
 | `rows-3` | 1 | analysis.js:12 |
+| `search` | 4 | index.html: srcSearch, picker workspace/model; table-sources.js empty state |
 | `settings` | 1 | analysis.js:39 |
 | `sigma` | 3 | analysis.js:14; compare.js:56; partitions-lineage.js:444 |
 | `sliders-horizontal` | 2 | index.html:106, 805 |

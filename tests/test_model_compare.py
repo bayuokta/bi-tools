@@ -14,6 +14,7 @@ from core.model_compare import (
     STATUS_SOURCE_ONLY,
     STATUS_TARGET_ONLY,
     compare_snapshots,
+    item_diff,
     normalize_options,
 )
 
@@ -144,6 +145,40 @@ class CompareSnapshotTests(unittest.TestCase):
             row["kind"] in {"replace", "insert"}
             for row in measure["diff"]["rows"]
         ))
+
+    def test_same_item_skips_diff_rows_and_shares_definition_string(self) -> None:
+        result = compare_snapshots(
+            snapshot([obj("Table", "Sales", "Sales", "table 'Sales'\n\tcolumn Amount")]),
+            snapshot([obj("Table", "Sales", "Sales", "table 'Sales'\n\tcolumn Amount")]),
+        )
+        item = result["items"][0]
+        self.assertEqual(item["status"], STATUS_SAME)
+        self.assertEqual(item["diff"]["rows"], [])
+        self.assertEqual(item["diff"]["stats"]["changed"], 0)
+        self.assertIs(item["source_definition"], item["target_definition"])
+
+    def test_include_diff_false_omits_diff_and_item_diff_is_lazy(self) -> None:
+        source = snapshot([
+            obj("Measure", "Sales|Total", "Total", "measure Total = SUM(Sales[Amount])", "Sales"),
+            obj("Table", "Sales", "Sales", "table 'Sales'"),
+        ])
+        target = snapshot([
+            obj("Measure", "Sales|Total", "Total", "measure Total = SUM(Sales[Value])", "Sales"),
+            obj("Table", "Sales", "Sales", "table 'Sales'"),
+        ])
+        result = compare_snapshots(source, target, include_diff=False)
+        by_name = {item["name"]: item for item in result["items"]}
+        self.assertNotIn("diff", by_name["Total"])
+        self.assertNotIn("diff", by_name["Sales"])
+        self.assertIn("source_definition", by_name["Total"])
+        self.assertIn("target_definition", by_name["Sales"])
+        self.assertEqual(
+            by_name["Sales"]["source_definition"],
+            by_name["Sales"]["target_definition"],
+        )
+        diff = item_diff(by_name["Total"])
+        self.assertTrue(diff["rows"])
+        self.assertGreaterEqual(diff["stats"]["changed"], 1)
 
 
 if __name__ == "__main__":

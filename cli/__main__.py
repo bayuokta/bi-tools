@@ -25,6 +25,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "tsd": ("cli.tsd", "TSD document (HTML) from the metadata workbook"),
     "lineage": ("cli.lineage", "scan, search, and Power BI lineage"),
     "analyze": ("cli.analysis", "column sizes + usage across reports"),
+    "table-sources": (
+        "cli.table_sources",
+        "map Power BI tables to M source tables across semantic models",
+    ),
     "compare": ("cli.compare", "TOM snapshot for semantic model comparison"),
     "partition": ("cli.partition", "partition inventory and refresh for a semantic model"),
     "xmla-worker": ("cli.xmla_worker", "internal interactive ADOMD worker"),
@@ -44,6 +48,7 @@ Commands:
   tsd              TSD document (HTML) from the metadata workbook
   lineage          scan, search, and Power BI lineage
   analyze          column sizes + usage across reports
+  table-sources    map Power BI tables to M source tables across models
   compare          TOM snapshot for semantic model comparison (internal)
   partition        partition inventory and refresh for a semantic model
   install-browser  download Chromium for TSD screenshots (default: install chromium)

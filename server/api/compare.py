@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Query, Request
 from fastapi import APIRouter
 
 from core.errors import ExtractionError
@@ -32,6 +32,14 @@ def run(request: Request, payload: dict[str, Any] | None = None) -> dict[str, An
             "Compare model",
             lambda log, cancel: presenter.run_job(store, payload or {}, log, cancel),
         )
+    except ExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/item")
+def item_detail(id: str = Query(default="")) -> dict[str, Any]:
+    try:
+        return presenter.item_detail(id)
     except ExtractionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

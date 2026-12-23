@@ -154,7 +154,10 @@ def stream_events(
                 "log", {"index": index - len(lines) + offset, "line": line}
             )
         if finished:
-            yield format_event("state", job.snapshot())
+            # Hindari salinan string tambahan untuk payload state yang besar.
+            yield "event: state\ndata: "
+            yield json.dumps(job.snapshot(), ensure_ascii=False)
+            yield "\n\n"
             yield format_event("end", {"status": job.status})
             return
         if not lines:

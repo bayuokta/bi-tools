@@ -172,6 +172,7 @@ jobs:
             "",
             "### Sebelum upgrade",
             "- Paket belum ditandatangani digital, jadi Windows SmartScreen bisa menampilkan peringatan.",
+            "- Windows 11 Smart App Control dapat memblokir worker unsigned (bi-tools-cli.exe) dengan WinError 4551 meskipun BI Tools.exe sempat berjalan; Unblock-File tidak mengatasi blokir ini. Gunakan build yang ditandatangani atau minta IT mengizinkan aplikasi/menonaktifkan Smart App Control.",
             "- ZIP portable membawa Mark of the Web; aplikasi membuka blokir DLL .NET yang dibutuhkan otomatis sejak 0.2.2.",
             "- Chromium untuk screenshot TSD tidak dibundel: installer menawarkan unduhan, atau jalankan bi-tools-cli install-browser.",
             "",

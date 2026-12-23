@@ -20,7 +20,11 @@ import threading
 import time
 from typing import Any
 
-from .errors import ExtractionError
+from .errors import (
+    ExtractionError,
+    application_control_message,
+    is_application_control_error,
+)
 from .paths import APP_DIR
 
 
@@ -35,18 +39,24 @@ class JsonWorkerClient:
         self._lock = threading.RLock()
         self._lines: "queue.Queue[str | None]" = queue.Queue()
         self._stderr: list[str] = []
-        self._process = subprocess.Popen(
-            command,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            bufsize=1,
-            cwd=str(APP_DIR),
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        try:
+            self._process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+                cwd=str(APP_DIR),
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError as exc:
+            if is_application_control_error(exc):
+                target = command[0] if command else self.label
+                raise self.error_cls(application_control_message(target)) from exc
+            raise
         threading.Thread(target=self._read_stdout, daemon=True).start()
         threading.Thread(target=self._read_stderr, daemon=True).start()
 

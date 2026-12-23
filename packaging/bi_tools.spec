@@ -99,6 +99,7 @@ hiddenimports = [
     "cli.tsd",
     "cli.lineage",
     "cli.analysis",
+    "cli.table_sources",
     "cli.compare",
     "cli.partition",
     "cli.xmla_worker",

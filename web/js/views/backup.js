@@ -28,6 +28,7 @@ function backupState() {
       selectedReports: {},
       folder: "",
       prefix: "Backup",
+      format: "separate",
       history: [],
       files: [],
       result: null,
@@ -360,12 +361,15 @@ export function backupPayload() {
   var workspace = data.workspaces.filter(function (row) {
     return row.id === workspaceId;
   })[0];
+  var format = getSelectValue("bakFormat") || data.format || "separate";
+  data.format = format;
   return {
     workspace_id: workspaceId,
     workspace_name: workspace ? workspace.name : "",
     items: items,
     folder: folder,
-    prefix: $("#bakName").value.trim() || "Backup"
+    prefix: $("#bakName").value.trim() || "Backup",
+    format: format
   };
 }
 
@@ -395,9 +399,10 @@ export function runBackup() {
 function backupRenderFiles() {
   var data = backupState();
   var files = (data.result && data.result.items) || [];
+  var projects = (data.result && data.result.projects) || [];
   $("#bakResults").hidden = !data.result;
   if (!data.result) return;
-  $("#bakFileList").innerHTML = files.map(function (item) {
+  var itemRows = files.map(function (item) {
     var meta = item.file
       ? escapeHtml(item.file) + " · " + sizeText(item.size)
       : escapeHtml(item.message || "-");
@@ -405,11 +410,32 @@ function backupRenderFiles() {
       '<span class="bak-file-name">' + escapeHtml(item.name) + "</span>" +
       backupStatusChip(item) + "</div>" +
       '<div class="helper">' + meta + "</div></div>";
-  }).join("") || '<div class="empty"><p class="empty-text">' +
+  });
+  var projectRows = projects.map(function (project) {
+    var detail = project.pbip || (project.errors || []).join("; ") || "-";
+    var warnings = (project.warnings || []).length
+      ? " · " + escapeHtml(project.warnings.join("; ")) : "";
+    var name = "PBIP " + (project.slug || "") +
+      (project.variant ? " (" + project.variant + ")" : "");
+    return '<div class="bak-file"><div class="bak-file-main">' +
+      '<span class="bak-file-name">' + escapeHtml(name) + "</span>" +
+      backupStatusChip(project) + "</div>" +
+      '<div class="helper">' + escapeHtml(detail) + warnings + "</div></div>";
+  });
+  $("#bakFileList").innerHTML = itemRows.concat(projectRows).join("") ||
+    '<div class="empty"><p class="empty-text">' +
     escapeHtml("No files") + "</p></div>";
-  $("#bakFileSummary").textContent = fmtInt(data.result.ok || 0) + " " +
+  var summary = fmtInt(data.result.ok || 0) + " " +
     "saved" + " · " + fmtInt(data.result.failed || 0) + " " + "failed" +
     " · " + fmtInt(data.result.skipped || 0) + " " + "skipped";
+  if (projects.length) {
+    var projectsOk = projects.filter(function (project) {
+      return project.status === "ok";
+    }).length;
+    summary += " · " + fmtInt(projectsOk) + " / " +
+      fmtInt(projects.length) + " PBIP";
+  }
+  $("#bakFileSummary").textContent = summary;
 }
 
 function backupStatusChip(item) {
@@ -441,7 +467,19 @@ function backupRenderSummary() {
   $("#bakSummaryBody").hidden = false;
   $("#bakSummaryEmpty").hidden = true;
   $("#bakStatSource").textContent = data.workspaceName || "-";
+  var formats = {
+    separate: "Separate ZIPs",
+    pbip: "PBIP projects + restore ZIPs"
+  };
+  $("#bakStatFormat").textContent =
+    formats[data.result.format] || data.result.format || "-";
   $("#bakStatItems").textContent = fmtInt(data.result.ok) + " / " + fmtInt((data.result.items || []).length);
+  var projects = data.result.projects || [];
+  $("#bakStatProjects").textContent = data.result.format === "pbip"
+    ? fmtInt(projects.filter(function (project) {
+      return project.status === "ok";
+    }).length) + " / " + fmtInt(projects.length)
+    : "-";
   $("#bakStatSize").textContent = sizeText(data.result.size);
   $("#bakStatTime").textContent = backupTime(data.result.finished_at);
 }

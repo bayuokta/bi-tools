@@ -14,7 +14,11 @@ import threading
 from typing import Any, Callable
 
 from .auth import POWERBI_SCOPE, EntraTokens
-from .errors import ExtractionError
+from .errors import (
+    ExtractionError,
+    application_control_message,
+    is_application_control_error,
+)
 from .paths import APP_DIR
 
 Log = Callable[[str], None]
@@ -48,17 +52,23 @@ def run_json(
     command: list[str], payload: str, *, timeout: int | None
 ) -> str:
     """Jalankan proses anak tanpa streaming log (inventaris/DMV/snapshot)."""
-    completed = subprocess.run(
-        command,
-        input=payload,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        cwd=str(APP_DIR),
-        env=cli_env(),
-        timeout=timeout,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    try:
+        completed = subprocess.run(
+            command,
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(APP_DIR),
+            env=cli_env(),
+            timeout=timeout,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError as exc:
+        if is_application_control_error(exc):
+            target = command[0] if command else "the CLI executable"
+            raise ExtractionError(application_control_message(target)) from exc
+        raise
     if completed.returncode != 0:
         line = error_line(completed.stderr or completed.stdout)
         raise ExtractionError(line or "The CLI process failed without a message.")
@@ -69,17 +79,23 @@ def run_stream(
     command: list[str], payload: str, log: Log, *, timeout: int | None = None
 ) -> str:
     """Jalankan proses anak sambil meneruskan stderr sebagai log job."""
-    process = subprocess.Popen(
-        command,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        cwd=str(APP_DIR),
-        env=cli_env(),
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    try:
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            cwd=str(APP_DIR),
+            env=cli_env(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError as exc:
+        if is_application_control_error(exc):
+            target = command[0] if command else "the CLI executable"
+            raise ExtractionError(application_control_message(target)) from exc
+        raise
     chunks: list[str] = []
 
     def read_stdout() -> None:

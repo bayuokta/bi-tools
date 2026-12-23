@@ -12,9 +12,6 @@ import {
 import {
   analysisLineageMermaid,
 } from "./analysis-lineage-dialog.js";
-import {
-  analysisExportTableSources,
-} from "./analysis-sources.js";
 
   export function analysisExportLineage(target, format) {
     if (!apiReady()) return;
@@ -95,10 +92,6 @@ import {
     }).catch(reportError);
   }
   export function analysisExport() {
-    if (state.analysisTab === "sources") {
-      analysisExportTableSources();
-      return;
-    }
     if (!apiReady() || !getSelectValue("modelSelect")) {
       toast("Choose a semantic model first");
       return;

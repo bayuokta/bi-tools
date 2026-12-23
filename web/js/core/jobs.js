@@ -337,6 +337,8 @@ function finishJob(options, snapshot) {
     hooks.loadSettings();
   }
   applyWorkflowPhases();
+  // Job selesai; jangan biarkan snapshot/result besar menahan memori browser.
+  state.lastJob = null;
 }
 
 function pollJob(jobId, options) {

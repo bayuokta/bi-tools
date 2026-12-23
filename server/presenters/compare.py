@@ -19,7 +19,7 @@ from core.compare_export import (
 )
 from core.errors import ExtractionError
 from core.compare_service import read_snapshot
-from core.model_compare import compare_snapshots, normalize_options
+from core.model_compare import compare_snapshots, item_diff, normalize_options
 from core.paths import outputs_dir
 from core.requests import CompareRequest, CompareSide
 from core.usage_service import resolve_names
@@ -31,6 +31,40 @@ from .metadata import instances_payload, workspaces_payload
 
 _LOCK = threading.Lock()
 _LAST_RESULT: dict[str, Any] = {}
+_LIGHT_ITEM_KEYS = (
+    "id",
+    "type",
+    "key",
+    "name",
+    "source_name",
+    "target_name",
+    "parent",
+    "status",
+    "action",
+    "properties",
+)
+
+
+def _light_result(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Payload job/Browser tanpa definisi penuh dan diff semua item."""
+    items = [
+        {
+            key: item.get(key)
+            for key in _LIGHT_ITEM_KEYS
+        }
+        for item in (result.get("items") or [])
+        if isinstance(item, Mapping)
+    ]
+    return {
+        "options": result.get("options") or {},
+        "items": items,
+        "warnings": list(result.get("warnings") or []),
+        "stats": result.get("stats") or {},
+        "generated_at": result.get("generated_at") or "",
+        "source": result.get("source") or {},
+        "target": result.get("target") or {},
+        "read_only": True,
+    }
 
 
 def build_state(store: SettingsStore) -> dict[str, Any]:
@@ -121,7 +155,7 @@ def run_job(
     if cancel.is_set():
         raise ExtractionError("Comparison cancelled.")
     target, target_label = _read_side(store, request.target, options, log)
-    result = compare_snapshots(source, target, options)
+    result = compare_snapshots(source, target, options, include_diff=False)
     result.update(
         {
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -140,7 +174,7 @@ def run_job(
     with _LOCK:
         _LAST_RESULT.clear()
         _LAST_RESULT.update(result)
-    return result
+    return _light_result(result)
 
 
 def _last_result() -> dict[str, Any]:
@@ -150,6 +184,20 @@ def _last_result() -> dict[str, Any]:
                 "No comparison results yet. Run a comparison first."
             )
         return dict(_LAST_RESULT)
+
+
+def item_detail(item_id: str) -> dict[str, Any]:
+    """Definisi lengkap + diff lazy untuk satu item hasil compare terakhir."""
+    wanted = str(item_id or "").strip()
+    if not wanted:
+        raise ExtractionError("Compare item id is required.")
+    result = _last_result()
+    for entry in result.get("items") or []:
+        if isinstance(entry, Mapping) and str(entry.get("id") or "") == wanted:
+            detail = dict(entry)
+            detail["diff"] = item_diff(entry)
+            return detail
+    raise ExtractionError(f"Compare item was not found: {wanted}.")
 
 
 def _target_path(stem: str, suffix: str) -> Path:

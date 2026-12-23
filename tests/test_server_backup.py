@@ -140,6 +140,19 @@ class EndpointTests(_StoreCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("at least one item", response.json()["detail"])
 
+    def test_run_rejects_unknown_format(self) -> None:
+        response = self.client.post(
+            "/api/backup/run",
+            json={
+                "workspace_id": WORKSPACE,
+                "items": [{"kind": "report", "id": REPORT, "name": "Overview"}],
+                "folder": str(self.root / "backups"),
+                "format": "zip",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("format", response.json()["detail"].lower())
+
     def test_restore_state_includes_files_and_targets(self) -> None:
         payload = {
             "workspace_id": WORKSPACE,
