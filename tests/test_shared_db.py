@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from core.lineage_service import database_summary
 from core.lineage_store import connect, initialize
-from core.snapshot import publish_snapshot
+from core.snapshot import (
+    checksum_path,
+    publish_snapshot,
+    snapshot_changed,
+)
 from server.shared_db import (
     active_database_path,
     download_snapshot,
@@ -19,14 +24,14 @@ from server.shared_db import (
 from server.settings_store import SettingsStore
 
 
-def publish(target: Path) -> dict:
+def publish(target: Path, *, extra: dict[str, str] | None = None) -> dict:
     """Buat snapshot valid (skema lineage + meta + checksum) di ``target``."""
     target.parent.mkdir(parents=True, exist_ok=True)
     source = target.parent / "publish-source.db"
     conn = connect(source)
     initialize(conn)
     conn.close()
-    return publish_snapshot(source, target)
+    return publish_snapshot(source, target, extra_meta=extra)
 
 
 class SharedDatabaseTests(unittest.TestCase):
@@ -68,11 +73,42 @@ class SharedDatabaseTests(unittest.TestCase):
 
     def test_ensure_copies_when_source_changes(self) -> None:
         ensure_local_snapshot(self.store)
-        publish(self.source)
+        publish(self.source, extra={"revision": "2"})
 
         result = ensure_local_snapshot(self.store)
 
         self.assertTrue(result["updated"], result)
+        self.assertTrue(checksum_path(self.local).exists())
+
+    def test_snapshot_changed_uses_checksum_sidecar(self) -> None:
+        first = self.folder / "a.db"
+        second = self.folder / "b.db"
+        first.write_bytes(b"abc")
+        second.write_bytes(b"xyz")
+        stamp = 1_700_000_000_000_000_000
+        os.utime(first, ns=(stamp, stamp))
+        os.utime(second, ns=(stamp, stamp))
+        checksum_path(first).write_text("a" * 64 + "\n", encoding="ascii")
+        checksum_path(second).write_text("b" * 64 + "\n", encoding="ascii")
+
+        self.assertTrue(snapshot_changed(first, second))
+
+        checksum_path(second).write_text("a" * 64 + "\n", encoding="ascii")
+        self.assertFalse(snapshot_changed(first, second))
+
+    def test_snapshot_changed_falls_back_to_stat_without_sidecar(self) -> None:
+        first = self.folder / "a.db"
+        second = self.folder / "b.db"
+        first.write_bytes(b"abc")
+        second.write_bytes(b"abc")
+        stamp = 1_700_000_000_000_000_000
+        os.utime(first, ns=(stamp, stamp))
+        os.utime(second, ns=(stamp, stamp))
+
+        self.assertFalse(snapshot_changed(first, second))
+
+        second.write_bytes(b"abcd")
+        self.assertTrue(snapshot_changed(first, second))
 
     def test_auto_off_skips_copy_and_reports_stale(self) -> None:
         self.store.set_shared_db_auto(False)
@@ -88,7 +124,7 @@ class SharedDatabaseTests(unittest.TestCase):
     def test_checksum_mismatch_keeps_previous_copy(self) -> None:
         ensure_local_snapshot(self.store)
         before = self.local.read_bytes()
-        publish(self.source)
+        publish(self.source, extra={"revision": "2"})
         checksum = Path(str(self.source) + ".sha256")
         checksum.write_text("0" * 64 + "\n", encoding="ascii")
 

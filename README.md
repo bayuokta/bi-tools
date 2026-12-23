@@ -41,7 +41,7 @@ core\                           logika ekstraksi, tanpa UI atau terminal
   usage_store.py                tabel SQLite analisa kolom (cache report, pemakaian, snapshot ukuran)
   usage_service.py              orkestrasi analisa: daftar report, referensi model, verdict, ekspor
   report_catalog.py             katalog report per dataset untuk database bersama
-  snapshot.py                   publish/unduh snapshot SQLite + checksum + schema version
+  snapshot.py                   publish/unduh snapshot SQLite + checksum sidecar + schema version
   model_compare.py              diff definisi TMDL/TMSL TOM (read-only)
   compare_service.py            subprocess snapshot TOM (token stdin)
   tom_compare.py                serializer objek TOM (TMDL/TMSL) di proses anak
@@ -49,6 +49,8 @@ core\                           logika ekstraksi, tanpa UI atau terminal
   compare_export.py             CSV + manifest script dari definisi TOM
   tom_client.py                 koneksi TOM/XMLA + TMSL refresh partisi (jalur tulis)
   partition_service.py          inventaris partisi + row count DMV (proses CLI terpisah)
+  worker_cache.py               cache LRU worker XMLA/TOM (maks. 4, eviction di luar lock)
+  cli_process.py                proses CLI anak + pembatalan operasi baca (should_stop)
   errors.py                     ExtractionError (pesan yang ditampilkan ke pengguna)
   paths.py                      folder aplikasi + outputs\ + data\ (fallback %LOCALAPPDATA% saat read-only)
   version.py                    APP_NAME + __version__ (satu sumber untuk exe, installer, dan tag rilis)
@@ -123,7 +125,7 @@ python sync_main.py --database data\bi_tools_sync.db --snapshot-out "D:\Share\bi
 # bi-tools-sync.exe --env-file "D:\sync\.env" --snapshot-out "D:\Share\bi_tools_snapshot.db"
 ```
 
-Aplikasi interaktif menyalin snapshot ke cache lokal (`data\shared\bi_tools.db`) dan membukanya read-only. Salinan diperbarui otomatis ketika file sumber berubah (dicek saat server start dan saat database diakses); tombol **Refresh now** memaksa salinan ulang, dan toggle **Refresh automatically** bisa dimatikan.
+Aplikasi interaktif menyalin snapshot ke cache lokal (`data\shared\bi_tools.db`) dan membukanya read-only. Salinan diperbarui otomatis ketika file sumber berubah (checksum sidecar `.sha256` dibandingkan dengan salinan lokal, fallback mtime+size bila sidecar tidak ada; dicek saat server start dan saat database diakses); tombol **Refresh now** memaksa salinan ulang, dan toggle **Refresh automatically** bisa dimatikan.
 Jangan membuka SQLite langsung dari folder SharePoint/OneDrive. Laporan report
 dibaca dari tabel `report_catalog`; definisi report tetap diunduh live dengan
 akun user.
@@ -223,7 +225,8 @@ python -m server --no-browser --port 8800
   - **Rows** diambil dari DMV `DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS` (`RECORDS_COUNT` terbesar per partisi). Karena ADOMD dan TOM membawa versi assembly yang berbeda, **inventaris/refresh (TOM)** dan **row count (DMV)** dijalankan di proses CLI anak; token dikirim lewat stdin, bukan argumen atau file. Dengan begitu halaman ini tidak merusak ekstraksi/analisa model di sesi server yang sama. Bila DMV tidak tersedia, kolom ditampilkan `-`.
   - **Range** diambil dari literal tanggal di ekspresi M (`RangeStart`/`RangeEnd`) lalu pola tanggal pada nama partisi. Bila tidak ditemukan, nilainya `-`; ekspresi M asli tetap tersimpan di data inventaris, bukan dikarang.
   - **Process selected** mengirim satu perintah TMSL untuk semua partisi terpilih. Semua 8 jenis refresh tersedia (`full`, `automatic`, `dataOnly`, `clearValues`, `calculate`, `add`, `defragment`, `indexes`); server memvalidasi kombinasi yang tidak berlaku (`add` untuk calculated/DirectQuery, `defragment` dikirim level tabel).
-  - Konfirmasi memerlukan centang dan mengetik **PROCESS**. Setelah TMSL dikirim, perintah tidak bisa dibatalkan dari aplikasi; hasilnya dibaca ulang dan pesan mengarahkan ke Refresh history (**Via XMLA Endpoint**). Tidak ada perubahan metadata/query/policy.
+  - Konfirmasi memerlukan centang dan mengetik **PROCESS**. Setelah TMSL dikirim, perintah tidak bisa dibatalkan dari aplikasi; hasilnya dibaca ulang dan pesan mengarahkan ke Refresh history (**Via XMLA Endpoint**). Tidak ada perubahan metadata/query/policy. Sebelum dikirim (dan pada operasi baca seperti inventaris/DMV/Compare), **Stop** menghentikan proses anak tanpa menunggu timeout.
+  - Operasi baca (inventaris TOM, row count DMV, snapshot Compare) dapat dihentikan dengan **Stop**; proses anak ditutup dan job selesai sebagai cancelled. Worker interaktif akun 365 yang di-cache tetap dipertahankan agar sesi login MSOLAP tidak hilang; cache worker dibatasi LRU 4 proses per jenis.
 - **Bahasa antarmuka**: Inggris (bawaan) atau Indonesia, dipilih di **Pengaturan → Tampilan → Language**. Pilihan disimpan di preferensi server dan diterapkan tanpa reload; angka mengikuti locale. Sort dengan klik header tersedia di tab datar (Semua hasil, Relationships, Report results, DAX expressions, M queries, Health); tab Tables mengikuti urutan model. Kolom mockup yang tidak punya sumber data (views) ditampilkan `-`; tema, skor praktik, visual rusak, dan auto-create relationship sudah diisi dari data analisa. Halaman **Analisa** tetap read-only; **Partisi** adalah satu-satunya jalur tulis ke model.
 - **Lineage dari web**:
   - Cari item (kata kunci, workspace, tipe) dari `data\bi_tools.db`. Pencarian hanya menampilkan daftar; klik hasil untuk menjadikannya akar (tidak ada auto-buka hasil pertama). Database belum ada → pencarian dinonaktifkan dan diarahkan ke **Sinkronisasi data** di Pengaturan.

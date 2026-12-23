@@ -95,6 +95,7 @@ def _read_side(
     side: CompareSide,
     options: Mapping[str, Any],
     log: Any,
+    should_stop: Any = None,
 ) -> tuple[dict[str, Any], str]:
     """Baca snapshot TOM satu sisi lewat proses CLI anak (tanpa ADOMD)."""
     if side.kind == "desktop":
@@ -103,6 +104,7 @@ def _read_side(
             port=side.port,
             catalog=side.catalog,
             options=options,
+            should_stop=should_stop,
         )
         label = _side_label(side, snapshot)
         log(f"Desktop read: {label}")
@@ -127,6 +129,7 @@ def _read_side(
         tokens=tokens,
         options=options,
         interactive=getattr(principal, "interactive_xmla", False),
+        should_stop=should_stop,
     )
     label = _side_label(
         CompareSide(
@@ -151,10 +154,15 @@ def run_job(
         raise ExtractionError("Comparison cancelled.")
     log(f"Source: {_side_label(request.source)}")
     log(f"Target: {_side_label(request.target)}")
-    source, source_label = _read_side(store, request.source, options, log)
+    should_stop = getattr(cancel, "is_set", None)
+    source, source_label = _read_side(
+        store, request.source, options, log, should_stop=should_stop
+    )
     if cancel.is_set():
         raise ExtractionError("Comparison cancelled.")
-    target, target_label = _read_side(store, request.target, options, log)
+    target, target_label = _read_side(
+        store, request.target, options, log, should_stop=should_stop
+    )
     result = compare_snapshots(source, target, options, include_diff=False)
     result.update(
         {
@@ -175,6 +183,12 @@ def run_job(
         _LAST_RESULT.clear()
         _LAST_RESULT.update(result)
     return _light_result(result)
+
+
+def reset() -> None:
+    """Kosongkan hasil perbandingan terakhir (lifespan/uji)."""
+    with _LOCK:
+        _LAST_RESULT.clear()
 
 
 def _last_result() -> dict[str, Any]:

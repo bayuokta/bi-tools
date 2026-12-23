@@ -32,6 +32,7 @@ from core.usage_service import (  # noqa: E402
 )
 from server.app import create_app  # noqa: E402
 from server.presenters import analysis as presenter  # noqa: E402
+from server.presenters import analysis_details, analysis_export, analysis_sessions  # noqa: E402
 from server.settings_store import SettingsStore  # noqa: E402
 from tests.helpers import use_user  # noqa: E402
 
@@ -279,6 +280,20 @@ class AnalysisPresenterTests(unittest.TestCase):
         self.store.set_shared_db_local(str(self.root / "shared" / "bi_tools.db"))
         use_user(self.store)
         self.store.set_lineage_db(self.root / "katalog.db")
+
+    def test_session_cache_is_lru(self) -> None:
+        presenter.reset_sessions()
+        first = presenter._session("dataset-a")
+        presenter._session("dataset-b")
+        presenter._session("dataset-c")
+        self.assertIs(presenter._session("dataset-a"), first)
+        presenter._session("dataset-d")
+        self.assertIsNone(presenter._session("dataset-b", create=False))
+        self.assertIs(presenter._session("dataset-a", create=False), first)
+        self.assertEqual(
+            list(analysis_sessions._SESSIONS),
+            ["dataset-c", "dataset-d", "dataset-a"],
+        )
 
     def test_hierarchy_row_payload(self) -> None:
         analysis = SimpleNamespace(
@@ -621,8 +636,8 @@ class AnalysisPresenterTests(unittest.TestCase):
         target = self.root / "hasil.xlsx"
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
-        with patch.object(presenter, "snapshot_from_connection", return_value=fake_result()), patch.object(
-            presenter, "write_result_export", return_value=target
+        with patch.object(analysis_sessions, "snapshot_from_connection", return_value=fake_result()), patch.object(
+            analysis_export, "write_result_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "all"},
@@ -638,9 +653,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_table_export", return_value=target
+            analysis_export, "write_table_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "tables"},
@@ -654,11 +669,11 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "report_detail", return_value={"pages": []}
+            analysis_export, "report_detail", return_value={"pages": []}
         ), patch.object(
-            presenter, "write_report_export", return_value=target
+            analysis_export, "write_report_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "report"},
@@ -672,9 +687,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_relationship_export", return_value=target
+            analysis_export, "write_relationship_export", return_value=target
         ) as write:
             data = presenter.export(
                 {
@@ -692,9 +707,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_dax_export", return_value=target
+            analysis_export, "write_dax_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "dax"},
@@ -708,9 +723,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_m_export", return_value=target
+            analysis_export, "write_m_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "m"},
@@ -724,9 +739,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_best_practice_export", return_value=target
+            analysis_export, "write_best_practice_export", return_value=target
         ) as write:
             data = presenter.export(
                 {
@@ -744,9 +759,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_unloaded_export", return_value=target
+            analysis_export, "write_unloaded_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "unloaded"},
@@ -760,9 +775,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_health_export", return_value=target
+            analysis_export, "write_health_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "health"},
@@ -776,9 +791,9 @@ class AnalysisPresenterTests(unittest.TestCase):
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
-            presenter, "write_roles_export", return_value=target
+            analysis_export, "write_roles_export", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "roles"},
@@ -791,8 +806,8 @@ class AnalysisPresenterTests(unittest.TestCase):
         target = self.root / "semua.xlsx"
         target.write_bytes(b"xlsx")
         presenter._session(DATASET)
-        with patch.object(presenter, "snapshot_from_connection", return_value=fake_result()), patch.object(
-            presenter, "write_workbook", return_value=target
+        with patch.object(analysis_sessions, "snapshot_from_connection", return_value=fake_result()), patch.object(
+            analysis_export, "write_workbook", return_value=target
         ) as write:
             data = presenter.export(
                 {"dataset_id": DATASET, "output": str(target), "tab": "full"},
@@ -804,7 +819,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_export_unknown_tab_is_rejected(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             with self.assertRaises(ExtractionError) as ctx:
                 presenter.export({"dataset_id": DATASET, "tab": "unknown"}, self.store)
@@ -812,7 +827,7 @@ class AnalysisPresenterTests(unittest.TestCase):
 
     def test_snapshot_payload_reads_session(self) -> None:
         presenter._session(DATASET)
-        with patch.object(presenter, "snapshot_from_connection", return_value=fake_result()):
+        with patch.object(analysis_sessions, "snapshot_from_connection", return_value=fake_result()):
             data = presenter.snapshot_payload(self.store, DATASET)
         self.assertEqual(data["result"]["dataset"]["name"], "Model Uji")
         presenter.reset_sessions()
@@ -843,7 +858,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_lineage_payload_uses_session(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
             presenter, "build_lineage", return_value={"nodes": [], "edges": []}
         ) as build:
@@ -869,7 +884,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_lineage_payload_for_report_measure(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
             presenter, "build_lineage", return_value={"nodes": [], "edges": []}
         ) as build:
@@ -889,7 +904,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_lineage_table_payload_uses_table_builder(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ), patch.object(
             presenter, "build_table_lineage", return_value={"nodes": [], "edges": []}
         ) as build:
@@ -913,7 +928,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_lineage_invalid_seed_is_extraction_error(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             with self.assertRaises(ExtractionError) as ctx:
                 presenter.lineage_payload(
@@ -928,9 +943,9 @@ class AnalysisPresenterTests(unittest.TestCase):
             close=lambda: None,
         )
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
-        ), patch.object(presenter, "open_client", return_value=client) as opened, patch.object(
-            presenter, "EntraTokens", return_value=object()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+        ), patch.object(analysis_details, "open_client", return_value=client) as opened, patch.object(
+            analysis_details, "EntraTokens", return_value=object()
         ):
             data = presenter.preview_payload(
                 self.store,
@@ -951,8 +966,8 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_preview_payload_rejects_unknown_item(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
-        ), patch.object(presenter, "open_client") as opened:
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+        ), patch.object(analysis_details, "open_client") as opened:
             with self.assertRaises(ExtractionError):
                 presenter.preview_payload(
                     self.store, DATASET, "column", "T", "TidakAda"
@@ -963,8 +978,8 @@ class AnalysisPresenterTests(unittest.TestCase):
         presenter._session(DATASET)
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(
-                presenter, "snapshot_from_connection", return_value=fake_result()
-            ), patch.object(presenter, "outputs_dir", return_value=Path(tmp)):
+                analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+            ), patch.object(analysis_export, "outputs_dir", return_value=Path(tmp)):
                 data = presenter.export_lineage(
                     self.store,
                     {
@@ -978,8 +993,8 @@ class AnalysisPresenterTests(unittest.TestCase):
             for path in data["paths"]:
                 self.assertTrue(Path(path).exists())
             with patch.object(
-                presenter, "snapshot_from_connection", return_value=fake_result()
-            ), patch.object(presenter, "outputs_dir", return_value=Path(tmp)):
+                analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+            ), patch.object(analysis_export, "outputs_dir", return_value=Path(tmp)):
                 only_json = presenter.export_lineage(
                     self.store,
                     {
@@ -996,7 +1011,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_details_payload_for_column(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             data = presenter.details_payload(
                 self.store, DATASET, "column", "Dim Customer", "Customer Name"
@@ -1014,7 +1029,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_details_payload_for_table(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             data = presenter.details_payload(
                 self.store, DATASET, "table", "Dim Customer", "Dim Customer"
@@ -1031,7 +1046,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_details_payload_for_function(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             data = presenter.details_payload(
                 self.store, DATASET, "function", "", "PercentageGrowth"
@@ -1044,7 +1059,7 @@ class AnalysisPresenterTests(unittest.TestCase):
     def test_details_payload_for_hierarchy(self) -> None:
         presenter._session(DATASET)
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
         ):
             data = presenter.details_payload(
                 self.store, DATASET, "hierarchy", "Dim Customer", "Geography"
@@ -1083,7 +1098,7 @@ class AnalysisPresenterTests(unittest.TestCase):
             )
         ]
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=result
+            analysis_sessions, "snapshot_from_connection", return_value=result
         ):
             data = presenter.details_payload(
                 self.store,
@@ -1125,7 +1140,7 @@ class AnalysisPresenterTests(unittest.TestCase):
             )
         ]
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=result
+            analysis_sessions, "snapshot_from_connection", return_value=result
         ):
             with self.assertRaises(ExtractionError):
                 presenter.details_payload(
@@ -1203,13 +1218,13 @@ class AnalysisPresenterTests(unittest.TestCase):
 
     def test_tmsl_payload_uses_fabric_api(self) -> None:
         with patch.object(
-            presenter, "_session_result", return_value=fake_result()
+            analysis_details, "_session_result", return_value=fake_result()
         ), patch.object(
-            presenter, "EntraTokens", return_value=object()
+            analysis_details, "EntraTokens", return_value=object()
         ), patch.object(
-            presenter, "fabric_provider", return_value="provider"
+            analysis_details, "fabric_provider", return_value="provider"
         ) as provider, patch.object(
-            presenter, "FabricReportClient"
+            analysis_details, "FabricReportClient"
         ) as client_cls:
             client_cls.return_value.get_semantic_model_tmsl.return_value = {
                 "name": "Model Uji",
@@ -1223,8 +1238,8 @@ class AnalysisPresenterTests(unittest.TestCase):
 
     def test_export_object_and_uses(self) -> None:
         with patch.object(
-            presenter, "_session_result", return_value=fake_result()
-        ), patch.object(presenter, "outputs_dir", return_value=self.root):
+            analysis_export, "_session_result", return_value=fake_result()
+        ), patch.object(analysis_export, "outputs_dir", return_value=self.root):
             obj = presenter.export_object(
                 self.store,
                 {
@@ -1269,9 +1284,9 @@ class AnalysisPresenterTests(unittest.TestCase):
             close=lambda: None,
         )
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
-        ), patch.object(presenter, "open_client", return_value=client), patch.object(
-            presenter, "EntraTokens", return_value=object()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+        ), patch.object(analysis_details, "open_client", return_value=client), patch.object(
+            analysis_details, "EntraTokens", return_value=object()
         ):
             data = presenter.raw_metadata_payload(
                 self.store, DATASET, "column", "Dim Customer", "Customer Name"
@@ -1286,9 +1301,9 @@ class AnalysisPresenterTests(unittest.TestCase):
             query=lambda dmv: [], close=lambda: None
         )
         with patch.object(
-            presenter, "snapshot_from_connection", return_value=fake_result()
-        ), patch.object(presenter, "open_client", return_value=client), patch.object(
-            presenter, "EntraTokens", return_value=object()
+            analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+        ), patch.object(analysis_details, "open_client", return_value=client), patch.object(
+            analysis_details, "EntraTokens", return_value=object()
         ):
             with self.assertRaises(ExtractionError):
                 presenter.raw_metadata_payload(
@@ -1297,7 +1312,7 @@ class AnalysisPresenterTests(unittest.TestCase):
 
     def test_export_lineage_image_writes_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(presenter, "outputs_dir", return_value=Path(tmp)):
+            with patch.object(analysis_export, "outputs_dir", return_value=Path(tmp)):
                 data = presenter.export_lineage_image(
                     self.store,
                     {
@@ -1309,7 +1324,7 @@ class AnalysisPresenterTests(unittest.TestCase):
                 )
             self.assertTrue(data["path"].endswith("_lineage.svg"))
             self.assertTrue(Path(data["path"]).exists())
-            with patch.object(presenter, "outputs_dir", return_value=Path(tmp)):
+            with patch.object(analysis_export, "outputs_dir", return_value=Path(tmp)):
                 with self.assertRaises(ExtractionError):
                     presenter.export_lineage_image(
                         self.store,
@@ -1325,8 +1340,8 @@ class AnalysisPresenterTests(unittest.TestCase):
         presenter._session(DATASET)
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(
-                presenter, "snapshot_from_connection", return_value=fake_result()
-            ), patch.object(presenter, "outputs_dir", return_value=Path(tmp)):
+                analysis_sessions, "snapshot_from_connection", return_value=fake_result()
+            ), patch.object(analysis_export, "outputs_dir", return_value=Path(tmp)):
                 data = presenter.export_dependencies(
                     self.store,
                     {

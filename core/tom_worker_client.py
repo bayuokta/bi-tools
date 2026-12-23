@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import json
 import threading
-from typing import Any
+from typing import Any, Callable
 
 from .errors import ExtractionError
 from .paths import cli_argv
+from .worker_cache import (
+    DEFAULT_MAX_WORKERS,
+    cache_stats,
+    get_cached_worker,
+    put_cached_worker,
+    stop_cached_workers,
+)
 from .worker_client import JsonWorkerClient
 
 
@@ -67,27 +75,63 @@ class TomWorkerClient(JsonWorkerClient):
         return data
 
 
-_WORKERS: dict[tuple[str, str], TomWorkerClient] = {}
+MAX_WORKERS = DEFAULT_MAX_WORKERS
+_WORKERS: "OrderedDict[tuple[str, str], TomWorkerClient]" = OrderedDict()
+_WORKER_STARTED: dict[tuple[str, str], float] = {}
 _LOCK = threading.RLock()
 
 
-def get_tom_worker(endpoint: str, catalog: str) -> TomWorkerClient:
+def _worker_alive(worker: Any) -> bool:
+    process = getattr(worker, "_process", None)
+    return process is None or process.poll() is None
+
+
+def get_tom_worker(
+    endpoint: str,
+    catalog: str,
+    *,
+    log: Callable[[str], None] | None = None,
+) -> TomWorkerClient:
     key = (str(endpoint), str(catalog))
-    with _LOCK:
-        worker = _WORKERS.get(key)
-        if worker is not None:
-            process = getattr(worker, "_process", None)
-            if process is not None and process.poll() is None:
-                return worker
-            worker.terminate()
-            _WORKERS.pop(key, None)
-        worker = TomWorkerClient(str(endpoint), str(catalog))
-        _WORKERS[key] = worker
+    worker = get_cached_worker(
+        _WORKERS,
+        _LOCK,
+        key,
+        _worker_alive,
+        started=_WORKER_STARTED,
+    )
+    if worker is not None:
         return worker
+    if log is not None:
+        log("Waiting for TOM login...")
+    worker = TomWorkerClient(str(endpoint), str(catalog))
+    evicted = put_cached_worker(
+        _WORKERS,
+        _LOCK,
+        key,
+        worker,
+        limit=MAX_WORKERS,
+        started=_WORKER_STARTED,
+    )
+    if log is not None and evicted:
+        for victim_key in evicted:
+            log(
+                f"TOM worker cache: evicted {victim_key[0]} / {victim_key[1]} "
+                f"(limit {MAX_WORKERS})."
+            )
+    return worker
+
+
+def worker_cache_stats() -> dict[str, Any]:
+    """Jumlah dan umur worker TOM yang sedang di-cache."""
+    return cache_stats(
+        _WORKERS,
+        _LOCK,
+        label="TOM",
+        limit=MAX_WORKERS,
+        started=_WORKER_STARTED,
+    )
 
 
 def stop_workers() -> None:
-    with _LOCK:
-        for worker in _WORKERS.values():
-            worker.terminate()
-        _WORKERS.clear()
+    stop_cached_workers(_WORKERS, _LOCK, started=_WORKER_STARTED)

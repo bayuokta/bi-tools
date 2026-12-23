@@ -8,7 +8,7 @@ satu proses server. Token dikirim lewat stdin.
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from .auth import EntraTokens
 from .cli_process import run_json, token_payload
@@ -35,6 +35,7 @@ def read_snapshot(
     tokens: EntraTokens | None = None,
     options: Mapping[str, Any] | None = None,
     interactive: bool = False,
+    should_stop: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     """Baca snapshot TOM lewat proses anak (read-only)."""
     name = str(catalog or "").strip()
@@ -54,6 +55,7 @@ def read_snapshot(
         _cli_command(endpoint=endpoint, catalog=name, port=port),
         json.dumps(payload),
         timeout=TOM_TIMEOUT,
+        should_stop=should_stop,
     )
     try:
         data = json.loads(stdout or "{}")

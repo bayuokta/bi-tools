@@ -31,8 +31,8 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install flake8
 
-      - name: Lint (sintaks, nama tak terdefinisi, perbandingan salah)
-        run: python -m flake8 --select=E9,F63,F7,F82 .
+      - name: Lint (flake8 lengkap)
+        run: python -m flake8 .
 
       - name: Uji
         # 9 uji angka acuan/file contoh di-skip tanpa RUN_*; itu disengaja.

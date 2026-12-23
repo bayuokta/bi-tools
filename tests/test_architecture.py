@@ -27,6 +27,12 @@ def web_script_text() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
+def analysis_presenter_text() -> str:
+    """Gabungan presenter Analisa beserta modul analysis_* hasil ekstraksi."""
+    files = sorted((ROOT / "server" / "presenters").glob("analysis*.py"))
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+
+
 def matching(pattern: str) -> list[str]:
     regex = re.compile(pattern, re.IGNORECASE | re.MULTILINE)
     hits: list[str] = []
@@ -431,9 +437,7 @@ class WebLayerTests(unittest.TestCase):
     def test_web_analysis_starts_only_from_buttons(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         self.assertIn('id="includeReports"', html)
         self.assertIn('include_reports: $("#includeReports").checked', js)
         self.assertNotIn("analysisScheduleRun", js)
@@ -536,9 +540,7 @@ class WebLayerTests(unittest.TestCase):
     def test_web_analysis_lineage_graph_uses_backend_layout(self) -> None:
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         core = (ROOT / "core" / "analysis_lineage.py").read_text(encoding="utf-8")
         for marker in (
             'id="analysisLineageDialog"',
@@ -826,9 +828,7 @@ class WebLayerTests(unittest.TestCase):
         self.assertNotIn('id="tabCountSources"', html)
         js = web_script_text()
         self.assertIn("function analysisRoleRows(", js)
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         for marker in (
             "var modelTables",
             "var relationshipRows",
@@ -887,9 +887,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_tables_export_uses_template_groups(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         table_export = (ROOT / "core" / "table_export.py").read_text(
             encoding="utf-8"
         )
@@ -914,9 +912,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_reports_export_uses_template_tree_and_pbi_inspector(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         report_export = (ROOT / "core" / "report_export.py").read_text(
             encoding="utf-8"
         )
@@ -957,9 +953,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_relationships_export_uses_template_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         relationship_export = (ROOT / "core" / "relationship_export.py").read_text(
             encoding="utf-8"
         )
@@ -985,9 +979,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_dax_export_uses_template_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         dax_export = (ROOT / "core" / "dax_export.py").read_text(encoding="utf-8")
         for column in (
             "Name",
@@ -1012,9 +1004,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_m_export_uses_template_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         m_export = (ROOT / "core" / "m_export.py").read_text(encoding="utf-8")
         for column in ("Name", "Type", "Source", "Warnings", "Expression"):
             self.assertIn(f'"{column}"', m_export, column)
@@ -1028,9 +1018,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_best_practice_export_uses_template_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         export = (ROOT / "core" / "best_practice_export.py").read_text(
             encoding="utf-8"
         )
@@ -1045,9 +1033,7 @@ class WebLayerTests(unittest.TestCase):
     def test_web_unloaded_export_uses_template_columns(self) -> None:
         js = web_script_text()
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         export = (ROOT / "core" / "unloaded_export.py").read_text(
             encoding="utf-8"
         )
@@ -1075,9 +1061,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_health_export_uses_internal_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         export = (ROOT / "core" / "health_export.py").read_text(
             encoding="utf-8"
         )
@@ -1101,9 +1085,7 @@ class WebLayerTests(unittest.TestCase):
 
     def test_web_roles_export_uses_internal_columns(self) -> None:
         js = web_script_text()
-        presenter = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        presenter = analysis_presenter_text()
         export = (ROOT / "core" / "roles_export.py").read_text(encoding="utf-8")
         for column in (
             "Role",
@@ -1443,9 +1425,7 @@ class DuplicationGuardTests(unittest.TestCase):
         self.assertIn("def read_json(", metadata)
 
     def test_presenter_uses_shared_use_count(self) -> None:
-        text = (ROOT / "server" / "presenters" / "analysis.py").read_text(
-            encoding="utf-8"
-        )
+        text = analysis_presenter_text()
         self.assertIn("analysis_use_count", text)
         self.assertNotIn('"uses": len(', text)
 
