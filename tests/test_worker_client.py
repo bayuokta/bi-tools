@@ -41,8 +41,23 @@ class _FakeProcess:
         self.returncode = -1
 
 
+def _application_control_error() -> OSError:
+    error = OSError(13, "blocked by policy")
+    error.winerror = 4551
+    return error
+
+
 class _Client(JsonWorkerClient):
     label = "test worker"
+
+
+class _XmlaLikeError(Exception):
+    pass
+
+
+class _XmlaLikeClient(JsonWorkerClient):
+    label = "XMLA worker"
+    error_cls = _XmlaLikeError
 
 
 class WorkerClientTests(unittest.TestCase):
@@ -101,6 +116,35 @@ class WorkerClientTests(unittest.TestCase):
         client.terminate()
         self.assertTrue(process.stdin.closed)
         self.assertTrue(process.terminated)
+
+    def test_application_control_block_reports_guidance(self) -> None:
+        with patch(
+            "core.worker_client.subprocess.Popen",
+            side_effect=_application_control_error(),
+        ):
+            with self.assertRaises(ExtractionError) as context:
+                _Client([r"C:\Portable\bi-tools-cli.exe", "xmla-worker"])
+        message = str(context.exception)
+        self.assertIn("Smart App Control", message)
+        self.assertIn("bi-tools-cli.exe", message)
+        self.assertIn("signed build", message)
+        self.assertIn("Unblock-File", message)
+
+    def test_application_control_block_uses_worker_error_class(self) -> None:
+        with patch(
+            "core.worker_client.subprocess.Popen",
+            side_effect=_application_control_error(),
+        ):
+            with self.assertRaises(_XmlaLikeError) as context:
+                _XmlaLikeClient([r"C:\Portable\bi-tools-cli.exe", "xmla-worker"])
+        self.assertIn("Smart App Control", str(context.exception))
+
+    def test_other_spawn_oserror_is_reraised(self) -> None:
+        other = OSError(2, "missing executable")
+        with patch("core.worker_client.subprocess.Popen", side_effect=other):
+            with self.assertRaises(OSError) as context:
+                _Client(["worker"])
+        self.assertIs(context.exception, other)
 
 
 if __name__ == "__main__":

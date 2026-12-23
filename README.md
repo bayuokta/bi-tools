@@ -835,6 +835,7 @@ Catatan paket:
   ```
   Alternatif: klik kanan ZIP → **Properties** → **Unblock** sebelum mengekstrak, atau pakai installer yang berkasnya dibuat ulang tanpa penanda.
 - Paket belum ditandatangani digital, jadi Windows SmartScreen bisa menampilkan peringatan saat pertama dijalankan.
+- Windows 11 **Smart App Control** lebih ketat dari SmartScreen: karena executable belum ditandatangani, Smart App Control dapat memblokir `bi-tools-cli.exe` saat worker XMLA/TOM/Compare/Partisi dijalankan dengan `[WinError 4551] An Application Control policy has blocked this file`, meskipun `BI Tools.exe` sempat terbuka. `Unblock-File` hanya mengatasi Mark of the Web dan tidak memperbaiki blokir Smart App Control. Solusi: gunakan build yang ditandatangani, atau minta IT mengizinkan aplikasi/menonaktifkan Smart App Control di perangkat tersebut.
 
 ## Uji
 

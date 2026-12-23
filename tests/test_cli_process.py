@@ -6,8 +6,20 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from core.cli_process import cli_env, error_line, run_json, token_payload
+from core.cli_process import (
+    cli_env,
+    error_line,
+    run_json,
+    run_stream,
+    token_payload,
+)
 from core.errors import ExtractionError
+
+
+def _application_control_error() -> OSError:
+    error = OSError(13, "blocked by policy")
+    error.winerror = 4551
+    return error
 
 
 class _Token:
@@ -65,6 +77,46 @@ class CliProcessTests(unittest.TestCase):
         with patch("core.cli_process.subprocess.run", return_value=completed):
             with self.assertRaises(ExtractionError):
                 run_json(["cmd"], "", timeout=5)
+
+    def test_run_json_application_control_block_reports_guidance(self) -> None:
+        with patch(
+            "core.cli_process.subprocess.run",
+            side_effect=_application_control_error(),
+        ):
+            with self.assertRaises(ExtractionError) as context:
+                run_json(
+                    [r"C:\Portable\bi-tools-cli.exe", "partition"],
+                    "",
+                    timeout=5,
+                )
+        message = str(context.exception)
+        self.assertIn("Smart App Control", message)
+        self.assertIn("bi-tools-cli.exe", message)
+        self.assertIn("signed build", message)
+        self.assertIn("Unblock-File", message)
+
+    def test_run_stream_application_control_block_reports_guidance(self) -> None:
+        with patch(
+            "core.cli_process.subprocess.Popen",
+            side_effect=_application_control_error(),
+        ):
+            with self.assertRaises(ExtractionError) as context:
+                run_stream(
+                    [r"C:\Portable\bi-tools-cli.exe", "compare"],
+                    "",
+                    lambda _message: None,
+                )
+        message = str(context.exception)
+        self.assertIn("Smart App Control", message)
+        self.assertIn("bi-tools-cli.exe", message)
+        self.assertIn("Unblock-File", message)
+
+    def test_other_run_json_oserror_is_reraised(self) -> None:
+        other = OSError(2, "missing executable")
+        with patch("core.cli_process.subprocess.run", side_effect=other):
+            with self.assertRaises(OSError) as context:
+                run_json(["cmd"], "", timeout=5)
+        self.assertIs(context.exception, other)
 
 
 if __name__ == "__main__":
