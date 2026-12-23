@@ -119,10 +119,32 @@ class NoCacheStatic:
         await self.app(scope, receive, send_no_cache)
 
 
+def reset_runtime_caches() -> None:
+    """Kosongkan state global presenters dan worker saat lifespan."""
+    from core.tom_worker_client import stop_workers as stop_tom_workers
+    from core.xmla_worker_client import stop_workers as stop_xmla_workers
+
+    from .presenters import analysis, compare, table_sources
+
+    analysis.reset_sessions()
+    compare.reset()
+    table_sources.reset()
+    stop_xmla_workers()
+    stop_tom_workers()
+
+
 @asynccontextmanager
-async def _lifespan(_app: FastAPI):
+async def _lifespan(app: FastAPI):
     install_client_disconnect_handler(asyncio.get_running_loop())
-    yield
+    reset_runtime_caches()
+    try:
+        yield
+    finally:
+        jobs = getattr(app.state, "jobs", None)
+        shutdown = getattr(jobs, "shutdown", None)
+        if callable(shutdown):
+            shutdown(timeout=2.0)
+        reset_runtime_caches()
 
 
 def create_app(

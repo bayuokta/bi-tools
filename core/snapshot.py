@@ -145,6 +145,19 @@ def _copy_timestamp(source: Path, target: Path) -> None:
         pass
 
 
+def checksum_path(path: Path) -> Path:
+    """Lokasi sidecar checksum SHA-256 untuk file snapshot."""
+    return Path(str(path) + CHECKSUM_SUFFIX)
+
+
+def read_checksum(path: Path | str) -> str:
+    """Isi sidecar checksum (huruf kecil) atau string kosong bila tidak ada."""
+    try:
+        return checksum_path(Path(path)).read_text(encoding="ascii").strip().lower()
+    except OSError:
+        return ""
+
+
 def snapshot_signature(path: Path | str) -> tuple[int, int]:
     """``(mtime_ns, size)`` file snapshot; ``(0, 0)`` bila tidak bisa dibaca."""
     try:
@@ -155,13 +168,22 @@ def snapshot_signature(path: Path | str) -> tuple[int, int]:
 
 
 def snapshot_changed(source: Path | str, local: Path | str) -> bool:
-    """True bila salinan lokal tidak ada atau berbeda dari sumber."""
+    """True bila salinan lokal tidak ada atau berbeda dari sumber.
+
+    Sidecar checksum sumber dibandingkan dengan sidecar salinan lokal bila
+    keduanya ada (murah, hanya membaca teks kecil) sehingga penggantian isi
+    dengan ukuran dan mtime yang kebetulan sama tetap terdeteksi. Bila sidecar
+    tidak tersedia (snapshot lama), fallback ke ``mtime + size``.
+    """
     target = Path(local).expanduser()
     if not target.exists():
         return True
     origin = Path(source).expanduser()
     if not origin.exists():
         return False
+    expected = read_checksum(origin)
+    if expected:
+        return read_checksum(target) != expected
     return snapshot_signature(origin) != snapshot_signature(target)
 
 
@@ -177,10 +199,7 @@ def prepare_local_snapshot(
         _quick_check(destination)
         return {"path": str(destination), "updated": False, "meta": ensure_schema(destination)}
 
-    checksum_file = Path(str(origin) + CHECKSUM_SUFFIX)
-    expected = ""
-    if checksum_file.exists():
-        expected = checksum_file.read_text(encoding="ascii").strip().lower()
+    expected = read_checksum(origin)
     actual = sha256_file(origin)
     if expected and expected != actual:
         raise ExtractionError(
@@ -193,6 +212,10 @@ def prepare_local_snapshot(
     _quick_check(temporary)
     meta = ensure_schema(temporary)
     os.replace(temporary, destination)
+    local_checksum = checksum_path(destination)
+    temporary_checksum = Path(str(local_checksum) + ".tmp")
+    temporary_checksum.write_text(actual + "\n", encoding="ascii")
+    os.replace(temporary_checksum, local_checksum)
     _copy_timestamp(origin, destination)
     return {
         "path": str(destination),

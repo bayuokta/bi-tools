@@ -68,6 +68,7 @@ def _tom_partitions_subprocess(
     dataset_name: str,
     tokens: EntraTokens | None,
     interactive: bool = False,
+    should_stop: Callable[[], bool] | None = None,
 ) -> list[PartitionInfo]:
     """Baca metadata partisi lewat proses anak yang hanya memuat TOM."""
     if interactive:
@@ -78,6 +79,7 @@ def _tom_partitions_subprocess(
         _cli_command("--inventory-json", endpoint, dataset_name),
         json.dumps(_token_payload(tokens, interactive)),
         timeout=TOM_TIMEOUT,
+        should_stop=should_stop,
     )
     return partitions_from_payload(json.loads(text or "[]"))
 
@@ -126,12 +128,14 @@ def _dmv_rows_subprocess(
     dataset_name: str,
     tokens: EntraTokens | None,
     interactive: bool = False,
+    should_stop: Callable[[], bool] | None = None,
 ) -> list[dict[str, Any]]:
     """Ambil DMV di proses CLI terpisah yang hanya memuat ADOMD."""
     text = _run_json_process(
         _cli_command("--dmv-json", endpoint, dataset_name),
         json.dumps(_token_payload(tokens, interactive)),
         timeout=TOM_TIMEOUT,
+        should_stop=should_stop,
     )
     return json.loads(text or "[]")
 
@@ -142,6 +146,7 @@ def _row_counts(
     tokens: EntraTokens | None,
     log: Log,
     interactive: bool = False,
+    should_stop: Callable[[], bool] | None = None,
 ) -> tuple[dict[tuple[str, str], int], list[str]]:
     try:
         if interactive:
@@ -150,7 +155,11 @@ def _row_counts(
             segments = get_worker_client(endpoint, dataset_name).query(STORAGE_DMV)
         else:
             segments = _dmv_rows_subprocess(
-                endpoint, dataset_name, tokens, interactive
+                endpoint,
+                dataset_name,
+                tokens,
+                interactive,
+                should_stop=should_stop,
             )
     except Exception as exc:  # noqa: BLE001 - row count bersifat best-effort
         message = f"Partition row counts are not available: {exc}"
@@ -239,12 +248,21 @@ def read_partition_inventory(
     interactive = bool(getattr(principal, "interactive_xmla", False))
     log("TOM: reading partition inventory.")
     partitions = _tom_partitions_subprocess(
-        endpoint, dataset_name, tokens, interactive
+        endpoint,
+        dataset_name,
+        tokens,
+        interactive,
+        should_stop=should_stop,
     )
 
     log("DMV: reading partition row counts.")
     row_counts, warnings = _row_counts(
-        endpoint, dataset_name, tokens, log, interactive
+        endpoint,
+        dataset_name,
+        tokens,
+        log,
+        interactive,
+        should_stop=should_stop,
     )
     log(
         f"Partitions read: {len(partitions)}; row counts available for "

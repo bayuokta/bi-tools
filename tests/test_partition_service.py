@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,7 +16,40 @@ from core.partition_service import (
     process_partitions,
     read_partition_inventory,
 )
+from core.paths import APP_DIR
 from core.tom_client import PartitionInfo, PartitionRange
+
+
+class _FakeStdin:
+    def __init__(self) -> None:
+        self.written: list[str] = []
+        self.closed = False
+
+    def write(self, text: str) -> None:
+        self.written.append(text)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class _FakePopen:
+    def __init__(self, *, stdout: str = "", stderr: str = "", returncode: int = 0) -> None:
+        self.stdin = _FakeStdin()
+        self.stdout = io.StringIO(stdout)
+        self.stderr = io.StringIO(stderr)
+        self.returncode = returncode
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self) -> None:
+        self.returncode = -15
+
+    def kill(self) -> None:
+        self.returncode = -9
+
+    def wait(self, timeout=None):
+        return self.returncode
 
 
 def _partition(
@@ -70,20 +104,63 @@ class PartitionServiceTests(unittest.TestCase):
         tokens = SimpleNamespace(
             get=lambda _scope: Token(value="secret-token", expires_on=123)
         )
-        completed = SimpleNamespace(
-            returncode=0,
-            stdout='[{"TABLE_NAME": "Fact"}]',
-            stderr="",
-        )
+        process = _FakePopen(stdout='[{"TABLE_NAME": "Fact"}]')
         with patch(
             "core.partition_service.cli_argv",
             return_value=["bi-tools-cli.exe", "partition", "--dmv-json"],
-        ), patch("core.cli_process.subprocess.run", return_value=completed) as run:
+        ), patch("core.cli_process.subprocess.Popen", return_value=process) as popen:
             rows = _dmv_rows_subprocess("powerbi://endpoint", "Model", tokens)
-        command = run.call_args.args[0]
+        command = popen.call_args.args[0]
         self.assertNotIn("secret-token", " ".join(command))
-        self.assertIn("secret-token", run.call_args.kwargs["input"])
+        self.assertIn("secret-token", "".join(process.stdin.written))
         self.assertEqual(rows[0]["TABLE_NAME"], "Fact")
+        self.assertEqual(popen.call_args.kwargs["cwd"], str(APP_DIR))
+
+    def test_inventory_passes_cancel_only_to_read_subprocesses(self) -> None:
+        seen: list[object] = []
+
+        def stop() -> bool:
+            return False
+
+        with patch(
+            "core.partition_service._tom_partitions_subprocess",
+            return_value=[_partition()],
+        ) as tom, patch(
+            "core.partition_service._dmv_rows_subprocess", return_value=[]
+        ) as dmv:
+            read_partition_inventory(
+                workspace_id="11111111-2222-3333-4444-555555555555",
+                workspace_name="Workspace",
+                dataset_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                dataset_name="Model",
+                principal=self.principal,
+                should_stop=stop,
+            )
+        self.assertIs(tom.call_args.kwargs["should_stop"], stop)
+        self.assertIs(dmv.call_args.kwargs["should_stop"], stop)
+        seen.append(tom.call_args.kwargs["should_stop"])
+        seen.append(dmv.call_args.kwargs["should_stop"])
+        self.assertEqual(len(seen), 2)
+
+    def test_refresh_child_does_not_receive_cancel(self) -> None:
+        with patch(
+            "core.partition_service._tom_refresh_subprocess",
+            return_value=[_partition()],
+        ) as refresh, patch(
+            "core.partition_service._dmv_rows_subprocess", return_value=[]
+        ) as dmv:
+            process_partitions(
+                workspace_id="11111111-2222-3333-4444-555555555555",
+                workspace_name="Workspace",
+                dataset_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                dataset_name="Model",
+                targets=(("Fact", "P1"),),
+                refresh_type="dataOnly",
+                principal=self.principal,
+                should_stop=lambda: False,
+            )
+        self.assertNotIn("should_stop", refresh.call_args.kwargs)
+        self.assertIsNone(dmv.call_args.kwargs.get("should_stop"))
 
     def test_read_inventory_combines_tom_and_dmv(self) -> None:
         with patch(

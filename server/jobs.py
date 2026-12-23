@@ -175,6 +175,7 @@ class JobManager:
         self._jobs: dict[str, Job] = {}
         self._order: list[str] = []
         self._current: Job | None = None
+        self._thread: threading.Thread | None = None
         self._keep = max(1, int(keep))
 
     @property
@@ -210,8 +211,24 @@ class JobManager:
             name=f"bi-tools-{kind}",
             daemon=True,
         )
+        self._thread = thread
         thread.start()
         return job
+
+    def shutdown(self, timeout: float = 2.0) -> None:
+        """Minta job berjalan berhenti dan tunggu sebentar sebelum exit."""
+        with self._lock:
+            job = self._current
+            thread = self._thread
+        if job is not None and job.running:
+            job.cancel_requested.set()
+            job.log("Stop requested; waiting for the running step.")
+        if (
+            thread is not None
+            and thread is not threading.current_thread()
+            and thread.is_alive()
+        ):
+            thread.join(timeout=timeout)
 
     def _run(
         self,

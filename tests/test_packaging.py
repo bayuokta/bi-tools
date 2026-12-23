@@ -250,7 +250,8 @@ class PackagingAssetsTests(unittest.TestCase):
     def test_ci_workflow_runs_tests_and_lint(self) -> None:
         text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("unittest discover", text)
-        self.assertIn("flake8", text)
+        self.assertIn("python -m flake8 .", text)
+        self.assertNotIn("--select=E9", text)
 
     def test_web_smoke_workflow_is_separate_and_path_filtered(self) -> None:
         path = ROOT / ".github" / "workflows" / "web-smoke.yml"

@@ -16,7 +16,9 @@ warnings.filterwarnings(
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from core.compare_service import read_snapshot  # noqa: E402
 from core.errors import ExtractionError  # noqa: E402
+from core.requests import CompareSide  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.presenters import compare as presenter  # noqa: E402
 from server.settings_store import SettingsStore  # noqa: E402
@@ -58,6 +60,37 @@ class CompareEndpointTests(unittest.TestCase):
         self.store.set_lineage_db(self.root / "katalog.db")
         self.app = create_app(settings_store=self.store, web_root=web)
         self.client = TestClient(self.app)
+
+    def test_read_snapshot_forwards_cancel_to_child(self) -> None:
+        stop = lambda: False  # noqa: E731
+        with patch(
+            "core.compare_service.run_json",
+            return_value='{"objects": [{"type": "Table"}]}',
+        ) as run:
+            data = read_snapshot(
+                endpoint="powerbi://api.powerbi.com/v1.0/myorg/WS",
+                catalog="Model",
+                should_stop=stop,
+            )
+        self.assertIs(run.call_args.kwargs["should_stop"], stop)
+        self.assertEqual(data["objects"][0]["type"], "Table")
+
+    def test_read_side_forwards_cancel_to_read_snapshot(self) -> None:
+        stop = lambda: False  # noqa: E731
+        side = CompareSide(kind="desktop", port=1234, catalog="Model")
+        snapshot = {"model": {"name": "Model"}}
+        with patch.object(
+            presenter, "read_snapshot", return_value=snapshot
+        ) as read:
+            _snapshot, label = presenter._read_side(
+                self.store,
+                side,
+                {},
+                lambda _message: None,
+                should_stop=stop,
+            )
+        self.assertIs(read.call_args.kwargs["should_stop"], stop)
+        self.assertIn("Model", label)
 
     def test_state(self) -> None:
         with patch.object(

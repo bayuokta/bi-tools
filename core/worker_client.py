@@ -137,6 +137,20 @@ class JsonWorkerClient:
             return response
 
     # -- siklus hidup ----------------------------------------------------
+    def in_use(self) -> bool:
+        """True bila request sedang berjalan pada worker ini."""
+        try:
+            if self._lock.acquire(blocking=False):
+                self._lock.release()
+                return False
+        except Exception:  # noqa: BLE001
+            return False
+        return True
+
+    def exclusive(self) -> threading.RLock:
+        """Lock request worker (dipakai saat change_catalog)."""
+        return self._lock
+
     def close(self) -> None:
         """Worker dipakai ulang untuk dataset yang sama selama server hidup."""
         return None

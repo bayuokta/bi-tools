@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import threading
 from typing import Any, Callable
 
 from .paths import cli_argv
+from .worker_cache import (
+    DEFAULT_MAX_WORKERS,
+    cache_stats,
+    get_cached_worker,
+    put_cached_worker,
+    stop_cached_workers,
+)
 from .worker_client import JsonWorkerClient
 from .xmla_client import DMV_RE, XmlaError
 
@@ -81,34 +89,55 @@ class WorkerXmlaClient(JsonWorkerClient):
         )
 
 
-_WORKERS: dict[tuple[str, str], WorkerXmlaClient] = {}
+MAX_WORKERS = DEFAULT_MAX_WORKERS
+_WORKERS: "OrderedDict[tuple[str, str], WorkerXmlaClient]" = OrderedDict()
+_WORKER_STARTED: dict[tuple[str, str], float] = {}
 _WORKERS_LOCK = threading.RLock()
+
+
+def _worker_alive(worker: Any) -> bool:
+    process = getattr(worker, "_process", None)
+    return process is None or process.poll() is None
 
 
 def get_worker_client(
     endpoint: str, catalog: str, *, log: Callable[[str], None] | None = None
 ) -> WorkerXmlaClient:
     key = (str(endpoint), str(catalog))
-    with _WORKERS_LOCK:
-        worker = _WORKERS.get(key)
-        if worker is not None:
-            process = getattr(worker, "_process", None)
-            if process is not None and process.poll() is None:
-                return worker
-            worker.terminate()
-            _WORKERS.pop(key, None)
-        if log is not None:
-            log(LOGIN_WAIT_MESSAGE)
-        try:
-            worker = WorkerXmlaClient(str(endpoint), str(catalog))
-        except Exception:
-            if log is not None:
-                log("XMLA login failed.")
-            raise
-        _WORKERS[key] = worker
-        if log is not None:
-            log(LOGIN_DONE_MESSAGE)
+    worker = get_cached_worker(
+        _WORKERS,
+        _WORKERS_LOCK,
+        key,
+        _worker_alive,
+        started=_WORKER_STARTED,
+    )
+    if worker is not None:
         return worker
+    if log is not None:
+        log(LOGIN_WAIT_MESSAGE)
+    try:
+        worker = WorkerXmlaClient(str(endpoint), str(catalog))
+    except Exception:
+        if log is not None:
+            log("XMLA login failed.")
+        raise
+    evicted = put_cached_worker(
+        _WORKERS,
+        _WORKERS_LOCK,
+        key,
+        worker,
+        limit=MAX_WORKERS,
+        started=_WORKER_STARTED,
+    )
+    if log is not None and evicted:
+        for victim_key in evicted:
+            log(
+                f"XMLA worker cache: evicted {victim_key[0]} / {victim_key[1]} "
+                f"(limit {MAX_WORKERS})."
+            )
+    if log is not None:
+        log(LOGIN_DONE_MESSAGE)
+    return worker
 
 
 def get_workspace_worker_client(
@@ -123,31 +152,55 @@ def get_workspace_worker_client(
     endpoint = str(endpoint)
     catalog = str(catalog)
     key = (endpoint, "*")
-    with _WORKERS_LOCK:
-        worker = _WORKERS.get(key)
-        if worker is not None:
-            process = getattr(worker, "_process", None)
-            if process is not None and process.poll() is None:
-                worker.change_catalog(catalog)
-                return worker
-            worker.terminate()
-            _WORKERS.pop(key, None)
-        if log is not None:
-            log(LOGIN_WAIT_MESSAGE)
-        try:
-            worker = WorkerXmlaClient(endpoint, catalog)
-        except Exception:
-            if log is not None:
-                log("XMLA login failed.")
-            raise
-        _WORKERS[key] = worker
-        if log is not None:
-            log(LOGIN_DONE_MESSAGE)
+    worker = get_cached_worker(
+        _WORKERS,
+        _WORKERS_LOCK,
+        key,
+        _worker_alive,
+        started=_WORKER_STARTED,
+    )
+    if worker is not None:
+        # Jangan menahan lock global selama IPC change_catalog.
+        with worker.exclusive():
+            worker.change_catalog(catalog)
         return worker
+    if log is not None:
+        log(LOGIN_WAIT_MESSAGE)
+    try:
+        worker = WorkerXmlaClient(endpoint, catalog)
+    except Exception:
+        if log is not None:
+            log("XMLA login failed.")
+        raise
+    evicted = put_cached_worker(
+        _WORKERS,
+        _WORKERS_LOCK,
+        key,
+        worker,
+        limit=MAX_WORKERS,
+        started=_WORKER_STARTED,
+    )
+    if log is not None and evicted:
+        for victim_key in evicted:
+            log(
+                f"XMLA worker cache: evicted {victim_key[0]} / {victim_key[1]} "
+                f"(limit {MAX_WORKERS})."
+            )
+    if log is not None:
+        log(LOGIN_DONE_MESSAGE)
+    return worker
+
+
+def worker_cache_stats() -> dict[str, Any]:
+    """Jumlah dan umur worker XMLA yang sedang di-cache."""
+    return cache_stats(
+        _WORKERS,
+        _WORKERS_LOCK,
+        label="XMLA",
+        limit=MAX_WORKERS,
+        started=_WORKER_STARTED,
+    )
 
 
 def stop_workers() -> None:
-    with _WORKERS_LOCK:
-        for worker in _WORKERS.values():
-            worker.terminate()
-        _WORKERS.clear()
+    stop_cached_workers(_WORKERS, _WORKERS_LOCK, started=_WORKER_STARTED)
