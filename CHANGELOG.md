@@ -7,6 +7,42 @@ perubahan di bawah ini, ditambah perubahan pengerasan rilis sesudahnya. Riwayat
 per-commit sebelum baseline (62 commit) disimpan di luar repo sebagai
 `bi-tools-main-62commits.bundle`.
 
+## 2026-12-23 - Rilis 0.16.0
+
+### Fitur
+
+- Backup definisi mendapat format **pbip** di samping `separate` (default).
+  Mode `pbip` tetap menyimpan ZIP restore lalu merakit project PBIP
+  (thin/thick/model-only) di folder `pbip/<slug>/` beserta manifest
+  `format`/`projects`. Report PBIR-Legacy dinormalisasi ke PBIR lebih dulu.
+- Halaman **Table sources** menjadi halaman tersendiri setelah Analisa:
+  picker multi-select workspace/model dengan mode semua model, tabel
+  sortable, pencarian, legenda connector, penanganan scope usang, dan
+  ekspor XLSX ke folder `outputs\`. Endpoint `/api/table-sources/*`
+  dipakai bersama layanan `core\table_sources_service.py`.
+- CLI baru `bi-tools-cli table-sources` untuk memetakan tabel Power BI ke
+  tabel sumber M untuk satu atau banyak semantic model, dengan output
+  XLSX/JSON dan isolasi kegagalan per model.
+
+### Perbaikan
+
+- Compare model memakai payload job yang ringan dan menghitung diff per
+  item secara lazy lewat `GET /api/compare/item`; frontend membatasi cache
+  detail, menangani race saat berpindah baris, merender diff bertahap
+  (maksimum 400 baris dengan tombol **Show full diff**), mematikan
+  highlight di atas 800 baris, dan memakai indeks `parent -> children`.
+- `WinError 4551` saat spawn worker XMLA/TOM atau proses CLI anak
+  (Compare/Partisi) kini dipetakan menjadi pesan yang menyebut Windows
+  Smart App Control, executable yang diblokir (mis. `bi-tools-cli.exe`),
+  solusi signed build/izin IT, dan menegaskan `Unblock-File` tidak
+  memperbaiki blokir Smart App Control. Error `OSError` lain tetap
+  diteruskan apa adanya.
+
+### Uji
+
+- Uji unit dan smoke browser diperbarui untuk PBIP, halaman/CLI Table
+  sources, Compare lazy diff, dan pesan Smart App Control.
+
 ## 2026-12-09 - Rilis 0.15.0
 
 ### Fitur
